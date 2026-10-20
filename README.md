@@ -47,3 +47,21 @@ This project is intentionally designed to demonstrate practical C#/.NET skills: 
 ## Status
 
 🚧 Phase 1 — solution foundation
+
+## Web application
+
+The frontend is an Angular standalone application in `src/AutoCare360.Web`. It is built with TypeScript and writes its production files to the ASP.NET Core API's `wwwroot` directory.
+
+Angular 22 requires a supported Node.js release (22.22.3 or newer in the 22.x line, or 24.15.0 or newer). Then install dependencies and run the frontend development server:
+
+```powershell
+cd src/AutoCare360.Web
+npm ci
+npm start
+```
+
+Run the API separately with `dotnet run --project src/AutoCare360.Api`. The Angular development server proxies `/api` requests to `https://localhost:7040`.
+
+To serve the Angular app through ASP.NET Core, run `npm run build` from `src/AutoCare360.Web`, then run or publish the API project. Angular routes such as `/dashboard` fall back to the built `index.html`.
+
+The login currently navigates in preview mode; it does not verify credentials or create an authenticated session.

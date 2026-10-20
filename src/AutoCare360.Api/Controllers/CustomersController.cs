@@ -43,9 +43,36 @@ public sealed class CustomersController : ControllerBase
             ? NotFound()
             : Ok(customer);
     }
+
+    [HttpPut("{id:guid}")]
+    [ProducesResponseType(typeof(CustomerDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Update(
+    Guid id,
+    UpdateCustomerRequest request,
+    CancellationToken cancellationToken)
+    {
+        var customer = await _customerService.UpdateAsync(
+            id,
+            request.FirstName,
+            request.LastName,
+            request.Email,
+            request.PhoneNumber,
+            cancellationToken);
+
+        return customer is null
+            ? NotFound()
+            : Ok(customer);
+    }
 }
 
 public sealed record CreateCustomerRequest(
+    string FirstName,
+    string LastName,
+    string Email,
+    string PhoneNumber);
+
+public sealed record UpdateCustomerRequest(
     string FirstName,
     string LastName,
     string Email,

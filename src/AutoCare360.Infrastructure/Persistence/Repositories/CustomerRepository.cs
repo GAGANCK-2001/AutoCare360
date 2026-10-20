@@ -20,6 +20,14 @@ public sealed class CustomerRepository : ICustomerRepository
         await _dbContext.Customers.AddAsync(customer, cancellationToken);
     }
 
+    public Task<Customer?> GetByIdForUpdateAsync(
+    Guid id,
+    CancellationToken cancellationToken = default)
+    {
+        return _dbContext.Customers
+            .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+    }
+
     public Task<Customer?> GetByIdAsync(
         Guid id,
         CancellationToken cancellationToken = default)
@@ -29,8 +37,26 @@ public sealed class CustomerRepository : ICustomerRepository
             .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
     }
 
-    public Task SaveChangesAsync(CancellationToken cancellationToken = default)
+    public Task<int> SaveChangesAsync(
+    CancellationToken cancellationToken = default)
     {
         return _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<bool> DeleteAsync(
+    Guid id,
+    CancellationToken cancellationToken = default)
+    {
+        var customer = await _dbContext.Customers
+            .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+
+        if (customer is null)
+            return false;
+
+        _dbContext.Customers.Remove(customer);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return true;
     }
 }

@@ -31,8 +31,7 @@ public sealed class VehicleConfiguration : IEntityTypeConfiguration<Vehicle>
         builder.Property(x => x.CreatedAtUtc)
             .IsRequired();
 
-        builder.Property(x => x.UpdatedAtUtc)
-            .IsRequired();
+        builder.Property(x => x.UpdatedAtUtc);
 
         builder.HasIndex(x => x.RegistrationNumber)
             .IsUnique();

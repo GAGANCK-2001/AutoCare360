@@ -1,0 +1,36 @@
+<main class="login-page">
+  <header>
+    <div class="brand" aria-label="AutoCare360">
+      <svg class="brand-mark" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+        <path d="M5 29.5 9.3 16a4.5 4.5 0 0 1 4.3-3.1h20.8a4.5 4.5 0 0 1 4.3 3.1L43 29.5v9h-4v-4H9v4H5v-9Z" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" />
+        <path d="M10 24h28M13 31.5h.1m21.8 0h.1M17 8l4 4 9-9" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <span class="brand-name">AutoCare360</span>
+    </div>
+    <p class="tagline">Every Vehicle. Every Repair. One Platform.</p>
+  </header>
+
+  <section class="login-panel" aria-labelledby="login-title">
+    <h1 id="login-title">Login Details</h1>
+    <form #loginForm="ngForm" (ngSubmit)="submit()">
+      <div class="field">
+        <label for="username">User Login:</label>
+        <input id="username" name="username" type="text" autocomplete="username" placeholder="Enter your username" required [(ngModel)]="username" autofocus />
+      </div>
+      <div class="field">
+        <label for="password">Password:</label>
+        <div class="password-wrap">
+          <input id="password" name="password" [type]="showPassword ? 'text' : 'password'" autocomplete="current-password" placeholder="Enter your password" required [(ngModel)]="password" />
+          <button class="show-password" type="button" [attr.aria-pressed]="showPassword" (click)="showPassword = !showPassword">{{ showPassword ? 'Hide' : 'Show' }}</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="tenant-id">Tenant ID:</label>
+        <input id="tenant-id" name="tenantId" type="text" autocomplete="organization" placeholder="Your garage ID" required [(ngModel)]="tenantId" />
+      </div>
+      <button class="submit" type="submit" [disabled]="loginForm.invalid">Log In</button>
+    </form>
+    <p class="preview-note">Preview mode: the entered credentials are not verified.</p>
+  </section>
+  <footer class="footer">Authorized repair shop personnel only</footer>
+</main>

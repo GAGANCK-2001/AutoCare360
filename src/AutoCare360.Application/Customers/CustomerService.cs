@@ -37,7 +37,9 @@ public sealed class CustomerService : ICustomerService
         Guid id,
         CancellationToken cancellationToken = default)
     {
-        var customer = await _customerRepository.GetByIdAsync(id, cancellationToken);
+        var customer = await _customerRepository.GetByIdAsync(
+    id,
+    cancellationToken);
 
         return customer is null
             ? null
@@ -47,5 +49,39 @@ public sealed class CustomerService : ICustomerService
                 customer.LastName,
                 customer.Email,
                 customer.PhoneNumber);
+    }
+
+    public async Task<CustomerDto?> UpdateAsync(
+    Guid id,
+    string firstName,
+    string lastName,
+    string email,
+    string phoneNumber,
+    CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var customer = await _customerRepository.GetByIdForUpdateAsync(
+    id,
+    cancellationToken);
+
+        if (customer is null)
+            return null;
+
+        customer.UpdateContactDetails(
+            firstName,
+            lastName,
+            email,
+            phoneNumber);
+
+        var rowsAffected = await _customerRepository.SaveChangesAsync(
+    cancellationToken);
+
+        return new CustomerDto(
+            customer.Id,
+            customer.FirstName,
+            customer.LastName,
+            customer.Email,
+            customer.PhoneNumber);
     }
 }

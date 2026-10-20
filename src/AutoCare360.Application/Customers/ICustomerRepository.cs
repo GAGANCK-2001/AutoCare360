@@ -10,5 +10,14 @@ public interface ICustomerRepository
         Guid id,
         CancellationToken cancellationToken = default);
 
-    Task SaveChangesAsync(CancellationToken cancellationToken = default);
+    Task<Customer?> GetByIdForUpdateAsync(
+    Guid id,
+    CancellationToken cancellationToken = default);
+
+    Task<int> SaveChangesAsync(
+    CancellationToken cancellationToken = default);
+
+    Task<bool> DeleteAsync(
+    Guid id,
+    CancellationToken cancellationToken = default);
 }

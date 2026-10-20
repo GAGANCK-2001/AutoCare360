@@ -34,6 +34,30 @@ public sealed class Customer : Entity
         LastName = lastName.Trim();
         Email = email.Trim();
         PhoneNumber = phoneNumber.Trim();
+    }
+
+    public void UpdateContactDetails(
+    string firstName,
+    string lastName,
+    string email,
+    string phoneNumber)
+    {
+        if (string.IsNullOrWhiteSpace(firstName))
+            throw new ArgumentException("First name is required.", nameof(firstName));
+
+        if (string.IsNullOrWhiteSpace(lastName))
+            throw new ArgumentException("Last name is required.", nameof(lastName));
+
+        if (string.IsNullOrWhiteSpace(email))
+            throw new ArgumentException("Email is required.", nameof(email));
+
+        if (string.IsNullOrWhiteSpace(phoneNumber))
+            throw new ArgumentException("Phone number is required.", nameof(phoneNumber));
+
+        FirstName = firstName.Trim();
+        LastName = lastName.Trim();
+        Email = email.Trim();
+        PhoneNumber = phoneNumber.Trim();
 
         Touch();
     }
