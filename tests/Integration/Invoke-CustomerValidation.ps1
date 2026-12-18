@@ -8,7 +8,7 @@ $dll = Join-Path $apiDir 'bin\Release\net10.0\AutoCare360.Api.dll'
 $target = 'AutoCare360_AC001B_Integration'
 $url = "http://127.0.0.1:$Port"
 $run = [guid]::NewGuid().ToString('N')
-$appName = "AutoCare360 AC002A $run"
+$appName = "AutoCare360 AC002C $run"
 $root = '/api/v1/customers'
 $missing = [guid]::NewGuid()
 
@@ -57,14 +57,14 @@ function Assert-Status($response, [int]$expected, [string]$name) {
     "$name -> $expected"
 }
 
-function Assert-Problem($response, [int]$expected, [string]$name, [string]$field = '') {
+function Assert-Problem($response, [int]$expected, [string]$name, [string]$field = '', [string]$conflictDetail = 'A customer with this email address already exists.') {
     Assert-Status $response $expected $name
     Assert-That ($response.Headers['Content-Type'] -match '^application/problem\+json') "$name did not return Problem Details."
     $body = Read-Json $response
     Assert-That ($body.status -eq $expected -and $body.title) "$name returned incorrect Problem Details."
     if ($field) { Assert-That ($body.errors.Keys -contains $field) "$name did not report $field." }
     if ($expected -eq 409) {
-        Assert-That ($body.detail -eq 'A customer with this email address already exists.') "$name did not return the safe conflict message."
+        Assert-That ($body.detail -ceq $conflictDetail) "$name did not return the safe conflict message."
     }
     Assert-That (-not $response.Headers['Location']) "$name returned an unexpected Location."
 }
@@ -260,9 +260,102 @@ try {
     }
     Assert-Problem (Invoke-Api GET '/api/v1/vehicles') 404 'Unmatched API route'
     Assert-Problem (Invoke-Api POST '/api/v1/missing' @{}) 404 'Unmatched API POST'
-    $unsupported = Invoke-Api DELETE $item
-    Assert-Problem $unsupported 405 'Unsupported DELETE'
-    Assert-That (($unsupported.Headers['Allow'] -join ',') -match 'GET' -and ($unsupported.Headers['Allow'] -join ',') -match 'PUT') '405 omitted the Allow methods.'
+    $deletable = New-Customer 'delete-current-run'
+    $created = Invoke-Api POST $root $deletable
+    Assert-Status $created 201 'Create deletable customer'
+    $deleteId = [guid](Read-Json $created).id
+    Assert-That ($deleteId -ne [guid]::Empty) 'Missing synthetic customer ID.'
+    $deletePath = "$root/$deleteId"
+    $queries = @("?email=$($deletable.email)", "?search=$($deletable.email)")
+    foreach ($query in $queries) {
+        $page = Read-Page $query 'List/search before delete'
+        Assert-That ($page.totalCount -eq 1 -and $page.items[0].id -eq $deleteId) 'Synthetic customer unavailable before delete.'
+    }
+
+    $deleted = Invoke-Api DELETE $deletePath
+    Assert-Status $deleted 204 'Delete customer without vehicles'
+    Assert-That ($deleted.RawContentLength -eq 0 -and -not $deleted.Headers['Location']) '204 must have an empty body and no Location.'
+    Assert-Problem (Invoke-Api GET $deletePath) 404 'Read deleted customer'
+    foreach ($query in $queries) {
+        $page = Read-Page $query 'List/search after delete'
+        Assert-That ($page.totalCount -eq 0 -and $page.items.Count -eq 0) 'Deleted customer still appears in list or search.'
+    }
+    'Deleted customer absent from listing and search.'
+    Assert-Problem (Invoke-Api DELETE $deletePath) 404 'Repeat deletion'
+    Assert-Problem (Invoke-Api DELETE "$root/$missing") 404 'Delete nonexistent customer'
+    Assert-Problem (Invoke-Api DELETE "$root/not-a-guid") 404 'Delete invalid GUID route'
+
+    $raceDelete = New-Customer 'delete-race-current-run'
+    $raceCreated = Invoke-Api POST $root $raceDelete
+    Assert-Status $raceCreated 201 'Create concurrent delete fixture'
+    $raceDeleteId = [guid](Read-Json $raceCreated).id
+    Assert-That ($raceDeleteId -ne [guid]::Empty) 'Concurrent delete fixture ID is missing.'
+    $raceUrl = "$url$root/$raceDeleteId"
+    $deleteStatuses = @(1..2 | ForEach-Object -Parallel {
+        $response = Invoke-WebRequest -Uri $using:raceUrl -Method DELETE -SkipHttpErrorCheck -TimeoutSec 20
+        [int]$response.StatusCode
+    } -ThrottleLimit 2 | Sort-Object)
+    Assert-That (($deleteStatuses -join ',') -eq '204,404') "Concurrent deletes returned $deleteStatuses."
+    Assert-Problem (Invoke-Api GET "$root/$raceDeleteId") 404 'Read after concurrent deletes'
+    'Concurrent deletes -> 204, 404'
+
+    $protected = New-Customer 'protected-current-run'
+    $created = Invoke-Api POST $root $protected
+    Assert-Status $created 201 'Create customer for vehicle fixture'
+    $protectedId = [guid](Read-Json $created).id
+    $vehicleId = [guid]::NewGuid()
+    $registration = 'AC2C-' + $run.Substring(0, 14)
+
+    Use-VerifiedDatabase {
+        param($connection)
+        $cmd = $connection.CreateCommand()
+        $cmd.CommandText = @'
+INSERT INTO dbo.Vehicles (Id, CustomerId, RegistrationNumber, Make, Model, Year, CreatedAtUtc)
+SELECT @vehicle, Id, @registration, @make, @model, @year, SYSUTCDATETIME()
+FROM dbo.Customers WHERE Id=@customer AND Email=@email;
+'@
+        [void]$cmd.Parameters.AddWithValue('@vehicle', $vehicleId)
+        [void]$cmd.Parameters.AddWithValue('@customer', $protectedId)
+        [void]$cmd.Parameters.AddWithValue('@email', $protected.email)
+        [void]$cmd.Parameters.AddWithValue('@registration', $registration)
+        [void]$cmd.Parameters.AddWithValue('@make', 'Synthetic')
+        [void]$cmd.Parameters.AddWithValue('@model', 'AC002C')
+        [void]$cmd.Parameters.AddWithValue('@year', 2024)
+        Assert-That ($cmd.ExecuteNonQuery() -eq 1) 'Vehicle fixture must reference the new customer.'
+    }
+
+    function Read-RelationshipSnapshot {
+        Use-VerifiedDatabase {
+            param($connection)
+            $cmd = $connection.CreateCommand()
+            $cmd.CommandText = @'
+SELECT (SELECT Id, FirstName, LastName, Email, PhoneNumber, CreatedAtUtc, UpdatedAtUtc
+        FROM dbo.Customers WHERE Id=@customer FOR JSON PATH, INCLUDE_NULL_VALUES) AS Customer,
+       (SELECT Id, CustomerId, RegistrationNumber, Make, Model, Year, CreatedAtUtc, UpdatedAtUtc
+        FROM dbo.Vehicles WHERE Id=@vehicle FOR JSON PATH, INCLUDE_NULL_VALUES) AS Vehicle;
+'@
+            [void]$cmd.Parameters.AddWithValue('@customer', $protectedId)
+            [void]$cmd.Parameters.AddWithValue('@vehicle', $vehicleId)
+            $reader = $cmd.ExecuteReader()
+            try {
+                Assert-That ($reader.Read() -and -not $reader.IsDBNull(0) -and -not $reader.IsDBNull(1)) 'Customer or vehicle fixture is missing.'
+                [pscustomobject]@{ Customer = $reader.GetString(0); Vehicle = $reader.GetString(1) }
+            } finally { $reader.Dispose() }
+        }
+    }
+
+    $before = Read-RelationshipSnapshot
+    $conflict = Invoke-Api DELETE "$root/$protectedId"
+    Assert-Problem $conflict 409 'Delete customer with vehicle' -conflictDetail 'The customer cannot be deleted because vehicles are associated with the customer.'
+    Assert-That ((Read-Json $conflict).detail -ceq 'The customer cannot be deleted because vehicles are associated with the customer.') 'Unexpected relationship conflict detail.'
+    $after = Read-RelationshipSnapshot
+    Assert-That ($after.Customer -ceq $before.Customer -and $after.Vehicle -ceq $before.Vehicle) 'Rejected delete changed either record.'
+    'SQL confirmed the linked customer and vehicle are unchanged.'
+
+    $unsupported = Invoke-Api PATCH $item
+    Assert-Problem $unsupported 405 'Unsupported PATCH'
+    $allow = $unsupported.Headers['Allow'] -join ','
+    Assert-That ($allow -match 'GET' -and $allow -match 'PUT' -and $allow -match 'DELETE') '405 omitted the Allow methods.'
     foreach ($page in @('/','/dashboard','/dashboard/')) {
         $shell = Invoke-Api GET $page
         Assert-Status $shell 200 "SPA $page"
@@ -276,6 +369,7 @@ try {
         @{ op=$operations[$root].get; statuses=@('200','400','500') },
         @{ op=$operations[$root].post; statuses=@('201','400','409','500') },
         @{ op=$operations["$root/{id}"].get; statuses=@('200','404','500') },
+        @{ op=$operations["$root/{id}"].delete; statuses=@('204','404','409','500') },
         @{ op=$operations["$root/{id}"].put; statuses=@('200','400','404','409','500') }
     )) {
         foreach ($status in $case.statuses) { Assert-That ($case.op.responses.Contains($status)) "OpenAPI missing $status." }
@@ -291,8 +385,8 @@ try {
         $rows = @{}
         try { while ($reader.Read()) { $rows.Add($reader.GetString(0), $reader.GetString(1)) } }
         finally { $reader.Dispose() }
-        Assert-That ($rows.Count -eq 6 -and $rows[$seedA.email] -ceq $seedA.lastName -and $rows[$seedB.email] -ceq $seedB.lastName -and $rows[$seedC.email] -ceq $seedC.lastName -and $rows[$first.email] -ceq 'Updated' -and $rows[$second.email] -ceq 'Integration' -and $rows[$race.email] -ceq 'Integration') 'Unexpected persisted rows or failed update changed data.'
-        'SQL confirmed only the six accepted synthetic rows persisted.'
+        Assert-That ($rows.Count -eq 7 -and $rows[$protected.email] -ceq $protected.lastName -and -not $rows.ContainsKey($deletable.email) -and -not $rows.ContainsKey($raceDelete.email) -and $rows[$seedA.email] -ceq $seedA.lastName -and $rows[$seedB.email] -ceq $seedB.lastName -and $rows[$seedC.email] -ceq $seedC.lastName -and $rows[$first.email] -ceq 'Updated' -and $rows[$second.email] -ceq 'Integration' -and $rows[$race.email] -ceq 'Integration') 'Unexpected persisted rows or failed update changed data.'
+        'SQL confirmed both deleted fixtures are absent and seven synthetic customers were retained.'
     }
 } finally {
     if (-not $api.HasExited) { $api.Kill(); $api.WaitForExit() }

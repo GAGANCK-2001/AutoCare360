@@ -18,6 +18,10 @@ internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) :
             CustomerNotFoundException notFound => Results.Problem(
                 statusCode: StatusCodes.Status404NotFound,
                 detail: notFound.Message),
+            CustomerDeletionConflictException deletion => Results.Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: "Customer deletion conflict",
+                detail: deletion.Message),
             CustomerEmailConflictException conflict => Results.Problem(
                 statusCode: StatusCodes.Status409Conflict,
                 title: "Customer email conflict",

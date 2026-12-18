@@ -116,20 +116,24 @@ public sealed class CustomerRepository : ICustomerRepository
             error.Number is 2601 or 2627 &&
             error.Message.Contains($"'{CustomerConfiguration.EmailIndexName}'", StringComparison.Ordinal));
 
-    public async Task<bool> DeleteAsync(
-    Guid id,
-    CancellationToken cancellationToken = default)
+    private const string CustomerVehicleForeignKey = "FK_Vehicles_Customers_CustomerId";
+
+    public async Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var customer = await _dbContext.Customers
-            .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+        try
+        {
+            // A single DELETE avoids a race between loading and deleting the customer.
+            var affected = await _dbContext.Customers
+                .Where(customer => customer.Id == id)
+                .ExecuteDeleteAsync(cancellationToken);
 
-        if (customer is null)
-            return false;
-
-        _dbContext.Customers.Remove(customer);
-
-        await _dbContext.SaveChangesAsync(cancellationToken);
-
-        return true;
+            return affected > 0;
+        }
+        catch (SqlException exception) when (exception.Errors.Cast<SqlError>().Any(error =>
+            error.Number == 547 &&
+            error.Message.Contains($"\"{CustomerVehicleForeignKey}\"", StringComparison.Ordinal)))
+        {
+            throw new CustomerDeletionConflictException();
+        }
     }
 }
