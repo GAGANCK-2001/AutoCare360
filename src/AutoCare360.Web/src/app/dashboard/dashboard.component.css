@@ -87,18 +87,6 @@ tbody tr:last-child td { border-bottom: 0; }
 .placeholder-box h2 { margin: 0 0 7px; font-size: 17px; }
 .placeholder-box p { margin: 0; color: #718078; font-size: 12px; line-height: 1.7; }
 .module-toast { position: fixed; right: 22px; bottom: 22px; z-index: 5; max-width: min(420px, calc(100vw - 44px)); padding: 12px 15px; border-radius: 7px; background: #213a30; color: #fff; box-shadow: 0 8px 25px #14271f30; font-size: 12px; }
-dialog { width: min(calc(100% - 32px), 460px); border: 1px solid #e2e9e4; border-radius: 10px; padding: 0; box-shadow: 0 20px 60px #16291f40; }
-dialog::backdrop { background: #15251f80; }
-.dialog-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 19px; border-bottom: 1px solid #e2e9e4; }
-.dialog-head h2 { margin: 0; font-size: 17px; }
-.dialog-close { border: 0; background: transparent; color: #66746c; font-size: 20px; }
-.dialog-body { padding: 18px 19px; }
-.dialog-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
-.dialog-field label { display: block; margin-bottom: 5px; color: #68766f; font-size: 11px; font-weight: 650; }
-.dialog-field input { width: 100%; height: 36px; padding: 0 9px; border: 1px solid #e2e9e4; border-radius: 5px; font-size: 12px; }
-.dialog-error { min-height: 18px; margin: 10px 0 0; color: #a74339; font-size: 11px; }
-.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 13px 19px; border-top: 1px solid #e2e9e4; }
-.api-note { margin: 0 0 13px; color: #718078; font-size: 11px; line-height: 1.6; }
 @media (max-width: 1100px) { .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); } .search-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .page { padding-left: 20px; padding-right: 20px; } }
 @media (max-width: 680px) {
   .topbar { height: 60px; padding: 0 15px; }
@@ -124,7 +112,6 @@ dialog::backdrop { background: #15251f80; }
   .table-head { align-items: flex-start; flex-direction: column; }
   .table-tools { align-self: flex-end; }
   .table-foot { align-items: flex-start; flex-direction: column; }
-  .dialog-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 390px) { .avatar { display: none; } .search-grid { grid-template-columns: 1fr; } .actions .btn { font-size: 11px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
