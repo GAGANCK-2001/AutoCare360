@@ -15,6 +15,64 @@ public sealed class CustomerRepository : ICustomerRepository
         _dbContext = dbContext;
     }
 
+    public async Task<(IReadOnlyList<CustomerDto> Items, int TotalCount)> ListAsync(
+        CustomerListQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        var customers = _dbContext.Customers.AsNoTracking();
+
+        if (query.Search is { } search)
+        {
+            customers = customers.Where(customer =>
+                customer.FirstName.Contains(search) ||
+                customer.LastName.Contains(search) ||
+                (customer.FirstName + " " + customer.LastName).Contains(search) ||
+                customer.Email.Contains(search) ||
+                customer.PhoneNumber.Contains(search));
+        }
+
+        if (query.FirstName is { } firstName)
+            customers = customers.Where(customer => customer.FirstName.Contains(firstName));
+        if (query.LastName is { } lastName)
+            customers = customers.Where(customer => customer.LastName.Contains(lastName));
+        if (query.Email is { } email)
+            customers = customers.Where(customer => customer.Email.Contains(email));
+
+        var totalCount = await customers.CountAsync(cancellationToken);
+        var offset = ((long)query.PageNumber - 1) * query.PageSize;
+
+        // An offset below the Int32 row count always fits in Skip's Int32 argument.
+        if (offset >= totalCount)
+            return ([], totalCount);
+
+        var descending = query.SortDirection == "desc";
+        var sorted = query.SortBy switch
+        {
+            "firstname" => descending
+                ? customers.OrderByDescending(customer => customer.FirstName)
+                : customers.OrderBy(customer => customer.FirstName),
+            "lastname" => descending
+                ? customers.OrderByDescending(customer => customer.LastName)
+                : customers.OrderBy(customer => customer.LastName),
+            "email" => descending
+                ? customers.OrderByDescending(customer => customer.Email)
+                : customers.OrderBy(customer => customer.Email),
+            "createdatutc" => descending
+                ? customers.OrderByDescending(customer => customer.CreatedAtUtc)
+                : customers.OrderBy(customer => customer.CreatedAtUtc),
+            _ => throw new InvalidOperationException("Customer list sort field was not validated.")
+        };
+
+        var items = await sorted.ThenBy(customer => customer.Id)
+            .Skip((int)offset)
+            .Take(query.PageSize)
+            .Select(customer => new CustomerDto(
+                customer.Id, customer.FirstName, customer.LastName, customer.Email, customer.PhoneNumber))
+            .ToListAsync(cancellationToken);
+
+        return (items, totalCount);
+    }
+
     public async Task AddAsync(
         Customer customer,
         CancellationToken cancellationToken = default)

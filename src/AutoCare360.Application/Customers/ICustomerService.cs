@@ -2,6 +2,8 @@ namespace AutoCare360.Application.Customers;
 
 public interface ICustomerService
 {
+    Task<CustomerPage> ListAsync(CustomerListQuery query, CancellationToken cancellationToken = default);
+
     Task<CustomerDto> CreateAsync(
         string firstName,
         string lastName,

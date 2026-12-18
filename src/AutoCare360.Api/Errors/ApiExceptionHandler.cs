@@ -14,6 +14,7 @@ internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) :
         var result = exception switch
         {
             CustomerValidationException validation => Results.ValidationProblem(validation.Errors.ToDictionary()),
+            CustomerListQueryException query => Results.ValidationProblem(query.Errors.ToDictionary()),
             CustomerNotFoundException notFound => Results.Problem(
                 statusCode: StatusCodes.Status404NotFound,
                 detail: notFound.Message),

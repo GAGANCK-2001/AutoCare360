@@ -1,5 +1,5 @@
 # Run with PowerShell 7 after building Release. Uses only the existing AC-001B test database.
-param([int]$Port = 52568)
+param([int]$Port = 52568, [switch]$ShowSql)
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path "$PSScriptRoot\..\..").Path
@@ -62,7 +62,7 @@ function Assert-Problem($response, [int]$expected, [string]$name, [string]$field
     Assert-That ($response.Headers['Content-Type'] -match '^application/problem\+json') "$name did not return Problem Details."
     $body = Read-Json $response
     Assert-That ($body.status -eq $expected -and $body.title) "$name returned incorrect Problem Details."
-    if ($field) { Assert-That ($body.errors.Contains($field)) "$name did not report $field." }
+    if ($field) { Assert-That ($body.errors.Keys -contains $field) "$name did not report $field." }
     if ($expected -eq 409) {
         Assert-That ($body.detail -eq 'A customer with this email address already exists.') "$name did not return the safe conflict message."
     }
@@ -84,6 +84,9 @@ $start.Environment['ConnectionStrings__AutoCare360'] = $builder.ConnectionString
 $start.Environment['ASPNETCORE_ENVIRONMENT'] = 'Development'
 $start.Environment['DOTNET_ENVIRONMENT'] = 'Development'
 $start.Environment['Logging__LogLevel__Microsoft.EntityFrameworkCore'] = 'None'
+if ($ShowSql) {
+    $start.Environment['Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command'] = 'Information'
+}
 $start.Environment['Logging__LogLevel__Microsoft.AspNetCore'] = 'Warning'
 $api = [Diagnostics.Process]::Start($start)
 try {
@@ -159,7 +162,102 @@ try {
     'Concurrent duplicate creates -> 201, 409'
 
     Assert-Problem (Invoke-Api GET "$root/not-a-guid") 404 'Invalid GUID route'
-    Assert-Problem (Invoke-Api GET $root) 405 'Unsupported GET on customer collection'
+    function Read-Page([string]$query, [string]$caseName) {
+        $response = Invoke-Api GET "$root$query"
+        Assert-That ($response.StatusCode -eq 200 -and $response.Headers['Content-Type'] -match 'application/json') "$caseName did not return a JSON page."
+        Read-Json $response
+    }
+
+    $defaults = Read-Page '' 'Default listing'
+    Assert-That ($defaults.pageNumber -eq 1 -and $defaults.pageSize -eq 10 -and $defaults.totalCount -ge 3 -and $defaults.items.Count -eq [Math]::Min(10, $defaults.totalCount)) 'Invalid default page.'
+    'Default listing -> 200 with page 1, page size 10'
+
+    $marker = $run.Substring(0, 8)
+    $seedA = New-Customer 'listing-a'
+    $seedA.firstName = "Ada-$marker"
+    $seedA.lastName = "Shared-$marker"
+    $seedA.phoneNumber = "42$marker"
+    $seedB = New-Customer 'listing-b'
+    $seedB.firstName = "Bea-$marker"
+    $seedB.lastName = $seedA.lastName
+    $seedC = New-Customer 'listing-c'
+    $seedC.firstName = $seedA.firstName
+    $seedC.lastName = "Other-$marker"
+    foreach ($seed in @($seedA,$seedB,$seedC)) {
+        Start-Sleep -Milliseconds 20 # Keep created timestamps distinct for ordering assertions.
+        $seedResponse = Invoke-Api POST $root $seed
+        Assert-Status $seedResponse 201 'Create listing fixture'
+    }
+
+    $matching = "?email=$run"
+    $all = Read-Page $matching 'Run-filtered page'
+    Assert-That ($all.totalCount -eq 6 -and $all.totalPages -eq 1 -and -not $all.hasPreviousPage -and -not $all.hasNextPage) 'Default filtered metadata is incorrect.'
+    Assert-That (($all.items | Where-Object {$_.email -like 'listing-*'} | ForEach-Object email) -join ',' -ceq ($seedC.email,$seedB.email,$seedA.email -join ',')) 'Default newest-first ordering failed.'
+
+    foreach ($case in @(
+        @{ name='first-name search'; query="search=$($seedA.firstName)"; count=2 },
+        @{ name='last-name search'; query="search=$($seedA.lastName)"; count=2 },
+        @{ name='full-name search'; query="search=$([uri]::EscapeDataString("Ada-$marker Shared-$marker"))"; count=1 },
+        @{ name='email search'; query="search=listing-a-$run"; count=1 },
+        @{ name='phone search'; query="search=$($seedA.phoneNumber.Substring(1))"; count=1 },
+        @{ name='first-name filter'; query="firstName=$($seedA.firstName)"; count=2 },
+        @{ name='last-name filter'; query="lastName=$($seedA.lastName)"; count=2 },
+        @{ name='email filter'; query="email=listing-a-$run"; count=1 },
+        @{ name='combined field filters'; query="firstName=$($seedA.firstName)&lastName=$($seedA.lastName)&email=listing-"; count=1 },
+        @{ name='search AND field filter'; query="search=$($seedA.lastName)&firstName=$($seedB.firstName)"; count=1 },
+        @{ name='literal SQL wildcard'; query='search=%25'; count=0 }
+    )) {
+        $query = if ($case.query -match '(?:^|&)email=') { "?search=$run&$($case.query)" } else { "$matching&$($case.query)" }
+        $page = Read-Page $query $case.name
+        Assert-That ($page.totalCount -eq $case.count -and $page.items.Count -eq $case.count) "$($case.name) returned incorrect results."
+        "$($case.name) -> 200, $($case.count) matches"
+    }
+
+    $fixtureQuery = "?email=listing-&search=$run"
+    foreach ($sort in @('firstName','lastName','email','createdAtUtc')) {
+        $ascending = Read-Page "$fixtureQuery&sortBy=$sort&sortDirection=asc" "$sort ascending"
+        $descending = Read-Page "$fixtureQuery&sortBy=$sort&sortDirection=desc" "$sort descending"
+        Assert-That ($ascending.totalCount -eq 3 -and $descending.totalCount -eq 3) "$sort omitted fixture rows."
+        Assert-That ($ascending.items[0].id -ne $descending.items[0].id) "$sort did not reverse primary order."
+        if ($sort -eq 'email' -or $sort -eq 'createdAtUtc') {
+            Assert-That (($ascending.items.email -join ',') -ceq ($seedA.email,$seedB.email,$seedC.email -join ',')) "$sort ascending order is incorrect."
+            Assert-That (($descending.items.email -join ',') -ceq ($seedC.email,$seedB.email,$seedA.email -join ',')) "$sort descending order is incorrect."
+        }
+        "$sort -> ascending and descending verified"
+    }
+
+    $sorted = Read-Page "$fixtureQuery&sortBy=firstName&sortDirection=asc" 'Sorted fixture list'
+    Assert-That ($sorted.items[0].firstName -eq $seedA.firstName -and $sorted.items[1].firstName -eq $seedA.firstName -and $sorted.items[2].firstName -eq $seedB.firstName) 'Primary first-name sort failed.'
+    $pagedIds = @()
+    foreach ($number in 1..3) {
+        $argsForPage = "$fixtureQuery&sortBy=firstName&sortDirection=asc&pageSize=1&pageNumber=$number"
+        $page = Read-Page $argsForPage "Page $number"
+        $again = Read-Page $argsForPage "Repeated page $number"
+        Assert-That ($page.items.Count -eq 1 -and $page.items[0].id -eq $again.items[0].id -and
+            $page.totalCount -eq 3 -and $page.totalPages -eq 3 -and $page.pageNumber -eq $number -and $page.pageSize -eq 1 -and
+            $page.hasPreviousPage -eq ($number -gt 1) -and $page.hasNextPage -eq ($number -lt 3)) "Page $number failed deterministic paging or metadata."
+        $pagedIds += $page.items[0].id
+    }
+    Assert-That (($pagedIds -join ',') -ceq ($sorted.items.id -join ',') -and @($pagedIds | Select-Object -Unique).Count -eq 3) 'Pages overlapped or did not match full ordering.'
+    'Repeated one-row pages -> stable, with no overlap across ties'
+
+    $empty = Read-Page "?email=no-match-$run&pageNumber=2" 'No matches'
+    Assert-That ($empty.items.Count -eq 0 -and $empty.totalCount -eq 0 -and $empty.totalPages -eq 0 -and -not $empty.hasNextPage -and -not $empty.hasPreviousPage) 'Empty result metadata incorrect.'
+    foreach ($number in @(4,2147483647)) {
+        $beyond = Read-Page "$fixtureQuery&pageSize=100&pageNumber=$number" "Beyond end $number"
+        Assert-That ($beyond.items.Count -eq 0 -and $beyond.totalCount -eq 3 -and $beyond.totalPages -eq 1 -and $beyond.pageNumber -eq $number -and $beyond.hasPreviousPage -and -not $beyond.hasNextPage) 'Out-of-range page metadata incorrect.'
+    }
+    'Empty, beyond-end, and maximum integer page -> 200 and correct metadata'
+
+    foreach ($invalidQuery in @(
+        @{ param='pageNumber'; value='0' }, @{ param='pageNumber'; value='-1' },
+        @{ param='pageNumber'; value='2147483648' }, @{ param='pageNumber'; value='nope' },
+        @{ param='pageSize'; value='0' }, @{ param='pageSize'; value='101' },
+        @{ param='sortBy'; value='phoneNumber' }, @{ param='sortBy'; value='' },
+        @{ param='sortDirection'; value='sideways' }, @{ param='sortDirection'; value='' }
+    )) {
+        Assert-Problem (Invoke-Api GET "${root}?$($invalidQuery.param)=$($invalidQuery.value)") 400 "Invalid list parameter $($invalidQuery.param)=$($invalidQuery.value)" $invalidQuery.param
+    }
     Assert-Problem (Invoke-Api GET '/api/v1/vehicles') 404 'Unmatched API route'
     Assert-Problem (Invoke-Api POST '/api/v1/missing' @{}) 404 'Unmatched API POST'
     $unsupported = Invoke-Api DELETE $item
@@ -175,6 +273,7 @@ try {
     Assert-Status $spec 200 'OpenAPI JSON'
     $operations = (Read-Json $spec).paths
     foreach ($case in @(
+        @{ op=$operations[$root].get; statuses=@('200','400','500') },
         @{ op=$operations[$root].post; statuses=@('201','400','409','500') },
         @{ op=$operations["$root/{id}"].get; statuses=@('200','404','500') },
         @{ op=$operations["$root/{id}"].put; statuses=@('200','400','404','409','500') }
@@ -192,8 +291,8 @@ try {
         $rows = @{}
         try { while ($reader.Read()) { $rows.Add($reader.GetString(0), $reader.GetString(1)) } }
         finally { $reader.Dispose() }
-        Assert-That ($rows.Count -eq 3 -and $rows[$first.email] -ceq 'Updated' -and $rows[$second.email] -ceq 'Integration' -and $rows[$race.email] -ceq 'Integration') 'Unexpected persisted rows or failed update changed data.'
-        'SQL confirmed only the three accepted synthetic rows persisted.'
+        Assert-That ($rows.Count -eq 6 -and $rows[$seedA.email] -ceq $seedA.lastName -and $rows[$seedB.email] -ceq $seedB.lastName -and $rows[$seedC.email] -ceq $seedC.lastName -and $rows[$first.email] -ceq 'Updated' -and $rows[$second.email] -ceq 'Integration' -and $rows[$race.email] -ceq 'Integration') 'Unexpected persisted rows or failed update changed data.'
+        'SQL confirmed only the six accepted synthetic rows persisted.'
     }
 } finally {
     if (-not $api.HasExited) { $api.Kill(); $api.WaitForExit() }

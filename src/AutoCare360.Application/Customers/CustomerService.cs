@@ -11,6 +11,16 @@ public sealed class CustomerService : ICustomerService
         _customerRepository = customerRepository;
     }
 
+    public async Task<CustomerPage> ListAsync(
+        CustomerListQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var validated = query.ValidateAndNormalize();
+        var (items, totalCount) = await _customerRepository.ListAsync(validated, cancellationToken);
+        return new CustomerPage(items, validated.PageNumber, validated.PageSize, totalCount);
+    }
+
     public async Task<CustomerDto> CreateAsync(
         string firstName,
         string lastName,

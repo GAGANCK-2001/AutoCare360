@@ -4,6 +4,10 @@ namespace AutoCare360.Application.Customers;
 
 public interface ICustomerRepository
 {
+    Task<(IReadOnlyList<CustomerDto> Items, int TotalCount)> ListAsync(
+        CustomerListQuery query,
+        CancellationToken cancellationToken = default);
+
     Task AddAsync(Customer customer, CancellationToken cancellationToken = default);
 
     Task<Customer?> GetByIdAsync(
