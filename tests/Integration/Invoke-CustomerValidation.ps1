@@ -1,5 +1,5 @@
 # Run with PowerShell 7 after building Release. Uses only the existing AC-001B test database.
-param([int]$Port = 52568, [switch]$ShowSql)
+param([int]$Port = 52568, [switch]$ShowSql, [switch]$IncludeVehicles)
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path "$PSScriptRoot\..\..").Path
@@ -258,7 +258,8 @@ try {
     )) {
         Assert-Problem (Invoke-Api GET "${root}?$($invalidQuery.param)=$($invalidQuery.value)") 400 "Invalid list parameter $($invalidQuery.param)=$($invalidQuery.value)" $invalidQuery.param
     }
-    Assert-Problem (Invoke-Api GET '/api/v1/vehicles') 404 'Unmatched API route'
+    Assert-Status (Invoke-Api GET '/api/v1/vehicles?pageSize=1') 200 'Vehicle collection route'
+    Assert-Problem (Invoke-Api GET '/api/v1/missing') 404 'Unmatched API route'
     Assert-Problem (Invoke-Api POST '/api/v1/missing' @{}) 404 'Unmatched API POST'
     $deletable = New-Customer 'delete-current-run'
     $created = Invoke-Api POST $root $deletable
@@ -387,6 +388,10 @@ SELECT (SELECT Id, FirstName, LastName, Email, PhoneNumber, CreatedAtUtc, Update
         finally { $reader.Dispose() }
         Assert-That ($rows.Count -eq 7 -and $rows[$protected.email] -ceq $protected.lastName -and -not $rows.ContainsKey($deletable.email) -and -not $rows.ContainsKey($raceDelete.email) -and $rows[$seedA.email] -ceq $seedA.lastName -and $rows[$seedB.email] -ceq $seedB.lastName -and $rows[$seedC.email] -ceq $seedC.lastName -and $rows[$first.email] -ceq 'Updated' -and $rows[$second.email] -ceq 'Integration' -and $rows[$race.email] -ceq 'Integration') 'Unexpected persisted rows or failed update changed data.'
         'SQL confirmed both deleted fixtures are absent and seven synthetic customers were retained.'
+    }
+    if ($IncludeVehicles) {
+        . "$PSScriptRoot/VehicleValidation.ps1"
+        Test-VehicleApi
     }
 } finally {
     if (-not $api.HasExited) { $api.Kill(); $api.WaitForExit() }

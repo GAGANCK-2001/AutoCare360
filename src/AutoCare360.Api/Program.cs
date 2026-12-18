@@ -1,6 +1,7 @@
 using AutoCare360.Api.Errors;
 using Microsoft.AspNetCore.Routing.Constraints;
 using AutoCare360.Application.Customers;
+using AutoCare360.Application.Vehicles;
 using AutoCare360.Infrastructure.Persistence;
 using AutoCare360.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -18,6 +19,8 @@ builder.Services.AddDbContext<AutoCare360DbContext>(options =>
 
 builder.Services.AddScoped<ICustomerRepository, CustomerRepository>();
 builder.Services.AddScoped<ICustomerService, CustomerService>();
+builder.Services.AddScoped<IVehicleRepository, VehicleRepository>();
+builder.Services.AddScoped<IVehicleService, VehicleService>();
 
 var app = builder.Build();
 
