@@ -56,6 +56,7 @@
                 <td class="row-actions">
                   <button type="button" [attr.aria-label]="'Edit ' + customer.firstName + ' ' + customer.lastName" (click)="openEditor(customer)">Edit</button>
                   <button type="button" class="danger-outline" [attr.aria-label]="'Delete ' + customer.firstName + ' ' + customer.lastName" (click)="confirmDelete(customer)">Delete</button>
+                  <a routerLink="/vehicles" [queryParams]="{ customerId: customer.id }" [attr.aria-label]="'View vehicles for ' + customer.firstName + ' ' + customer.lastName">View Vehicles</a>
                 </td>
               </tr>
             }

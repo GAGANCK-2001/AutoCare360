@@ -3,6 +3,7 @@ import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CustomersComponent } from '../customers/customers.component';
+import { VehiclesComponent } from '../vehicles/vehicles.component';
 
 interface ServiceRecord {
   customer: string;
@@ -24,7 +25,7 @@ type RecordKey = keyof ServiceRecord;
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, CustomersComponent],
+  imports: [CommonModule, FormsModule, RouterLink, CustomersComponent, VehiclesComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
 })
@@ -53,7 +54,6 @@ export class DashboardComponent {
   ];
 
   readonly moduleDetails: Record<string, { icon: string; title: string; description: string }> = {
-    Vehicles: { icon: '▣', title: 'Vehicle records', description: 'Vehicle registration and vehicle search are not connected to API endpoints yet.' },
     'Service Requests': { icon: '⌕', title: 'Service request workspace', description: 'Service request creation, filtering, and records are not connected to API endpoints yet.' },
     'Repair Orders': { icon: '⚙', title: 'Repair order workspace', description: 'Repair order creation, filtering, and records are not connected to API endpoints yet.' },
     Estimates: { icon: '▤', title: 'Estimate workspace', description: 'Estimate creation, approval, and records are not connected to API endpoints yet.' },
@@ -111,11 +111,11 @@ export class DashboardComponent {
   get pageEnd(): number { return Math.min(this.page * this.pageSize, this.filteredRecords.length); }
 
   selectModule(module: string): void {
-    if (module === 'Customers') {
-      if (this.activeModule !== 'Customers') void this.router.navigateByUrl('/customers');
+    if (module === 'Customers' || module === 'Vehicles') {
+      if (this.activeModule !== module) void this.router.navigateByUrl('/' + module.toLowerCase());
       return;
     }
-    if (this.activeModule === 'Customers') {
+    if (this.activeModule === 'Customers' || this.activeModule === 'Vehicles') {
       void this.router.navigate(['/dashboard'], { state: { module } });
       return;
     }
@@ -155,9 +155,12 @@ export class DashboardComponent {
     void this.router.navigate(['/customers'], { queryParams: { add: 1 } });
   }
 
+  openVehicleDialog(): void {
+    void this.router.navigate(['/vehicles'], { queryParams: { add: 1 } });
+  }
+
   runUnavailableAction(action: string): void {
     const messages: Record<string, string> = {
-      vehicle: 'Vehicle registration is not connected to an API endpoint yet.',
       request: 'Service request creation is not connected to an API endpoint yet.',
       repair: 'Repair order creation is not connected to an API endpoint yet.',
     };

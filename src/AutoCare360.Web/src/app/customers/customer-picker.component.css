@@ -1,0 +1,14 @@
+:host { display: block; min-width: 0; }
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+legend { padding: 0; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: #43574c; }
+input, button { border: 1px solid #ccd9d1; border-radius: 5px; background: white; color: #20372c; padding: 7px 9px; }
+input { width: 100%; }
+p, ul, .selected { margin: 6px 0 0; }
+.selected { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 0 0 6px; }
+ul { list-style: none; padding: 0; display: grid; gap: 3px; }
+li button { display: grid; text-align: left; width: 100%; overflow-wrap: anywhere; }
+li span, p { font-size: 12px; }
+button:hover:not(:disabled) { background: #f0f7f3; }
+a { color: #176b53; }
+[role="alert"] { color: #892429; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

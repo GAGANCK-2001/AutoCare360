@@ -1,0 +1,44 @@
+<fieldset [disabled]="disabled()" [attr.aria-invalid]="invalid() || null">
+  <legend>{{ label() }}</legend>
+  @if (customerId()) {
+    <div class="selected">
+      @if (selection().error) {
+        <span role="alert">{{ selection().error }}</span>
+        <button type="button" (click)="retryLookup()">Retry customer lookup</button>
+      } @else {
+        <span role="status">{{ selection().label }}</span>
+      }
+      <button type="button" (click)="clear()">Clear customer</button>
+    </div>
+  }
+  <label>
+    <span class="visually-hidden">Search {{ label().toLowerCase() }}</span>
+    <input type="search" placeholder="Name, email, or phone" [value]="query()"
+      (input)="search($event.target.value)" (keydown.enter)="$event.preventDefault()">
+  </label>
+  @if (results().loading) {
+    <p role="status">Searching customers…</p>
+  } @else if (results().error) {
+    <p role="alert">{{ results().error }}</p>
+    <button type="button" (click)="retryLookup()">Retry search</button>
+  } @else if (results().page; as page) {
+    @if (page.items.length) {
+      <ul aria-label="Customer search results">
+        @for (customer of page.items; track customer.id) {
+          <li><button type="button" (click)="choose(customer)">
+            <strong>{{ name(customer) }}</strong><span>{{ customer.email }} · {{ customer.phoneNumber }}</span>
+          </button></li>
+        }
+      </ul>
+      @if (page.totalPages > 1) {
+        <div class="selected">
+          <button type="button" [disabled]="!page.hasPreviousPage" (click)="pageNumber.set(page.pageNumber - 1)">Previous customers</button>
+          <span role="status">Page {{ page.pageNumber }} of {{ page.totalPages }}</span>
+          <button type="button" [disabled]="!page.hasNextPage" (click)="pageNumber.set(page.pageNumber + 1)">Next customers</button>
+        </div>
+      }
+    } @else {
+      <p role="status">No customers found. <a routerLink="/customers" [queryParams]="{ add: 1 }">Register a customer</a></p>
+    }
+  }
+</fieldset>

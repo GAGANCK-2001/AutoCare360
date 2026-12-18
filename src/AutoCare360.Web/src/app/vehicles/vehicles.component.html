@@ -1,0 +1,123 @@
+<div class="heading">
+  <div><h1 #heading tabindex="-1">Vehicles</h1><p>Find vehicles and manage their registration details.</p></div>
+  <button type="button" class="primary" (click)="openEditor()">Register Vehicle</button>
+</div>
+@if (notice()) {
+  <div class="success"><p role="status">{{ notice() }}</p>
+    <button type="button" (click)="notice.set(''); heading.focus()">Dismiss</button>
+  </div>
+}
+
+<div class="panel filters" [formGroup]="filters" role="group" aria-label="Vehicle filters">
+  <label class="wide">Search vehicles
+    <input type="search" formControlName="search" placeholder="Registration, make, model, or customer">
+  </label>
+  <app-customer-picker class="wide" label="Customer filter" [customerId]="customerId()" (customerIdChange)="selectCustomer($event)" />
+  <label>Make<input type="search" formControlName="make"></label>
+  <label>Model<input type="search" formControlName="model"></label>
+  <label>Year<input type="number" formControlName="year" min="1900" [max]="maximumYear" step="1"
+    [attr.aria-invalid]="filterError() ? 'true' : null"></label>
+  <label>Sort by<select formControlName="sortBy">
+    <option value="createdAtUtc">Date added</option><option value="registrationNumber">Registration number</option>
+    <option value="make">Make</option><option value="model">Model</option><option value="year">Year</option>
+  </select></label>
+  <label>Direction<select formControlName="sortDirection">
+    <option value="desc">Descending</option><option value="asc">Ascending</option>
+  </select></label>
+  <div class="filter-actions"><button type="button" (click)="resetFilters()">Reset filters</button></div>
+</div>
+
+<section class="panel results" aria-labelledby="vehicle-results">
+  <div class="table-heading">
+    <div><h2 id="vehicle-results">Vehicle records</h2>
+      @if (page(); as result) { @if (!loading()) { <span class="count">{{ result.totalCount }} {{ result.totalCount === 1 ? 'result' : 'results' }}</span> } }
+    </div>
+    <label class="page-size">Rows per page
+      <select [formControl]="filters.controls.pageSize">
+        @for (size of [5, 10, 25, 50, 100]; track size) { <option [ngValue]="size">{{ size }}</option> }
+      </select>
+    </label>
+  </div>
+  <div [attr.aria-busy]="loading()">
+    @if (loading()) { <p class="state" role="status">Loading vehicles…</p> }
+    @else if (filterError()) { <p class="state" role="alert">{{ filterError() }}</p> }
+    @else if (listError()) {
+      <div class="state"><p role="alert">{{ listError() }}</p><button type="button" (click)="load(undefined, false, true)">Try again</button></div>
+    } @else if (page(); as result) {
+      @if (!result.items.length) { <p class="state" role="status">No vehicles match these filters.</p> }
+      @else {
+        <div class="scroll" tabindex="0" role="region" aria-label="Vehicles table">
+          <table aria-labelledby="vehicle-results">
+            <thead><tr><th scope="col">Registration number</th><th scope="col">Make</th><th scope="col">Model</th>
+              <th scope="col">Year</th><th scope="col">Customer</th><th scope="col">Actions</th></tr></thead>
+            <tbody>
+              @for (vehicle of result.items; track vehicle.id) {
+                <tr><td>{{ vehicle.registrationNumber }}</td><td>{{ vehicle.make }}</td><td>{{ vehicle.model }}</td>
+                  <td>{{ vehicle.year }}</td><td>{{ vehicle.customerName }}</td>
+                  <td class="row-actions">
+                    <button type="button" [attr.aria-label]="'Edit ' + vehicle.registrationNumber" (click)="openEditor(vehicle)">Edit</button>
+                    <button type="button" class="danger-outline" [attr.aria-label]="'Delete ' + vehicle.registrationNumber" (click)="confirmDelete(vehicle)">Delete</button>
+                  </td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <span role="status">Showing {{ firstVisible() }}–{{ lastVisible() }} of {{ result.totalCount }} {{ result.totalCount === 1 ? 'vehicle' : 'vehicles' }} · Page {{ result.pageNumber }} of {{ result.totalPages }}</span>
+          <div><button type="button" [disabled]="!result.hasPreviousPage" (click)="load(result.pageNumber - 1)">Previous</button>
+          <button type="button" [disabled]="!result.hasNextPage" (click)="load(result.pageNumber + 1)">Next</button></div>
+        </div>
+      }
+    }
+  </div>
+</section>
+
+<dialog #editor aria-labelledby="vehicle-editor-title" (cancel)="$event.preventDefault(); closeEditor()">
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <header><h2 id="vehicle-editor-title">{{ editingId() ? 'Edit vehicle' : 'Register vehicle' }}</h2></header>
+    <div class="dialog-content">
+      @if (editLoading()) { <p role="status">Loading vehicle details…</p> }
+      @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+      @if (editReady()) {
+        <p class="required-note">Fields marked * are required.</p>
+        @if (editingId()) { <p class="owner"><strong>Customer</strong> {{ owner() }}</p> }
+        @else {
+          <div class="owner">
+            <app-customer-picker label="Customer (required)" [customerId]="form.controls.customerId.value"
+              [invalid]="!!fieldError('customerId')" [disabled]="saving()" (customerIdChange)="form.controls.customerId.setValue($event)" />
+            @if (fieldError('customerId'); as message) { <p class="field-error" role="alert">{{ message }}</p> }
+          </div>
+        }
+        <div class="field-grid">
+          @for (field of textFields; track field.key) {
+            <label><span>{{ field.label }} <span class="required-mark" aria-hidden="true">*</span></span>
+              <input [formControlName]="field.key" required [readOnly]="saving()" [attr.aria-invalid]="fieldError(field.key) ? 'true' : null"
+                [attr.aria-describedby]="fieldError(field.key) ? 'vehicle-error-' + field.key : null">
+              @if (fieldError(field.key); as message) { <span class="field-error" [id]="'vehicle-error-' + field.key">{{ message }}</span> }
+            </label>
+          }
+          <label><span>Year <span class="required-mark" aria-hidden="true">*</span></span>
+            <input formControlName="year" type="number" min="1900" [max]="maximumYear" step="1" required [readOnly]="saving()"
+              [attr.aria-invalid]="fieldError('year') ? 'true' : null" [attr.aria-describedby]="fieldError('year') ? 'vehicle-error-year' : null">
+            @if (fieldError('year'); as message) { <span class="field-error" id="vehicle-error-year">{{ message }}</span> }
+          </label>
+        </div>
+      }
+    </div>
+    <footer><button type="button" autofocus [disabled]="saving()" (click)="closeEditor()">Cancel</button>
+      <button type="submit" class="primary" [disabled]="!editReady() || saving()">{{ saving() ? 'Saving…' : editingId() ? 'Update vehicle' : 'Register vehicle' }}</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog #confirmation aria-labelledby="vehicle-delete-title" aria-describedby="vehicle-delete-description"
+  (cancel)="$event.preventDefault(); closeDelete()">
+  <header><h2 id="vehicle-delete-title">Delete vehicle?</h2></header>
+  <div class="dialog-content">
+    <p id="vehicle-delete-description">Permanently delete <strong>{{ pendingDelete()?.registrationNumber }}</strong>? This cannot be undone.</p>
+    @if (deleteError()) { <p class="error" role="alert">{{ deleteError() }}</p> }
+  </div>
+  <footer><button type="button" autofocus [disabled]="deleting()" (click)="closeDelete()">Cancel</button>
+    <button type="button" class="danger" [disabled]="deleting()" (click)="deleteVehicle()">{{ deleting() ? 'Deleting…' : 'Delete permanently' }}</button>
+  </footer>
+</dialog>
