@@ -112,10 +112,44 @@ Use `npm test` for Angular watch mode. On a fresh Linux CI host, use
   test failures and contain synthetic fixture data only.
 - **Coverage limits.** Browser coverage uses Chromium and simulated API responses.
   It does not verify ASP.NET Core SPA fallback, SQL persistence or constraints,
-  vehicle workflows, or authentication. Preview login uses dummy values and does not
+  or authentication. Preview login uses dummy values and does not
   verify credentials.
 
-**Vehicle coverage (AC-003C).** Dedicated vehicle automation remains pending for customer picker search and selection, CRUD and stale records, request cancellation, retries, URL history, and responsive and keyboard workflows. The current browser suite remains database-independent and covers customer regression scenarios.
+### Vehicle regression testing (AC-003C)
+
+The existing commands above run the customer and vehicle suites together. To run
+only the new vehicle and picker tests from `src/AutoCare360.Web`:
+
+```powershell
+npm run test:ci -- --include='**/vehicle.service.spec.ts' --include='**/vehicles.component.spec.ts' --include='**/customer-picker.component.spec.ts'
+npm run test:e2e -- vehicle-workflows.spec.ts
+```
+
+- Vehicle HTTP tests verify all five methods, relative URLs, query parameters,
+  request bodies and error propagation. Component tests cover form validation,
+  normalization, read-only ownership, filter reset and reapply, debouncing,
+  cancellation, failed submissions, retries and deletion pagination.
+- The Playwright vehicle fixture extends the customer fixture with per-test vehicle
+  state. It covers registration, multiple vehicles per owner, editing, duplicate
+  conflicts, deletion, URL history and refresh, stale records, errors and retries,
+  and keyboard and mobile workflows. Explicit request gates model delayed responses
+  and browser cancellation events verify that stale requests are aborted.
+- Browser API responses are synthetic. The existing loopback server has no API proxy.
+  Unexpected API and off-origin requests are blocked. The .NET and frontend CI jobs
+  pick up the added tests through their existing commands and remain SQL-independent.
+  Chromium and mock responses cover UI behavior. Run the guarded SQL suite below
+  for real persistence, constraints and concurrency.
+
+To investigate a timeout in the existing stale-customer delete-confirmation
+scenario, run the same test serially and in parallel without retries or timeout
+changes:
+
+```powershell
+npm run test:e2e -- customer-workflows.spec.ts --grep 'handles a stale customer on confirm delete' --repeat-each=12 --workers=1
+npm run test:e2e -- customer-workflows.spec.ts --grep 'handles a stale customer on confirm delete' --repeat-each=12 --workers=2
+```
+
+During AC-003C validation the affected scenario passed all 12 serial and 12 two-worker runs. The original timeout occurred during concurrent interactive browser verification. It was not reproduced, so its cause remains unconfirmed.
 
 ### Opt-in SQL Server integration tests
 
