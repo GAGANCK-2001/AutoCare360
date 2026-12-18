@@ -1,4 +1,4 @@
-name: .NET CI
+name: .NET and Frontend CI
 
 on:
   push:
@@ -27,3 +27,44 @@ jobs:
 
       - name: Test
         run: dotnet test src/AutoCare360.sln --configuration Release --no-build
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/AutoCare360.Web
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: src/AutoCare360.Web/package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Angular unit tests
+        run: npm run test:ci
+
+      - name: Angular production build
+        run: npm run build -- --configuration production --output-path dist/ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Simulated browser regression tests
+        run: npm run test:e2e
+
+      - name: Upload synthetic browser failure traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: customer-browser-test-results
+          path: src/AutoCare360.Web/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
