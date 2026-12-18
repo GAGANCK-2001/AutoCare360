@@ -31,6 +31,7 @@ th, td { text-align: left; padding: 10px 13px; border-bottom: 1px solid #e7eee9;
 th { background: #f3f7f4; color: #43574c; font-size: 12px; }
 .row-actions, .pager > div { white-space: nowrap; }
 .row-actions button, .pager button { margin-right: 6px; }
+.row-actions a { color: #176b53; font-weight: 600; }
 .state { padding: 28px 15px; text-align: center; }
 .state p { margin-bottom: 8px; }
 .success, .error { padding: 9px 12px; border-radius: 5px; overflow-wrap: anywhere; }

@@ -24,13 +24,15 @@
 <main class="page">
   @if (activeModule === 'Customers') {
     <app-customers />
+  } @else if (activeModule === 'Vehicles') {
+    <app-vehicles />
   } @else {
   <div class="page-head">
     <div class="title-block"><h1>{{ activeModule }}</h1><p>{{ isDashboard ? "Today's service activity and workshop overview" : activeModule + ' for this garage' }}</p></div>
     <div class="actions">
       @if (isDashboard) { <button class="btn" type="button" (click)="openCustomerDialog()">＋ Add Customer</button> }
       @if (isDashboard) {
-        <button class="btn" type="button" (click)="runUnavailableAction('vehicle')">＋ Register Vehicle</button>
+        <button class="btn" type="button" (click)="openVehicleDialog()">＋ Register Vehicle</button>
         <button class="btn primary" type="button" (click)="runUnavailableAction('request')">＋ Create Service Request</button>
         <button class="btn" type="button" (click)="runUnavailableAction('repair')">＋ Create Repair Order</button>
       }

@@ -115,6 +115,8 @@ Use `npm test` for Angular watch mode. On a fresh Linux CI host, use
   vehicle workflows, or authentication. Preview login uses dummy values and does not
   verify credentials.
 
+**Vehicle coverage (AC-003C).** Dedicated vehicle automation remains pending for customer picker search and selection, CRUD and stale records, request cancellation, retries, URL history, and responsive and keyboard workflows. The current browser suite remains database-independent and covers customer regression scenarios.
+
 ### Opt-in SQL Server integration tests
 
 Run from the repository root in PowerShell 7 on Windows with the local SQL Express
@@ -125,7 +127,10 @@ not create databases or apply migrations.
 ```powershell
 dotnet build src/AutoCare360.sln --configuration Release
 pwsh -NoProfile -File tests/Integration/Invoke-CustomerValidation.ps1
+pwsh -NoProfile -File tests/Integration/Invoke-CustomerValidation.ps1 -IncludeVehicles
 ```
+
+Use "-IncludeVehicles" to also run the vehicle CRUD, ownership, and concurrency checks.
 
 The script verifies the exact SQL instance and isolated database, starts the real
 API on loopback with a process-specific connection override, and checks the live

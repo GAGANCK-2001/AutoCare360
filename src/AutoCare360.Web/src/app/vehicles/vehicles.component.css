@@ -1,0 +1,3 @@
+.owner { margin-bottom: 12px; }
+.owner > strong { margin-right: 6px; }
+.dialog-content > .error:not(:first-child) { margin-top: 8px; }
