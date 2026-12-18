@@ -80,8 +80,56 @@ To serve the Angular app through ASP.NET Core, run `npm run build` from `src/Aut
 
 The login currently navigates in preview mode; it does not verify credentials or create an authenticated session.
 
-### Frontend testing
+### Frontend testing (AC-002E)
 
-The Angular workspace has no automated test target or spec files. The existing npm test script invokes ng test, which exits because there is no test target. Until a frontend test suite is configured, use the production build and loopback smoke checks for login, dashboard navigation, and routing.
+Use Node.js 24.15.0 or newer on the 24.x release line, npm, and the lockfile.
+Run these commands from `src/AutoCare360.Web`:
 
-AC-002E tracks automated browser coverage for preview login, dashboard routing, and the Customers page. Priorities include stale requests, reactive form errors, server pagination, and successful, cancelled, and blocked deletion. Run manual write checks only on loopback against the verified isolated integration database with synthetic records.
+```powershell
+npm ci
+npm run test:ci
+npm run build -- --configuration production --output-path dist/ci
+npx playwright install chromium
+npm run test:e2e
+```
+
+Use `npm test` for Angular watch mode. On a fresh Linux CI host, use
+`npx playwright install --with-deps chromium` to also install the system dependencies.
+
+- **Angular unit and HTTP tests.** The Angular CLI runs Vitest with jsdom.
+  Angular's HTTP testing backend captures requests and supplies controlled responses.
+  The tests cover the customer API contract, loading and error states, form validation
+  and saves, debounce, cancellation, filter reset, pagination, and deletion handling.
+  After installing dependencies, these tests run without SQL Server or internet access.
+- **Simulated browser tests.** Playwright starts Angular on loopback on port 52782
+  without the development API proxy. Each test intercepts API calls and uses its own
+  synthetic customer data. The suite covers preview login and logout, navigation and
+  refresh, create and edit, validation and conflicts, search and pagination, stale
+  customers, deletion scenarios, keyboard focus, and a mobile viewport.
+- **CI.** GitHub Actions runs the frontend checks on Node.js 24 and the existing .NET
+  restore, Release build, and tests in separate jobs on pushes and PRs targeting
+  `main`. A failing test fails its job. Chromium traces are collected on browser
+  test failures and contain synthetic fixture data only.
+- **Coverage limits.** Browser coverage uses Chromium and simulated API responses.
+  It does not verify ASP.NET Core SPA fallback, SQL persistence or constraints,
+  vehicle workflows, or authentication. Preview login uses dummy values and does not
+  verify credentials.
+
+### Opt-in SQL Server integration tests
+
+Run from the repository root in PowerShell 7 on Windows with the local SQL Express
+instance and existing `AutoCare360_AC001B_Integration` database. The isolated
+database must already be provisioned with the expected schema. This script does
+not create databases or apply migrations.
+
+```powershell
+dotnet build src/AutoCare360.sln --configuration Release
+pwsh -NoProfile -File tests/Integration/Invoke-CustomerValidation.ps1
+```
+
+The script verifies the exact SQL instance and isolated database, starts the real
+API on loopback with a process-specific connection override, and checks the live
+SQL session before writing. It exercises actual customer CRUD, validation,
+relationship protection, pagination, routing, and persistence. It creates unique
+synthetic fixtures, deletes only designated customers from the current run, and
+leaves the other fixtures for inspection. Run it separately from GitHub Actions.
