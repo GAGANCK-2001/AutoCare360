@@ -15,6 +15,26 @@ public sealed class CustomersController : ControllerBase
         _customerService = customerService;
     }
 
+    [HttpGet]
+    [ProducesResponseType(typeof(CustomerPage), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<CustomerPage>> List(
+        [FromQuery] CustomerListRequest request,
+        CancellationToken cancellationToken)
+    {
+        var query = new CustomerListQuery(
+            request.PageNumber,
+            request.PageSize,
+            request.Search,
+            request.FirstName,
+            request.LastName,
+            request.Email,
+            request.SortBy,
+            request.SortDirection);
+
+        return Ok(await _customerService.ListAsync(query, cancellationToken));
+    }
+
     [HttpPost]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]

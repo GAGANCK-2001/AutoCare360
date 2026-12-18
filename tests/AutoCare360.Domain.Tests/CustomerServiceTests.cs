@@ -45,10 +45,86 @@ public sealed class CustomerServiceTests
             service.UpdateAsync(id, "Asha", "Test", "asha@example.test", "555-0100"));
     }
 
+    [Fact]
+    public async Task ListingPassesNormalizedQueryAndCancellationToRepository()
+    {
+        var item = new CustomerDto(Guid.NewGuid(), "Asha", "Test", "asha@example.test", "555-0100");
+        var repository = new RecordingRepository { PageItems = [item], TotalCount = 21 };
+        var service = new CustomerService(repository);
+        using var cancellation = new CancellationTokenSource();
+
+        var page = await service.ListAsync(
+            new CustomerListQuery(2, 10, " Asha ", " Ash ", " ", " example.test ", " FIRSTNAME ", " ASC "),
+            cancellation.Token);
+
+        Assert.Equal(new CustomerListQuery(2, 10, "Asha", "Ash", null, "example.test", "firstname", "asc"),
+            repository.ListQuery);
+        Assert.Equal(cancellation.Token, repository.ListToken);
+        Assert.Same(item, Assert.Single(page.Items));
+        Assert.Equal(2, page.PageNumber);
+        Assert.Equal(10, page.PageSize);
+        Assert.Equal(21, page.TotalCount);
+        Assert.Equal(3, page.TotalPages);
+        Assert.True(page.HasPreviousPage);
+        Assert.True(page.HasNextPage);
+    }
+
+    [Theory]
+    [InlineData(0, 10, "createdAtUtc", "desc", "pageNumber")]
+    [InlineData(-1, 10, "createdAtUtc", "desc", "pageNumber")]
+    [InlineData(1, 0, "createdAtUtc", "desc", "pageSize")]
+    [InlineData(1, 101, "createdAtUtc", "desc", "pageSize")]
+    [InlineData(1, 10, "phoneNumber", "desc", "sortBy")]
+    [InlineData(1, 10, "", "desc", "sortBy")]
+    [InlineData(1, 10, "createdAtUtc", "up", "sortDirection")]
+    public async Task ListingRejectsInvalidQueryBeforeRepositoryCall(
+        int pageNumber, int pageSize, string sortBy, string sortDirection, string field)
+    {
+        var repository = new RecordingRepository();
+        var service = new CustomerService(repository);
+
+        var exception = await Assert.ThrowsAsync<CustomerListQueryException>(() =>
+            service.ListAsync(new CustomerListQuery(pageNumber, pageSize, SortBy: sortBy, SortDirection: sortDirection)));
+
+        Assert.Contains(field, exception.Errors.Keys);
+        Assert.Null(repository.ListQuery);
+    }
+
+    [Theory]
+    [InlineData(1, 0, 0, false, false)]
+    [InlineData(2, 0, 0, false, false)]
+    [InlineData(1, 20, 2, false, true)]
+    [InlineData(2, 20, 2, true, false)]
+    [InlineData(3, 21, 3, true, false)]
+    [InlineData(4, 21, 3, true, false)]
+    [InlineData(int.MaxValue, int.MaxValue, 214748365, true, false)]
+    public void PageMetadataHandlesEmptyAndOutOfRangePages(
+        int pageNumber, int totalCount, int totalPages, bool previous, bool next)
+    {
+        var page = new CustomerPage([], pageNumber, 10, totalCount);
+
+        Assert.Equal(totalPages, page.TotalPages);
+        Assert.Equal(previous, page.HasPreviousPage);
+        Assert.Equal(next, page.HasNextPage);
+    }
+
     private sealed class RecordingRepository(Customer? customer = null) : ICustomerRepository
     {
         public int AddCalls { get; private set; }
         public int SaveCalls { get; private set; }
+
+        public CustomerListQuery? ListQuery { get; private set; }
+        public CancellationToken ListToken { get; private set; }
+        public IReadOnlyList<CustomerDto> PageItems { get; init; } = [];
+        public int TotalCount { get; init; }
+
+        public Task<(IReadOnlyList<CustomerDto> Items, int TotalCount)> ListAsync(
+            CustomerListQuery query, CancellationToken cancellationToken = default)
+        {
+            ListQuery = query;
+            ListToken = cancellationToken;
+            return Task.FromResult((PageItems, TotalCount));
+        }
 
         public Task AddAsync(Customer customer, CancellationToken cancellationToken = default)
         {
