@@ -84,4 +84,4 @@ The login currently navigates in preview mode; it does not verify credentials or
 
 The Angular workspace has no automated test target or spec files. The existing npm test script invokes ng test, which exits because there is no test target. Until a frontend test suite is configured, use the production build and loopback smoke checks for login, dashboard navigation, and routing.
 
-A regression suite for those flows and the customer API integration is tracked as technical debt.
+AC-002E tracks automated browser coverage for preview login, dashboard routing, and the Customers page. Priorities include stale requests, reactive form errors, server pagination, and successful, cancelled, and blocked deletion. Run manual write checks only on loopback against the verified isolated integration database with synthetic records.

@@ -1,8 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
-import { Component, ElementRef, ViewChild } from '@angular/core';
+import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { CustomersComponent } from '../customers/customers.component';
 
 interface ServiceRecord {
   customer: string;
@@ -24,12 +24,11 @@ type RecordKey = keyof ServiceRecord;
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, CustomersComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
 })
 export class DashboardComponent {
-  @ViewChild('customerDialog') customerDialog!: ElementRef<HTMLDialogElement>;
 
   readonly modules = [
     'Dashboard', 'Customers', 'Vehicles', 'Service Requests', 'Repair Orders',
@@ -54,7 +53,6 @@ export class DashboardComponent {
   ];
 
   readonly moduleDetails: Record<string, { icon: string; title: string; description: string }> = {
-    Customers: { icon: '♙', title: 'Customer records', description: 'Customer creation uses the existing API. Customer listing is not yet exposed by the API.' },
     Vehicles: { icon: '▣', title: 'Vehicle records', description: 'Vehicle registration and vehicle search are not connected to API endpoints yet.' },
     'Service Requests': { icon: '⌕', title: 'Service request workspace', description: 'Service request creation, filtering, and records are not connected to API endpoints yet.' },
     'Repair Orders': { icon: '⚙', title: 'Repair order workspace', description: 'Repair order creation, filtering, and records are not connected to API endpoints yet.' },
@@ -65,19 +63,18 @@ export class DashboardComponent {
     Administration: { icon: '⚙', title: 'Administration workspace', description: 'User roles, permissions, locations, and garage settings are not connected to API endpoints yet.' },
   };
 
-  activeModule = 'Dashboard';
+  activeModule: string;
   searchExpanded = true;
   page = 1;
   pageSize = 10;
   sortKey: RecordKey = 'received';
   sortDirection = -1;
   toastMessage = '';
-  customerError = '';
-  savingCustomer = false;
   filters = this.emptyFilters();
-  customer = { firstName: '', lastName: '', email: '', phoneNumber: '' };
 
-  constructor(private readonly http: HttpClient, private readonly router: Router) {}
+  constructor(private readonly router: Router, route: ActivatedRoute) {
+    this.activeModule = route.snapshot.data['module'] ?? this.router.currentNavigation()?.extras.state?.['module'] ?? 'Dashboard';
+  }
 
   get isDashboard(): boolean { return this.activeModule === 'Dashboard'; }
 
@@ -114,6 +111,14 @@ export class DashboardComponent {
   get pageEnd(): number { return Math.min(this.page * this.pageSize, this.filteredRecords.length); }
 
   selectModule(module: string): void {
+    if (module === 'Customers') {
+      if (this.activeModule !== 'Customers') void this.router.navigateByUrl('/customers');
+      return;
+    }
+    if (this.activeModule === 'Customers') {
+      void this.router.navigate(['/dashboard'], { state: { module } });
+      return;
+    }
     this.activeModule = module;
   }
 
@@ -147,27 +152,7 @@ export class DashboardComponent {
   }
 
   openCustomerDialog(): void {
-    this.customerError = '';
-    this.customerDialog.nativeElement.showModal();
-  }
-
-  closeCustomerDialog(): void { this.customerDialog.nativeElement.close(); }
-
-  saveCustomer(): void {
-    this.savingCustomer = true;
-    this.customerError = '';
-    this.http.post('/api/v1/customers', this.customer).subscribe({
-      next: () => {
-        this.closeCustomerDialog();
-        this.customer = { firstName: '', lastName: '', email: '', phoneNumber: '' };
-        this.showToast('Customer was created through the existing customer API.');
-        this.savingCustomer = false;
-      },
-      error: () => {
-        this.customerError = 'Could not save the customer. Check that the API and database are available.';
-        this.savingCustomer = false;
-      },
-    });
+    void this.router.navigate(['/customers'], { queryParams: { add: 1 } });
   }
 
   runUnavailableAction(action: string): void {

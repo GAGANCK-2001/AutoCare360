@@ -22,10 +22,13 @@
 </nav>
 
 <main class="page">
+  @if (activeModule === 'Customers') {
+    <app-customers />
+  } @else {
   <div class="page-head">
     <div class="title-block"><h1>{{ activeModule }}</h1><p>{{ isDashboard ? "Today's service activity and workshop overview" : activeModule + ' for this garage' }}</p></div>
     <div class="actions">
-      @if (isDashboard || activeModule === 'Customers') { <button class="btn" type="button" (click)="openCustomerDialog()">＋ Add Customer</button> }
+      @if (isDashboard) { <button class="btn" type="button" (click)="openCustomerDialog()">＋ Add Customer</button> }
       @if (isDashboard) {
         <button class="btn" type="button" (click)="runUnavailableAction('vehicle')">＋ Register Vehicle</button>
         <button class="btn primary" type="button" (click)="runUnavailableAction('request')">＋ Create Service Request</button>
@@ -90,23 +93,7 @@
       <div class="placeholder-box"><div class="placeholder-icon">{{ moduleDetails[activeModule].icon }}</div><h2>{{ moduleDetails[activeModule].title }}</h2><p>{{ moduleDetails[activeModule].description }}</p></div>
     </section>
   }
+  }
 </main>
 
 @if (toastMessage) { <div class="module-toast" role="status" aria-live="polite">{{ toastMessage }}</div> }
-
-<dialog #customerDialog aria-labelledby="customer-dialog-title">
-  <form #customerForm="ngForm" (ngSubmit)="saveCustomer()">
-    <div class="dialog-head"><h2 id="customer-dialog-title">Add Customer</h2><button class="dialog-close" type="button" aria-label="Close" (click)="closeCustomerDialog()">×</button></div>
-    <div class="dialog-body">
-      <p class="api-note">This form submits to the existing customer creation endpoint. A database connection is required for the record to be saved.</p>
-      <div class="dialog-grid">
-        <div class="dialog-field"><label for="first-name">First name</label><input id="first-name" name="firstName" autocomplete="given-name" required [(ngModel)]="customer.firstName"></div>
-        <div class="dialog-field"><label for="last-name">Last name</label><input id="last-name" name="lastName" autocomplete="family-name" required [(ngModel)]="customer.lastName"></div>
-        <div class="dialog-field"><label for="customer-email">Email</label><input id="customer-email" name="email" type="email" autocomplete="email" required [(ngModel)]="customer.email"></div>
-        <div class="dialog-field"><label for="customer-phone">Phone number</label><input id="customer-phone" name="phoneNumber" type="tel" autocomplete="tel" required [(ngModel)]="customer.phoneNumber"></div>
-      </div>
-      <p class="dialog-error" role="status" aria-live="polite">{{ customerError }}</p>
-    </div>
-    <div class="dialog-actions"><button class="btn" type="button" (click)="closeCustomerDialog()">Cancel</button><button class="btn primary" type="submit" [disabled]="customerForm.invalid || savingCustomer">{{ savingCustomer ? 'Saving…' : 'Save Customer' }}</button></div>
-  </form>
-</dialog>
