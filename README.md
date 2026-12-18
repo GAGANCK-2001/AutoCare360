@@ -12,10 +12,10 @@ The project starts as a modular monolith so the core domain and engineering fund
 
 ### Planned stack
 
-- C# / .NET 8
+- C# / .NET 10 LTS
 - ASP.NET Core Web API
 - SQL Server
-- Entity Framework Core
+- Entity Framework Core 10
 - ADO.NET
 - Redis
 - Kafka / RabbitMQ
@@ -47,6 +47,20 @@ This project is intentionally designed to demonstrate practical C#/.NET skills: 
 ## Status
 
 🚧 Phase 1 — solution foundation
+
+## Build and test
+
+Install the .NET 10 SDK version specified in `global.json` (10.0.405 or a later stable 10.0 feature band or patch accepted by `latestFeature`). Run these commands from the repository root:
+
+```powershell
+dotnet --version
+dotnet restore src/AutoCare360.sln
+dotnet build src/AutoCare360.sln --configuration Release --no-restore
+dotnet test src/AutoCare360.sln --configuration Release --no-build
+dotnet tool restore
+```
+
+A framework dependent API deployment requires the ASP.NET Core 10 runtime. For the EF Core model check and the details behind AC-001, see [Architecture](docs/ARCHITECTURE.md#net-10-modernization-ac-001).
 
 ## Web application
 
