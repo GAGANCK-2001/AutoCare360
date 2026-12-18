@@ -33,25 +33,22 @@ public sealed class CustomerService : ICustomerService
             customer.PhoneNumber);
     }
 
-    public async Task<CustomerDto?> GetByIdAsync(
+    public async Task<CustomerDto> GetByIdAsync(
         Guid id,
         CancellationToken cancellationToken = default)
     {
-        var customer = await _customerRepository.GetByIdAsync(
-    id,
-    cancellationToken);
+        var customer = await _customerRepository.GetByIdAsync(id, cancellationToken)
+            ?? throw new CustomerNotFoundException();
 
-        return customer is null
-            ? null
-            : new CustomerDto(
-                customer.Id,
-                customer.FirstName,
-                customer.LastName,
-                customer.Email,
-                customer.PhoneNumber);
+        return new CustomerDto(
+            customer.Id,
+            customer.FirstName,
+            customer.LastName,
+            customer.Email,
+            customer.PhoneNumber);
     }
 
-    public async Task<CustomerDto?> UpdateAsync(
+    public async Task<CustomerDto> UpdateAsync(
     Guid id,
     string firstName,
     string lastName,
@@ -61,12 +58,8 @@ public sealed class CustomerService : ICustomerService
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var customer = await _customerRepository.GetByIdForUpdateAsync(
-    id,
-    cancellationToken);
-
-        if (customer is null)
-            return null;
+        var customer = await _customerRepository.GetByIdForUpdateAsync(id, cancellationToken)
+            ?? throw new CustomerNotFoundException();
 
         customer.UpdateContactDetails(
             firstName,
@@ -74,8 +67,7 @@ public sealed class CustomerService : ICustomerService
             email,
             phoneNumber);
 
-        var rowsAffected = await _customerRepository.SaveChangesAsync(
-    cancellationToken);
+        await _customerRepository.SaveChangesAsync(cancellationToken);
 
         return new CustomerDto(
             customer.Id,

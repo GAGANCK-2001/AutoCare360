@@ -5,6 +5,7 @@ namespace AutoCare360.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/customers")]
+[ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
 public sealed class CustomersController : ControllerBase
 {
     private readonly ICustomerService _customerService;
@@ -15,6 +16,8 @@ public sealed class CustomersController : ControllerBase
     }
 
     [HttpPost]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(CustomerDto), StatusCodes.Status201Created)]
     public async Task<IActionResult> Create(
         CreateCustomerRequest request,
@@ -32,25 +35,25 @@ public sealed class CustomersController : ControllerBase
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(CustomerDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(
         Guid id,
         CancellationToken cancellationToken)
     {
         var customer = await _customerService.GetByIdAsync(id, cancellationToken);
 
-        return customer is null
-            ? NotFound()
-            : Ok(customer);
+        return Ok(customer);
     }
 
     [HttpPut("{id:guid}")]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(CustomerDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Update(
-    Guid id,
-    UpdateCustomerRequest request,
-    CancellationToken cancellationToken)
+        Guid id,
+        UpdateCustomerRequest request,
+        CancellationToken cancellationToken)
     {
         var customer = await _customerService.UpdateAsync(
             id,
@@ -60,9 +63,7 @@ public sealed class CustomersController : ControllerBase
             request.PhoneNumber,
             cancellationToken);
 
-        return customer is null
-            ? NotFound()
-            : Ok(customer);
+        return Ok(customer);
     }
 }
 

@@ -1,3 +1,5 @@
+using AutoCare360.Api.Errors;
+using Microsoft.AspNetCore.Routing.Constraints;
 using AutoCare360.Application.Customers;
 using AutoCare360.Infrastructure.Persistence;
 using AutoCare360.Infrastructure.Persistence.Repositories;
@@ -8,6 +10,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
 builder.Services.AddDbContext<AutoCare360DbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("AutoCare360")));
@@ -16,6 +20,16 @@ builder.Services.AddScoped<ICustomerRepository, CustomerRepository>();
 builder.Services.AddScoped<ICustomerService, CustomerService>();
 
 var app = builder.Build();
+
+app.UseExceptionHandler();
+app.UseRouting();
+app.UseWhen(
+    context => context.Request.Path.StartsWithSegments("/api"),
+    api => api.UseStatusCodePages(async status =>
+    {
+        await Results.Problem(statusCode: status.HttpContext.Response.StatusCode)
+            .ExecuteAsync(status.HttpContext);
+    }));
 
 if (app.Environment.IsDevelopment())
 {
@@ -27,6 +41,29 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseHttpsRedirection();
 app.MapControllers();
-app.MapFallbackToFile("index.html");
+var nonFileRoute = new NonFileNameRouteConstraint();
+app.UseWhen(
+    context => context.GetEndpoint() is null &&
+        !context.Request.Path.StartsWithSegments("/api") &&
+        (HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method)) &&
+        nonFileRoute.Match(context, null, "path",
+            new RouteValueDictionary { ["path"] = context.Request.Path.Value }, RouteDirection.IncomingRequest),
+    spa =>
+    {
+        spa.Use(async (context, next) =>
+        {
+            var originalPath = context.Request.Path;
+            context.Request.Path = "/index.html";
+            try
+            {
+                await next(context);
+            }
+            finally
+            {
+                context.Request.Path = originalPath;
+            }
+        });
+        spa.UseStaticFiles();
+    });
 
 app.Run();
