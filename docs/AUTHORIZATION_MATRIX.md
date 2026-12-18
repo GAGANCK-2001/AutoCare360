@@ -1,0 +1,41 @@
+# AC-004A — Proposed role and permission matrix
+
+**Status:** The seven role definitions and individual grants below are proposed and require sign-off. The design baseline supports multiple roles per employee, deny by default, and tenant isolation enforced by the backend.
+
+See the [requirements](AUTHENTICATION_REQUIREMENTS.md) and [architecture](AUTHENTICATION_ARCHITECTURE.md).
+
+| Proposed policy / operation | Administrator | Workshop Manager | Service Advisor | Technician | Claims Officer | Inventory Manager | Accountant |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| `workspace.read` — access tenant workspace | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `customers.read` — browse customers and picker | ✓ | ✓ | ✓ | — | — | — | — |
+| `customers.write` — create/update customers | ✓ | ✓ | ✓ | — | — | — | — |
+| `customers.delete` — existing conditional hard delete | ✓ | — | — | — | — | — | — |
+| `vehicles.read` — browse vehicles and owners | ✓ | ✓ | ✓ | — | — | — | — |
+| `vehicles.write` — register/update vehicles | ✓ | ✓ | ✓ | — | — | — | — |
+| `vehicles.delete` — existing hard delete | ✓ | — | — | — | — | — | — |
+| `users.read` — list/view users in own tenant | ✓ | — | — | — | — | — | — |
+| `users.manage` — create, edit, activate and deactivate | ✓ | — | — | — | — | — | — |
+| `users.recover` — initiate administrator-assisted recovery | ✓ | — | — | — | — | — | — |
+| `users.assign_role` — replace approved tenant role assignments | ✓ | — | — | — | — | — | — |
+| `audit.read` — view scoped security audit, if exposed | ✓ | — | — | — | — | — | — |
+| `account.self` — current profile, password change, logout | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+
+**Legend:** ✓ proposed grant. — denied by default. Each grant requires an active tenant and session. Effective grants are the union of known grants from the employee's roles within the active tenant, subject to explicit policy restrictions such as separation of duties and privileged MFA. An empty assignment or an ungranted permission is denied. Role membership cannot authorize access across tenants. A tenant administrator is a tenant employee with extra policies. Platform bootstrap is a separately controlled operator function.
+
+Future module policies are proposals only. They confer no access until their endpoints, resource rules, and approvals exist.
+
+| Future policy area | Candidate grants to discuss | Resource restrictions to define |
+|---|---|---|
+| Service requests, repair orders and estimates | Manager and Advisor manage records. Technician can read and update assigned work with minimum vehicle data. | Assignment, location, workflow transitions, estimate approval thresholds and contact redaction. |
+| Claims | Claims Officer manages claims. Manager approvals need a separate policy. | Claims assigned to the tenant and officer, minimum necessary customer fields and approval limits. |
+| Inventory | Inventory Manager manages stock. Technician can request parts for assigned work. | Location, approval thresholds, stock adjustments and segregation of duties. |
+| Accounting | Accountant handles invoices and payments. Manager reads approved summaries. | Approvals, refunds, exports, sensitive fields and audit retention. |
+
+## Enforcement and review
+
+- Require the named policy for every API operation, including list, search, export, and by-ID requests. Angular can hide actions using effective permissions returned by the API. It cannot enforce a permission against a direct request.
+- Evaluate policy and active tenant/session state server-side. After permission is granted, load resources within the current tenant. A foreign or missing ID yields the same 404. An authenticated user who lacks the general action permission gets 403 before resource lookup.
+- The vehicle form currently needs customer search. If vehicle and customer read permissions diverge, design a deliberately minimal owner-picker API before granting broader access or customer PII.
+- Prevent removal or demotion of the last active tenant admin in a concurrency-safe transaction. Require recent reauthentication and, for external production, MFA for privileged grants and administrator-assisted recovery. Recovery of a privileged account uses an independently approved process. Decide whether appointing another administrator requires a second approver. If needed, use a dedicated grant policy narrower than `users.assign_role`.
+- Default unknown roles and permissions to deny. Revoke affected sessions when role assignments or critical permissions change. Invalidate all affected account versions if a role's grants change. Audit each grant and recovery operation. The business owner approves role changes and nominates reviewers for periodic audit.
+- Verify each allow and deny decision with table-driven policy tests. Use two tenants to verify that even a tenant administrator with the correct permission cannot query or change another tenant's records. [Microsoft policy authorization](https://learn.microsoft.com/en-us/aspnet/core/security/authorization/policies?view=aspnetcore-10.0) · [OWASP Authorization](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html)
