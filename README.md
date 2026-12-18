@@ -79,3 +79,9 @@ Run the API separately with `dotnet run --project src/AutoCare360.Api`. The Angu
 To serve the Angular app through ASP.NET Core, run `npm run build` from `src/AutoCare360.Web`, then run or publish the API project. Angular routes such as `/dashboard` fall back to the built `index.html`.
 
 The login currently navigates in preview mode; it does not verify credentials or create an authenticated session.
+
+### Frontend testing
+
+The Angular workspace has no automated test target or spec files. The existing npm test script invokes ng test, which exits because there is no test target. Until a frontend test suite is configured, use the production build and loopback smoke checks for login, dashboard navigation, and routing.
+
+A regression suite for those flows and the customer API integration is tracked as technical debt.
