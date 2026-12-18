@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, ValidatorFn } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
-  BehaviorSubject, catchError, distinctUntilChanged, finalize, map, Observable, of,
+  BehaviorSubject, catchError, finalize, map, Observable, of,
   Subject, switchMap, takeUntil, timer,
 } from 'rxjs';
 import { Customer, CustomerPage, CustomerQuery, CustomerRequest, ProblemDetails } from './customer.models';
@@ -55,6 +55,7 @@ export class CustomersComponent implements AfterViewInit {
     sortBy: this.fb.control<CustomerQuery['sortBy']>('createdAtUtc'),
     sortDirection: this.fb.control<CustomerQuery['sortDirection']>('desc'),
   });
+  private filterKey = this.currentFilterKey();
   readonly form = this.fb.group({
     firstName: ['', textRules(100)], lastName: ['', textRules(100)],
     email: ['', textRules(320, true)], phoneNumber: ['', textRules(30)],
@@ -74,9 +75,8 @@ export class CustomersComponent implements AfterViewInit {
   deleteError = '';
 
   constructor() {
-    this.filters.controls.search.valueChanges.pipe(
-      map(value => value.trim()), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef),
-    ).subscribe(() => this.load(1, 300));
+    this.filters.controls.search.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.applyFilters(300));
 
     const { firstName, lastName, email, sortBy, sortDirection, pageSize } = this.filters.controls;
     const changes: Observable<string | number>[] = [
@@ -84,8 +84,8 @@ export class CustomersComponent implements AfterViewInit {
       sortBy.valueChanges, sortDirection.valueChanges, pageSize.valueChanges,
     ];
     for (const values of changes) {
-      values.pipe(distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
-        .subscribe(() => this.load(1));
+      values.pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(() => this.applyFilters());
     }
 
     this.listing.pipe(
@@ -130,7 +130,30 @@ export class CustomersComponent implements AfterViewInit {
 
   resetFilters(): void {
     this.filters.reset(defaults, { emitEvent: false });
-    this.load(1);
+    this.applyFilters(0, this.listing.value.pageNumber !== 1);
+  }
+
+  get firstVisibleCustomer(): number {
+    const page = this.page;
+    return page?.items.length ? (page.pageNumber - 1) * page.pageSize + 1 : 0;
+  }
+
+  get lastVisibleCustomer(): number {
+    const count = this.page?.items.length ?? 0;
+    return count ? this.firstVisibleCustomer + count - 1 : 0;
+  }
+
+  private applyFilters(delay = 0, resetPage = false): void {
+    // Compare the whole normalized form so silent resets also update the comparison baseline.
+    const key = this.currentFilterKey();
+    if (key === this.filterKey && !resetPage) return;
+    this.filterKey = key;
+    this.load(1, delay);
+  }
+
+  private currentFilterKey(): string {
+    const { search, firstName, lastName, email, sortBy, sortDirection, pageSize } = this.filters.getRawValue();
+    return JSON.stringify([search.trim(), firstName.trim(), lastName.trim(), email.trim(), sortBy, sortDirection, pageSize]);
   }
 
   openEditor(customer?: Customer): void {

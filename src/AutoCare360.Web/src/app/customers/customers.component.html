@@ -2,7 +2,11 @@
   <div><h1 #pageTitle tabindex="-1">Customers</h1><p>Find and manage customer contact details.</p></div>
   <button type="button" class="primary" (click)="openEditor()">＋ Add Customer</button>
 </div>
-@if (notice) { <p class="success" role="status">{{ notice }}</p> }
+@if (notice) {
+  <div class="success"><p role="status">{{ notice }}</p>
+    <button type="button" (click)="notice = ''; pageTitle.focus()">Dismiss</button>
+  </div>
+}
 
 <form class="panel filters" [formGroup]="filters" aria-label="Customer filters" (ngSubmit)="load(1)">
   <label class="wide" for="customer-search">Search customers
@@ -27,7 +31,7 @@
 
 <section class="panel results" aria-labelledby="customer-results">
   <div class="table-heading">
-    <div><h2 id="customer-results">Customer records</h2>@if (page && !loading) { <span class="count">{{ page.totalCount }} results</span> }</div>
+    <div><h2 id="customer-results">Customer records</h2>@if (page && !loading) { <span class="count">{{ page.totalCount }} {{ page.totalCount === 1 ? 'result' : 'results' }}</span> }</div>
     <label class="page-size" for="customer-page-size">Rows per page
       <select id="customer-page-size" [formControl]="filters.controls.pageSize">
         @for (size of [5, 10, 25, 50, 100]; track size) { <option [ngValue]="size">{{ size }}</option> }
@@ -62,7 +66,7 @@
   </div>
   @if (page && !loading && !listError && page.totalPages > 0) {
     <div class="pager">
-      <span role="status">Page {{ page.pageNumber }} of {{ page.totalPages }}</span>
+      <span role="status">Showing {{ firstVisibleCustomer }}–{{ lastVisibleCustomer }} of {{ page.totalCount }} {{ page.totalCount === 1 ? 'customer' : 'customers' }} · Page {{ page.pageNumber }} of {{ page.totalPages }}</span>
       <div><button type="button" [disabled]="!page.hasPreviousPage" (click)="load(page.pageNumber - 1)">Previous</button>
       <button type="button" [disabled]="!page.hasNextPage" (click)="load(page.pageNumber + 1)">Next</button></div>
     </div>
@@ -76,9 +80,10 @@
       @if (editLoading) { <p role="status">Loading customer details…</p> }
       @if (formError) { <p class="error" role="alert">{{ formError }}</p> }
       @if (editReady) {
+        <p class="required-note">Fields marked * are required.</p>
         <div class="field-grid">
           @for (field of fields; track field.key) {
-            <label [for]="'editor-' + field.key">{{ field.label }}
+            <label [for]="'editor-' + field.key"><span>{{ field.label }} <span class="required-mark" aria-hidden="true">*</span></span>
               <input [id]="'editor-' + field.key" [type]="field.type" [attr.autocomplete]="field.autocomplete"
                 [formControlName]="field.key" required [readOnly]="saving" [attr.aria-invalid]="fieldError(field.key) ? 'true' : null"
                 [attr.aria-describedby]="fieldError(field.key) ? 'error-' + field.key : null">
@@ -91,7 +96,7 @@
       }
     </div>
     <footer><button type="button" (click)="closeEditor()" [disabled]="saving">Cancel</button>
-      <button type="submit" class="primary" [disabled]="!editReady || saving">{{ saving ? 'Saving…' : 'Save customer' }}</button></footer>
+      <button type="submit" class="primary" [disabled]="!editReady || saving">{{ saving ? 'Saving…' : (editingId ? 'Update customer' : 'Save customer') }}</button></footer>
   </form>
 </dialog>
 
