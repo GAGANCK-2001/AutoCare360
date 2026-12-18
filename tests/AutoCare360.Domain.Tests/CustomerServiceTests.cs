@@ -108,6 +108,52 @@ public sealed class CustomerServiceTests
         Assert.Equal(next, page.HasNextPage);
     }
 
+    [Fact]
+    public async Task DeletePassesIdAndCancellationToRepository()
+    {
+        var repository = new RecordingRepository { DeleteResult = true };
+        var service = new CustomerService(repository);
+        var id = Guid.NewGuid();
+        using var cancellation = new CancellationTokenSource();
+
+        await service.DeleteAsync(id, cancellation.Token);
+
+        Assert.Equal(id, repository.DeletedId);
+        Assert.Equal(cancellation.Token, repository.DeleteToken);
+    }
+
+    [Fact]
+    public async Task DeleteMissingCustomerRaisesNotFound()
+    {
+        var service = new CustomerService(new RecordingRepository());
+
+        await Assert.ThrowsAsync<CustomerNotFoundException>(() => service.DeleteAsync(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public async Task DeletePreservesRelationshipConflict()
+    {
+        var conflict = new CustomerDeletionConflictException();
+        var service = new CustomerService(new RecordingRepository { DeleteError = conflict });
+
+        var error = await Assert.ThrowsAsync<CustomerDeletionConflictException>(() =>
+            service.DeleteAsync(Guid.NewGuid()));
+
+        Assert.Same(conflict, error);
+    }
+
+    [Fact]
+    public async Task DeletePreservesUnexpectedFailure()
+    {
+        var failure = new InvalidOperationException();
+        var service = new CustomerService(new RecordingRepository { DeleteError = failure });
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.DeleteAsync(Guid.NewGuid()));
+
+        Assert.Same(failure, error);
+    }
+
     private sealed class RecordingRepository(Customer? customer = null) : ICustomerRepository
     {
         public int AddCalls { get; private set; }
@@ -144,7 +190,16 @@ public sealed class CustomerServiceTests
             return Task.FromResult(1);
         }
 
-        public Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
+        public bool DeleteResult { get; init; }
+        public Exception? DeleteError { get; init; }
+        public Guid? DeletedId { get; private set; }
+        public CancellationToken DeleteToken { get; private set; }
+
+        public Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            DeletedId = id;
+            DeleteToken = cancellationToken;
+            return DeleteError is { } error ? Task.FromException<bool>(error) : Task.FromResult(DeleteResult);
+        }
     }
 }

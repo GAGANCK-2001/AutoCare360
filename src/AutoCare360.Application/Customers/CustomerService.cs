@@ -11,6 +11,12 @@ public sealed class CustomerService : ICustomerService
         _customerRepository = customerRepository;
     }
 
+    public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        if (!await _customerRepository.DeleteAsync(id, cancellationToken))
+            throw new CustomerNotFoundException();
+    }
+
     public async Task<CustomerPage> ListAsync(
         CustomerListQuery query,
         CancellationToken cancellationToken = default)
