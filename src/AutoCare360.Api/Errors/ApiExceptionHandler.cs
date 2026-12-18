@@ -1,5 +1,7 @@
 using AutoCare360.Application.Customers;
 using AutoCare360.Domain.Customers;
+using AutoCare360.Application.Vehicles;
+using AutoCare360.Domain.Vehicles;
 using Microsoft.AspNetCore.Diagnostics;
 
 namespace AutoCare360.Api.Errors;
@@ -25,6 +27,15 @@ internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) :
             CustomerEmailConflictException conflict => Results.Problem(
                 statusCode: StatusCodes.Status409Conflict,
                 title: "Customer email conflict",
+                detail: conflict.Message),
+            VehicleValidationException validation => Results.ValidationProblem(validation.Errors.ToDictionary()),
+            VehicleListQueryException query => Results.ValidationProblem(query.Errors.ToDictionary()),
+            VehicleNotFoundException notFound => Results.Problem(
+                statusCode: StatusCodes.Status404NotFound,
+                detail: notFound.Message),
+            VehicleRegistrationConflictException conflict => Results.Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: "Vehicle registration conflict",
                 detail: conflict.Message),
             _ => Unexpected(context, exception)
         };
