@@ -1,0 +1,44 @@
+using AutoCare360.Application.Customers;
+using AutoCare360.Domain.Customers;
+using Microsoft.AspNetCore.Diagnostics;
+
+namespace AutoCare360.Api.Errors;
+
+internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : IExceptionHandler
+{
+    public async ValueTask<bool> TryHandleAsync(
+        HttpContext context,
+        Exception exception,
+        CancellationToken cancellationToken)
+    {
+        var result = exception switch
+        {
+            CustomerValidationException validation => Results.ValidationProblem(validation.Errors.ToDictionary()),
+            CustomerNotFoundException notFound => Results.Problem(
+                statusCode: StatusCodes.Status404NotFound,
+                detail: notFound.Message),
+            CustomerEmailConflictException conflict => Results.Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: "Customer email conflict",
+                detail: conflict.Message),
+            _ => Unexpected(context, exception)
+        };
+
+        await result.ExecuteAsync(context);
+        return true;
+    }
+
+    private IResult Unexpected(HttpContext context, Exception exception)
+    {
+        logger.LogError(
+            "Unhandled {ExceptionType} processing request {TraceIdentifier}",
+            exception.GetType().FullName,
+            context.TraceIdentifier);
+
+        return Results.Problem(
+            statusCode: StatusCodes.Status500InternalServerError,
+            title: "An unexpected error occurred.",
+            detail: "The request could not be completed.",
+            extensions: new Dictionary<string, object?> { ["traceId"] = context.TraceIdentifier });
+    }
+}

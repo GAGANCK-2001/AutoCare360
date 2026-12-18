@@ -1,9 +1,15 @@
 using AutoCare360.Domain.Common;
+using System.Net.Mail;
 
 namespace AutoCare360.Domain.Customers;
 
 public sealed class Customer : Entity
 {
+    public const int FirstNameMaxLength = 100;
+    public const int LastNameMaxLength = 100;
+    public const int EmailMaxLength = 320;
+    public const int PhoneNumberMaxLength = 30;
+
     private Customer() { }
 
     public Customer(string firstName, string lastName, string email, string phoneNumber)
@@ -18,47 +24,48 @@ public sealed class Customer : Entity
 
     public void SetContactDetails(string firstName, string lastName, string email, string phoneNumber)
     {
-        if (string.IsNullOrWhiteSpace(firstName))
-            throw new ArgumentException("First name is required.", nameof(firstName));
+        var errors = new Dictionary<string, string[]>();
+        var normalizedFirstName = ValidateField(firstName, nameof(FirstName), FirstNameMaxLength, errors);
+        var normalizedLastName = ValidateField(lastName, nameof(LastName), LastNameMaxLength, errors);
+        var normalizedEmail = ValidateField(email, nameof(Email), EmailMaxLength, errors);
+        var normalizedPhoneNumber = ValidateField(phoneNumber, nameof(PhoneNumber), PhoneNumberMaxLength, errors);
 
-        if (string.IsNullOrWhiteSpace(lastName))
-            throw new ArgumentException("Last name is required.", nameof(lastName));
+        if (!errors.ContainsKey(nameof(Email)) &&
+            (normalizedEmail.Any(char.IsWhiteSpace) ||
+             !MailAddress.TryCreate(normalizedEmail, out var address) ||
+             !string.Equals(address.Address, normalizedEmail, StringComparison.Ordinal)))
+        {
+            errors[nameof(Email)] = ["Email must be a valid email address."];
+        }
 
-        if (string.IsNullOrWhiteSpace(email))
-            throw new ArgumentException("Email is required.", nameof(email));
+        if (errors.Count > 0)
+            throw new CustomerValidationException(errors);
 
-        if (string.IsNullOrWhiteSpace(phoneNumber))
-            throw new ArgumentException("Phone number is required.", nameof(phoneNumber));
-
-        FirstName = firstName.Trim();
-        LastName = lastName.Trim();
-        Email = email.Trim();
-        PhoneNumber = phoneNumber.Trim();
+        FirstName = normalizedFirstName;
+        LastName = normalizedLastName;
+        Email = normalizedEmail;
+        PhoneNumber = normalizedPhoneNumber;
     }
 
-    public void UpdateContactDetails(
-    string firstName,
-    string lastName,
-    string email,
-    string phoneNumber)
+    public void UpdateContactDetails(string firstName, string lastName, string email, string phoneNumber)
     {
-        if (string.IsNullOrWhiteSpace(firstName))
-            throw new ArgumentException("First name is required.", nameof(firstName));
-
-        if (string.IsNullOrWhiteSpace(lastName))
-            throw new ArgumentException("Last name is required.", nameof(lastName));
-
-        if (string.IsNullOrWhiteSpace(email))
-            throw new ArgumentException("Email is required.", nameof(email));
-
-        if (string.IsNullOrWhiteSpace(phoneNumber))
-            throw new ArgumentException("Phone number is required.", nameof(phoneNumber));
-
-        FirstName = firstName.Trim();
-        LastName = lastName.Trim();
-        Email = email.Trim();
-        PhoneNumber = phoneNumber.Trim();
-
+        SetContactDetails(firstName, lastName, email, phoneNumber);
         Touch();
+    }
+
+    private static string ValidateField(
+        string? value,
+        string field,
+        int maxLength,
+        Dictionary<string, string[]> errors)
+    {
+        var normalized = value?.Trim() ?? string.Empty;
+
+        if (normalized.Length == 0)
+            errors[field] = [$"{field} is required."];
+        else if (normalized.Length > maxLength)
+            errors[field] = [$"{field} must be at most {maxLength} characters."];
+
+        return normalized;
     }
 }

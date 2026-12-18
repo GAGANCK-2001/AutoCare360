@@ -11,6 +11,7 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\src\AutoCare360.Application\AutoCare360.Application.csproj" />
     <ProjectReference Include="..\..\src\AutoCare360.Domain\AutoCare360.Domain.csproj" />
   </ItemGroup>
 </Project>

@@ -9,7 +9,7 @@ public interface ICustomerService
         string phoneNumber,
         CancellationToken cancellationToken = default);
 
-    Task<CustomerDto?> UpdateAsync(
+    Task<CustomerDto> UpdateAsync(
     Guid id,
     string firstName,
     string lastName,
@@ -17,7 +17,7 @@ public interface ICustomerService
     string phoneNumber,
     CancellationToken cancellationToken = default);
 
-    Task<CustomerDto?> GetByIdAsync(
+    Task<CustomerDto> GetByIdAsync(
         Guid id,
         CancellationToken cancellationToken = default);
 }

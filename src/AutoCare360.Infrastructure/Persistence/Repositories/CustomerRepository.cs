@@ -1,6 +1,8 @@
 using AutoCare360.Application.Customers;
 using AutoCare360.Domain.Customers;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.SqlClient;
+using AutoCare360.Infrastructure.Persistence.Configurations;
 
 namespace AutoCare360.Infrastructure.Persistence.Repositories;
 
@@ -37,11 +39,24 @@ public sealed class CustomerRepository : ICustomerRepository
             .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
     }
 
-    public Task<int> SaveChangesAsync(
-    CancellationToken cancellationToken = default)
+    public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
-        return _dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            return await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (IsDuplicateCustomerEmail(exception))
+        {
+            throw new CustomerEmailConflictException();
+        }
     }
+
+    private static bool IsDuplicateCustomerEmail(DbUpdateException exception) =>
+        exception.Entries.Any(entry => entry.Entity is Customer) &&
+        exception.InnerException is SqlException sql &&
+        sql.Errors.Cast<SqlError>().Any(error =>
+            error.Number is 2601 or 2627 &&
+            error.Message.Contains($"'{CustomerConfiguration.EmailIndexName}'", StringComparison.Ordinal));
 
     public async Task<bool> DeleteAsync(
     Guid id,
