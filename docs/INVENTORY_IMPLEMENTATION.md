@@ -67,6 +67,10 @@ The screenshots use synthetic intercepted responses.
 ![Inventory parts](screenshots/ac-009c/parts.png)
 ![Inventory adjustments](screenshots/ac-009c/adjustments.png)
 
-Run `npm run test:ci`, `npm run test:e2e` and `npm run build` from `src/AutoCare360.Web`. Browser tests are simulated and do not establish SQL persistence. The existing guarded SQL harness remains opt-in. Dedicated Inventory regression expansion is deferred to AC-009D.
+Run `npm run test:ci`, `npm run test:e2e` and `npm run build` from `src/AutoCare360.Web`. Browser tests are simulated and do not establish SQL persistence. The existing guarded SQL harness remains opt-in. Dedicated Inventory regression coverage is documented below.
 
 The typed service bootstraps CSRF before mutations. RxJS switchMap cancels obsolete reads and identity changes clear the workspace. Row versions protect against stale writes; idempotency keys protect uncertain retries. Authorization remains authoritative on the server.
+
+## AC-009D regression testing
+
+See the [Inventory regression guide](INVENTORY_REGRESSION.md) for coverage, targeted commands and SQL safety boundaries.

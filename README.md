@@ -223,3 +223,6 @@ See the [AC-009B implementation guide](docs/INVENTORY_IMPLEMENTATION.md) for the
 ### Inventory workspace
 
 See the [AC-009C Inventory guide](docs/INVENTORY_IMPLEMENTATION.md#ac-009c-angular-workspace) for workflows, synthetic screenshots and limitations.
+
+
+Inventory regression coverage and commands are in the [AC-009D guide](docs/INVENTORY_REGRESSION.md).
