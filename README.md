@@ -205,3 +205,7 @@ See the [AC-007A requirements](docs/ESTIMATE_MANAGEMENT_REQUIREMENTS.md) and [ar
 ### Insurance Claims management
 
 See the [Claims requirements](docs/CLAIMS_MANAGEMENT_REQUIREMENTS.md), [architecture](docs/CLAIMS_MANAGEMENT_ARCHITECTURE.md) and [proposed permissions](docs/AUTHORIZATION_MATRIX.md#ac-008a-proposed-claims-permissions). See the [Claims decision brief](docs/CLAIMS_DECISION_BRIEF.md). See the [Claims implementation guide](docs/CLAIMS_IMPLEMENTATION.md) for the approved backend workflow and release gates.
+
+### Claims workspace
+
+See the [AC-008C Claims workspace guide](docs/CLAIMS_WORKSPACE.md) for workflow, synthetic screenshots and release limitations.

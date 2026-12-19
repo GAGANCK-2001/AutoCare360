@@ -1,0 +1,12 @@
+.workspace-body { padding: 16px; overflow-wrap: anywhere; }
+.toolbar, .choices { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.choices { margin: 12px 0; }
+.heading p, .muted { color: #576860; }
+.editor { margin-top: 16px; }
+.field-grid, dl { margin: 12px 0; }
+dt { font-weight: 600; color: #43574c; } dd { margin: 0 0 8px; }
+h2 { margin-top: 12px; } li { margin: 8px 0; }
+.pill { background: #e9f6ee; color: #17603a; border-radius: 12px; padding: 3px 9px; }
+textarea { min-height: 70px; font: inherit; border: 1px solid #ccd9d1; border-radius: 5px; padding: 8px; width: 100%; }
+.check { display: flex; align-items: center; margin: 12px 0; } .check input { width: auto; }
+@media (max-width: 740px) { .field-grid { grid-template-columns: 1fr; } table { min-width: 600px; } .heading { align-items: flex-start; flex-wrap: wrap; } }
