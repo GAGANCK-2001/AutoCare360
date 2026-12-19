@@ -201,3 +201,7 @@ See [AC-005C Angular Service Request workspace](docs/SERVICE_REQUEST_ANGULAR.md)
 ## Estimate management design
 
 See the [AC-007A requirements](docs/ESTIMATE_MANAGEMENT_REQUIREMENTS.md) and [architecture](docs/ESTIMATE_MANAGEMENT_ARCHITECTURE.md) for proposed workflows, decisions and delivery scope. See the [Estimate API, Angular workspace and regression testing guide](docs/ESTIMATE_IMPLEMENTATION.md#ac-007d--regression-testing).
+
+### Insurance Claims design
+
+See the [Claims requirements](docs/CLAIMS_MANAGEMENT_REQUIREMENTS.md), [architecture](docs/CLAIMS_MANAGEMENT_ARCHITECTURE.md) and [proposed permissions](docs/AUTHORIZATION_MATRIX.md#ac-008a-proposed-claims-permissions). These are pending owner approval.

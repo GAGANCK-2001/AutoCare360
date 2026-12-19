@@ -87,3 +87,21 @@ First-release role grants are approved and registered in AC-007B. The roles belo
 | estimates.cancel | Yes | Yes | No | No | No | No | No |
 
 Draft includes revision creation and replacement supplements. Submit freezes the revision. Decide records independently verified customer acceptance or decline, subject to controlled evidence verification. Monetary limits and separation of duties remain open. Cancel authority and treatment of approved revisions remain open. Technicians need an assignment and field-access policy, customers need an authenticated consent channel, and insurers need a separate data-sharing model. No grants are proposed for those channels in the first release. See [requirements](ESTIMATE_MANAGEMENT_REQUIREMENTS.md) and [architecture](ESTIMATE_MANAGEMENT_ARCHITECTURE.md).
+
+
+## AC-008A proposed Claims permissions
+
+**Recommended, pending owner approval.** These grants are not registered in the current role catalog and do not enable access. All operations require an active tenant session. The proposed Claims Officer grant is limited to claims within the tenant; assignment and minimum-field restrictions need owner review. Workshop Managers review decisions and control closure or reopening. Administrators manage role assignments through existing policy and receive no implicit Claims access. Multi-role grants remain subject to resource and separation-of-duty checks.
+
+| Proposed permission | Administrator | Workshop Manager | Service Advisor | Technician | Claims Officer | Inventory Manager | Accountant |
+|---|---|---|---|---|---|---|---|
+| claims.read | No | Yes | No | No | Yes | No | No |
+| claims.create | No | Yes | No | No | Yes | No | No |
+| claims.write | No | Yes | No | No | Yes | No | No |
+| claims.submit | No | Yes | No | No | Yes | No | No |
+| claims.review | No | Yes | No | No | Yes | No | No |
+| claims.decide | No | Yes | No | No | Yes | No | No |
+| claims.close | No | Yes | No | No | No | No | No |
+| claims.reopen | No | Yes | No | No | No | No | No |
+
+Claims Officer records independently verified insurer decisions; this grant does not authorize the employee to make an insurer decision. Manager review is not authority to approve on behalf of a customer or insurer. Whether decision recording requires independent manager review, amount thresholds or separation from the submitter remains open. Document access must be separately scoped to classification and claim visibility before uploads or downloads exist. No insurer, customer, technician or accounting access is proposed. See the [requirements](CLAIMS_MANAGEMENT_REQUIREMENTS.md) and [architecture](CLAIMS_MANAGEMENT_ARCHITECTURE.md).
