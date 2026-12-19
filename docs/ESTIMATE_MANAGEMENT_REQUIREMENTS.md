@@ -1,6 +1,6 @@
 # AC-007A — Estimate management requirements
 
-**Status — proposed design for owner review.** No estimate functionality, permissions, schema or release approval is introduced by this document. See the [architecture](ESTIMATE_MANAGEMENT_ARCHITECTURE.md) and [permission proposals](AUTHORIZATION_MATRIX.md#ac-007a-proposed-estimate-permissions).
+**Status — recommended, pending owner approval.** No estimate functionality, permissions, schema or release approval is introduced by this document. See the [architecture](ESTIMATE_MANAGEMENT_ARCHITECTURE.md) and [permission proposals](AUTHORIZATION_MATRIX.md#ac-007a-proposed-estimate-permissions).
 
 ## Existing boundary
 
@@ -16,21 +16,21 @@ A converted Service Request creates one tenant-scoped Open Repair Order with cus
 
 ## Decision register
 
-All choices below are proposals pending owner sign-off.
+All choices below are recommended, pending owner approval. See the [decision brief](ESTIMATE_DECISION_BRIEF.md) for defaults, design impacts and risks.
 
 | Topic | Initial proposal and reason | Owner decision needed |
 |---|---|---|
-| Draft and revise | Administrator, Workshop Manager and Service Advisor may draft and revise within the tenant. Revisions retain the commercial history. | Confirm grants and separation of duties. |
-| Submit and decide | Same staff may submit; Manager and Administrator may record approval or decline with evidence. Staff recording a decision is distinct from the customer making it. | Confirm who may record consent, approval limits and independent review. |
+| Draft and revise | Administrator, Workshop Manager and Service Advisor may draft and revise within the tenant. Revisions retain the commercial history. | Recommended, pending owner approval: the same roles submit. Confirm separation of duties. |
+| Submit and decide | Same staff may submit; Manager and Administrator may record approval or decline with evidence. Staff recording a decision is distinct from the customer making it. | Recommended, pending owner approval: Administrator and Workshop Manager record verified acceptance or decline. Confirm approval limits and independent review. |
 | View | Same three roles may read. Technician, customer and insurer access is deferred. | Define assignment, identity, field redaction and consent before granting access. |
-| Customer consent | Require verified customer consent before Approved; initially record a reference to independently verified consent through an approved staff process. | Select authenticated channel, verification, evidence and legal requirements. No customer portal is approved. |
-| Multiplicity | One estimate record per Repair Order with sequential immutable submitted revisions. | Confirm competing options, multiple estimates and supplements. |
+| Customer consent | Require verified customer consent before Approved; initially record a reference to independently verified consent through an approved staff process. | Recommended, pending owner approval: record a controlled reference to independently verified offline consent, method, time and employee. Confirm verification and legal requirements. No customer portal is approved. |
+| Multiplicity | One estimate record per Repair Order with sequential immutable submitted revisions. | Recommended, pending owner approval: supplements are replacement revisions with a visible delta and full reapproval. Competing options remain deferred. |
 | Changes | Changed lines, tax, discount or currency require a new revision. Prior approval applies only to its exact revision. | Define whether any nonfinancial corrections preserve approval and how active work is affected. |
-| Lifecycle | Draft → Submitted → Approved or Declined. Submitted may expire or be cancelled; Draft may be cancelled. Revision creates a new Draft. | Confirm expiry duration, who may cancel, and treatment of an approved revision. |
-| Pricing | Itemize labor hours/rates, parts quantities/unit prices, fees, discounts and tax basis. Calculate server-side with decimal arithmetic. | Approve currency, rounding, tax jurisdiction, discount ordering, tax-inclusive pricing and precision. |
+| Lifecycle | Draft → Submitted → Approved or Declined. Submitted may expire or be cancelled; Draft may be cancelled. Revision creates a new Draft. | Recommended, pending owner approval: 14 days from submission in UTC; only Administrator and Workshop Manager may cancel drafts or submitted revisions with a reason. Treatment of approved revisions remains open. |
+| Pricing | Itemize labor hours/rates, parts quantities/unit prices, fees, discounts and tax basis. Calculate server-side with decimal arithmetic. | Recommended, pending owner approval: one configured currency, tax-exclusive prices, line discounts before tax, per-line rounding away from zero to currency minor units. Confirm jurisdiction and precision. |
 | Partial approval | Defer partial approvals. A revised estimate can omit declined work and be resubmitted. | Decide whether partial decisions and supplements need separate approvals. |
 | Notifications | Show status in the workspace; no external notifications initially. | Decide channels, delivery evidence and consent for messaging. |
-| Retention | Retain revisions and decisions with actor, time and reason. No hard delete. | Define retention, lawful erasure, access and evidence storage. |
+| Retention | Retain revisions and decisions with actor, time and reason. No hard delete. | Recommended, pending owner approval: no user hard delete; define retention, lawful erasure, access and evidence storage before release. |
 | Order changes | Recheck order eligibility on writes. Preserve the source reference and snapshot; do not silently recalculate or invalidate decisions. | Define invalidation when order context changes and behavior on future closure. Orders currently only support Open. |
 | Claims | Insurer estimates and claims negotiation are deferred. | Decide separate insurer permissions, data sharing and approval authority. |
 

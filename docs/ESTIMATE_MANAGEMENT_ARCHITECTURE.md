@@ -1,6 +1,6 @@
 # AC-007A — Estimate management architecture
 
-**Status — design proposal only.** No estimate entities, policies, routes or migrations exist as a result of AC-007A. Read the [requirements](ESTIMATE_MANAGEMENT_REQUIREMENTS.md) for decisions requiring owner sign-off.
+**Status — recommended, pending owner approval.** No estimate entities, policies, routes or migrations exist as a result of AC-007A. Read the [requirements](ESTIMATE_MANAGEMENT_REQUIREMENTS.md) and [decision brief](ESTIMATE_DECISION_BRIEF.md) for recommendations and risks requiring owner sign-off.
 
 ## Existing system
 
@@ -24,7 +24,7 @@ Use tenant-consistent restricted composite foreign keys for the order, revision,
 
 ## Reproducible money
 
-Propose fixed-precision decimal SQL columns and .NET decimal, never binary floating point. Store currency code, quantity, unit rate, line type, discount and tax inputs, calculation policy version, rounded line amounts, tax components and totals. Snapshot applicable rates and rules on submission so later catalog or tax changes cannot alter an approved revision. Recalculate on the server using a deterministic order and explicit midpoint rounding. A proposed starting point is quantity/rate decimal(18,4) and monetary amounts decimal(19,4), with currency-specific display rounding. Validate multiplication and sum bounds before persistence. The owner must approve supported currencies, scale, tax/discount ordering, rounding per line versus total and jurisdiction rules. Do not aggregate mixed currencies or trust client totals.
+Propose fixed-precision decimal SQL columns and .NET decimal, never binary floating point. Store currency code, quantity, unit rate, line type, discount and tax inputs, calculation policy version, rounded line amounts, tax components and totals. Snapshot applicable rates and rules on submission so later catalog or tax changes cannot alter an approved revision. Recalculate on the server using a deterministic order and explicit midpoint rounding. A proposed starting point is quantity/rate decimal(18,4) and monetary amounts decimal(19,4), with currency-specific display rounding. Validate multiplication and sum bounds before persistence. Recommended, pending owner approval: one configured currency, tax-exclusive prices, line discount before tax, per-line rounding away from zero to currency minor units. The owner must approve supported currencies, scale and jurisdiction rules. Do not aggregate mixed currencies or trust client totals.
 
 ## Proposed API contracts
 
@@ -83,6 +83,6 @@ Treat fees as distinct typed lines and discounts as explicit inputs with a defin
 
 ### State and evidence boundaries
 
-Expiry can be evaluated against the server clock on a protected decision write. If a background expiry process is later introduced, it must use the same version checks and append one event. Whether an approved revision can expire, be withdrawn or be superseded remains an owner decision. A decision should record the employee, verified customer consent reference, UTC time, revision identifier and evidence method. Store evidence in access-controlled storage with a retention policy, never in ordinary logs. A staff-recorded reference alone does not establish customer consent.
+Recommended, pending owner approval: expire 14 days after submission in UTC. Evaluate expiry against the server clock on a protected decision write. If a background expiry process is later introduced, it must use the same version checks and append one event. Whether an approved revision can expire, be withdrawn or be superseded remains an owner decision. A decision should record the employee, verified customer consent reference, UTC time, revision identifier and evidence method. Store evidence in access-controlled storage with a retention policy, never in ordinary logs. A staff-recorded reference alone does not establish customer consent.
 
 For concurrent revise and approve, lock or version-check the estimate aggregate and recheck the current revision inside the transaction. Only one conflicting transition may commit. A stale decision returns 409 and must be reviewed again. A replay returns the original authorized result without recording a second decision. A change to the order must never silently rewrite a frozen revision.
