@@ -73,7 +73,7 @@ try
     using var b = await Login(host, south, other);
     using var t = await Login(host, north, tech);
     const string route = "/api/v1/service-requests";
-    async Task<JsonElement> CreateCheckedIn()
+    async Task<JsonElement> CreateCheckedIn(bool checkIn = true)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, route)
         {
@@ -85,6 +85,7 @@ try
         request.Headers.TryAddWithoutValidation("X-XSRF-TOKEN", a.Xsrf);
         var created = await a.Send(request); await Expect(created, 201);
         var row = await Read(created);
+        if (!checkIn) return row;
         var checkin = await a.OperateAsync(HttpMethod.Post, route + "/" + row.GetProperty("id").GetGuid() + "/check-in",
             new { version = row.GetProperty("version").GetString() });
         await Expect(checkin, 200); return await Read(checkin);
@@ -102,6 +103,8 @@ try
     var id = source.GetProperty("id").GetGuid();
     var version = source.GetProperty("version").GetString()!;
     var key = Guid.NewGuid().ToString("N");
+    var notCheckedIn = await CreateCheckedIn(false);
+    await Expect(await Convert(a, notCheckedIn.GetProperty("id").GetGuid(), notCheckedIn.GetProperty("version").GetString()!, Guid.NewGuid().ToString("N")), 409);
     await Expect(await Convert(t, id, version, key), 403);
     await Expect(await Convert(b, id, version, key), 404);
     await Expect(await Convert(a, id, version, "short"), 400);
@@ -120,6 +123,11 @@ try
     Check(ids.Distinct().Count() == 1, "duplicate replay");
     var orderId = ids[0];
     await Expect(await Convert(a, id, version, Guid.NewGuid().ToString("N")), 409);
+    await Expect(await Convert(a, id, "AAAAAAAAAAA=", key), 409);
+    await Expect(await t.Raw("/api/v1/repair-orders"), 403);
+    await Expect(await t.Raw("/api/v1/repair-orders/" + orderId), 403);
+    var foreignPage = await b.Raw("/api/v1/repair-orders?pageNumber=1&pageSize=1");
+    await Expect(foreignPage, 200); Check((await Read(foreignPage)).GetProperty("totalCount").GetInt32() == 0, "tenant-scoped list");
     await Expect(await a.Raw("/api/v1/repair-orders/" + orderId), 200);
     await Expect(await b.Raw("/api/v1/repair-orders/" + orderId), 404);
     await Expect(await a.Raw("/api/v1/repair-orders?pageNumber=0"), 400);
@@ -172,6 +180,28 @@ try
         catch (SqlException e) when (e.Number == 547 && e.Message.Contains("FK_RepairOrders_ServiceRequests_TenantId_SourceRequestId_CustomerId_VehicleId", StringComparison.Ordinal)) { rejected = true; }
         await tx.RollbackAsync(); Check(rejected, "cross-tenant SQL foreign key");
     }
+    phase = "duplicate source SQL constraint";
+    await using (var sql = new SqlConnection(cs))
+    {
+        await sql.OpenAsync(); await Guard.Verify(sql, catalog);
+        await using var tx = (SqlTransaction)await sql.BeginTransactionAsync();
+        await using var cmd = sql.CreateCommand(); cmd.Transaction = tx;
+        cmd.CommandText = "INSERT INTO RepairOrders (Id,TenantId,SourceRequestId,SourceRequestNumber,CustomerId,VehicleId,CreatedById,Number,Status,Type,Source,Priority,ReportedConcerns,CreatedAtUtc) SELECT @id,TenantId,SourceRequestId,SourceRequestNumber,CustomerId,VehicleId,CreatedById,999999,Status,Type,Source,Priority,ReportedConcerns,CreatedAtUtc FROM RepairOrders WHERE Id=@order";
+        cmd.Parameters.AddWithValue("@id", Guid.NewGuid()); cmd.Parameters.AddWithValue("@order", orderId);
+        var rejected = false;
+        try { await cmd.ExecuteNonQueryAsync(); }
+        catch (SqlException e) when (e.Number is 2601 or 2627 && e.Message.Contains("IX_RepairOrders_TenantId_SourceRequestId", StringComparison.Ordinal)) { rejected = true; }
+        await tx.RollbackAsync(); Check(rejected, "unique source SQL constraint");
+    }
+    phase = "paged reads";
+    var firstPage = await a.Raw("/api/v1/repair-orders?pageNumber=1&pageSize=1");
+    var nextPage = await a.Raw("/api/v1/repair-orders?pageNumber=2&pageSize=1");
+    var farPage = await a.Raw("/api/v1/repair-orders?pageNumber=2147483647&pageSize=100");
+    await Expect(firstPage, 200); await Expect(nextPage, 200); await Expect(farPage, 200);
+    var firstJson = await Read(firstPage); var nextJson = await Read(nextPage); var farJson = await Read(farPage);
+    Check(firstJson.GetProperty("totalCount").GetInt32() == 2 && firstJson.GetProperty("hasNextPage").GetBoolean(), "first page metadata");
+    Check(firstJson.GetProperty("items")[0].GetProperty("id").GetGuid() != nextJson.GetProperty("items")[0].GetProperty("id").GetGuid(), "distinct pages");
+    Check(farJson.GetProperty("items").GetArrayLength() == 0 && farJson.GetProperty("totalCount").GetInt32() == 2, "large offset");
     phase = "persisted state";
     await using (var db = new AutoCare360DbContext(options, new TenantScope(north.Id)))
     {

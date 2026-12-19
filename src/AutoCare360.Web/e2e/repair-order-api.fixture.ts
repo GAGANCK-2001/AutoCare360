@@ -4,6 +4,7 @@ import type { Route } from '@playwright/test';
 
 interface Orders {
   rows: RepairOrder[];
+  tenantByOrder: Map<string, string>;
   calls: { id: string; key: string; version: string }[];
   failNext(status: number): void;
 }
@@ -21,7 +22,7 @@ export const test = base.extend<{ orders: Orders }>({
     };
     const faults: number[] = [];
     const replay = new Map<string, { fingerprint: string; order: RepairOrder }>();
-    const orders: Orders = { rows: [initial], calls: [], failNext: status => faults.push(status) };
+    const orders: Orders = { rows: [initial], tenantByOrder: new Map([[initial.id, 'tenant-north']]), calls: [], failNext: status => faults.push(status) };
     const origin = new URL(baseURL!).origin;
     const problem = (route: Route, status: number) => status === 0 ? route.abort('failed') :
       route.fulfill({ status, contentType: 'application/problem+json', json: { status, title: 'Synthetic problem' } });
@@ -32,11 +33,12 @@ export const test = base.extend<{ orders: Orders }>({
       if (!auth.employee?.permissions.includes('repair-orders.read')) return problem(route, 403);
       if (url.pathname === '/api/v1/repair-orders') {
         const pageNumber = Number(url.searchParams.get('pageNumber') ?? 1), pageSize = Number(url.searchParams.get('pageSize') ?? 10);
-        const totalCount = orders.rows.length, totalPages = Math.ceil(totalCount / pageSize);
-        return route.fulfill({ json: { items: orders.rows.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
+        const visible = orders.rows.filter(x => orders.tenantByOrder.get(x.id) === auth.employee?.tenantId);
+        const totalCount = visible.length, totalPages = Math.ceil(totalCount / pageSize);
+        return route.fulfill({ json: { items: visible.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
           pageNumber, pageSize, totalCount, totalPages, hasPreviousPage: pageNumber > 1 && totalPages > 0, hasNextPage: pageNumber < totalPages } });
       }
-      const row = orders.rows.find(x => url.pathname === '/api/v1/repair-orders/' + x.id);
+      const row = orders.rows.find(x => url.pathname === '/api/v1/repair-orders/' + x.id && orders.tenantByOrder.get(x.id) === auth.employee?.tenantId);
       return row ? route.fulfill({ json: row }) : problem(route, 404);
     });
     await context.route('**/api/v1/service-requests/*/convert', async route => {
@@ -49,18 +51,20 @@ export const test = base.extend<{ orders: Orders }>({
       if (!headers['x-xsrf-token'] || !key) return problem(route, 400);
       if (!auth.employee?.permissions.includes('repair-orders.convert')) return problem(route, 403);
       if (faults.length) return problem(route, faults.shift()!);
-      const fingerprint = id + ':' + version, prior = replay.get(key);
+      const scopedKey = auth.employee.tenantId + ':' + auth.employee.userId + ':' + key;
+      const fingerprint = id + ':' + version, prior = replay.get(scopedKey);
       if (prior) return prior.fingerprint === fingerprint ? route.fulfill({ status: 201, json: prior.order }) : problem(route, 409);
       const row = requests.rows.find(x => x.id === id);
-      if (!row) return problem(route, 404);
+      if (!row || auth.employee?.tenantId !== 'tenant-north') return problem(route, 404);
       if (row.status !== 'CheckedIn' || row.version !== version) return problem(route, 409);
       const n = orders.rows.length + 1;
       const order: RepairOrder = { ...initial, id: '00000000-0000-4003-8000-' + String(n).padStart(12, '0'),
         orderNumber: 'RO-' + String(n).padStart(8, '0'), sourceRequestId: id, sourceRequestNumber: row.requestNumber,
         customerId: row.customerId, vehicleId: row.vehicleId, intake: structuredClone(row.details) };
+      orders.tenantByOrder.set(order.id, auth.employee!.tenantId);
       orders.rows.unshift(order); row.status = 'Converted'; row.version += 'x';
       row.history.push({ previous: 'CheckedIn', current: 'Converted', actorId: 'synthetic', atUtc: order.createdAtUtc, action: 'Converted' });
-      replay.set(key, { fingerprint, order });
+      replay.set(scopedKey, { fingerprint, order });
       return route.fulfill({ status: 201, json: order });
     });
     await use(orders);

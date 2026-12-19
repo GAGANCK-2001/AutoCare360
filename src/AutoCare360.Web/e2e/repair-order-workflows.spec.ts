@@ -78,3 +78,80 @@ test('mobile confirmation is keyboard dismissible', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
 });
+
+test('paginates orders and restores a direct detail link on refresh', async ({ page, orders }) => {
+  const first = orders.rows[0];
+  for (let n = 2; n <= 7; n++) { orders.rows.push({ ...structuredClone(first),
+    id: '00000000-0000-4003-8000-' + String(n).padStart(12, '0'),
+    orderNumber: 'RO-' + String(n).padStart(8, '0') }); orders.tenantByOrder.set(orders.rows.at(-1)!.id, 'tenant-north'); }
+  await page.goto('/repair-orders');
+  await page.getByLabel('Rows per page').selectOption('5');
+  await expect(page.getByRole('status')).toContainText('Page 1 of 2');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(page.getByRole('status')).toContainText('Page 2 of 2');
+  await page.getByRole('button', { name: 'RO-00000007' }).click();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: /RO-00000007/ })).toBeVisible();
+  const link = page.url();
+  await page.reload();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: /RO-00000007/ })).toBeVisible();
+  expect(page.url()).toBe(link);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page).not.toHaveURL(/orderId=/);
+});
+
+test('foreign or missing order links show the same safe not-found state', async ({ page }) => {
+  await page.goto('/repair-orders?orderId=00000000-0000-4003-8000-000000000099');
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('no longer available');
+  await page.getByRole('dialog').getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('no longer available');
+});
+
+test('ineligible requests cannot be converted', async ({ page, orders, requests }) => {
+  requests.rows[0].status = 'Converted';
+  requests.rows[1].status = 'Scheduled';
+  await page.goto('/service-requests');
+  await expect(page.getByRole('row').filter({ hasText: 'SR-00000001' })).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: 'SR-00000001' }).getByRole('button', { name: 'Convert', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('row').filter({ hasText: 'SR-00000002' }).getByRole('button', { name: 'Convert', exact: true })).toHaveCount(0);
+  expect(orders.calls).toHaveLength(0);
+});
+
+test('conversion validation failure requires refresh before retry', async ({ page, orders }) => {
+  await page.goto('/service-requests');
+  await page.getByRole('row').filter({ hasText: 'SR-00000001' }).getByRole('button', { name: 'Convert', exact: true }).click();
+  orders.failNext(400);
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Confirm conversion' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Refresh');
+  await expect(dialog.getByRole('button', { name: 'Confirm conversion' })).toBeDisabled();
+  expect(orders.calls).toHaveLength(1);
+});
+
+test('permission denial and network failures on detail recover without exposing data', async ({ page, orders }) => {
+  orders.failNext(0);
+  await page.goto('/repair-orders');
+  await expect(page.getByRole('alert')).toContainText('connection');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('button', { name: 'RO-00000001' })).toBeVisible();
+  orders.failNext(403);
+  await page.getByRole('button', { name: 'RO-00000001' }).click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('permission');
+  await page.getByRole('dialog').getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: /RO-00000001/ })).toBeVisible();
+});
+
+test('another tenant cannot list or open the previous tenant order', async ({ page, orders, auth }) => {
+  const foreign = orders.rows[0];
+  const local = { ...structuredClone(foreign), id: '00000000-0000-4003-8000-000000000098', orderNumber: 'RO-00000098' };
+  orders.rows.push(local);
+  orders.tenantByOrder.set(local.id, 'tenant-south');
+  if (!auth.employee) throw new Error('Synthetic employee required');
+  auth.employee = { ...auth.employee, tenantId: 'tenant-south', tenantCode: 'SOUTH' };
+  await page.goto('/repair-orders');
+  await expect(page.getByRole('button', { name: 'RO-00000098' })).toBeVisible();
+  await expect(page.getByRole('button', { name: foreign.orderNumber })).toHaveCount(0);
+  await page.goto('/repair-orders?orderId=' + foreign.id);
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('no longer available');
+  await expect(page.getByRole('dialog').getByText(foreign.intake.reportedConcerns)).toHaveCount(0);
+});
