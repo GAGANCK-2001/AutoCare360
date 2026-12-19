@@ -12,10 +12,12 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 try
 {
-    Require(args is ["--create-fresh"] or ["--security-validation"] or ["--security-demo"], "explicit isolated mode required");
+    Require(args is ["--create-fresh"] or ["--security-validation"] or ["--security-demo"] or ["--security-followup"], "explicit isolated mode required");
     var security = args[0] != "--create-fresh";
     var demo = args[0] == "--security-demo";
-    var catalog = security ? "AutoCare360_AC004F_Integration" : "AutoCare360_AC004E_Integration";
+    var followup = args[0] == "--security-followup";
+    var catalog = followup ? $"AutoCare360_AC004F_Followup_{Guid.NewGuid():N}" :
+        security ? "AutoCare360_AC004F_Integration" : "AutoCare360_AC004E_Integration";
     var config = new SqlConnectionStringBuilder { DataSource = @".\SQLEXPRESS", IntegratedSecurity = true,
         InitialCatalog = "master", Encrypt = true, TrustServerCertificate = true };
     await using (var master = new SqlConnection(config.ConnectionString))
@@ -26,8 +28,8 @@ try
         cmd.CommandText = "SELECT DB_ID(@catalog)";
         cmd.Parameters.AddWithValue("@catalog", catalog);
         Require(await cmd.ExecuteScalarAsync() is DBNull, "approved catalog already exists");
-        cmd.CommandText = security ? "CREATE DATABASE [AutoCare360_AC004F_Integration]" :
-            "CREATE DATABASE [AutoCare360_AC004E_Integration]";
+        // The catalog is either a fixed isolated name or a fixed prefix plus a generated GUID.
+        cmd.CommandText = $"CREATE DATABASE [{catalog}]";
         await cmd.ExecuteNonQueryAsync();
     }
     config.InitialCatalog = catalog;
@@ -71,6 +73,7 @@ try
     start.ArgumentList.Add(Path.GetFullPath("tests/Integration/AngularAuth/browser.mjs"));
     if (security) start.Environment["AC004F_VALIDATE"] = "true";
     if (demo) start.Environment["AC004F_DEMO"] = "true";
+    if (followup) start.Environment["AC004F_FOLLOWUP"] = "true";
     start.Environment["AC004E_SYNTHETIC_PASSWORD"] = password;
     start.Environment["AC004E_SYNTHETIC_REPLACEMENT"] = replacement;
     using var browser = Process.Start(start) ?? throw new CheckFailure("browser runner did not start");
@@ -93,7 +96,21 @@ try
             "rejected antiforgery request created a customer");
         Console.WriteLine("Verified persisted revocation and restricted audit event codes.");
     }
-    Console.WriteLine("The isolated five-migration integration catalog was retained.");
+    if (followup)
+    {
+        var checks = await db.Database.SqlQueryRaw<int>("""
+            SELECT (CASE WHEN EXISTS (SELECT 1 FROM dbo.Customers WHERE Email IN
+                ('mismatch-rejected@example.test','stale-rejected@example.test','revoked-rejected@example.test')) THEN 1 ELSE 0 END)
+              + (CASE WHEN (SELECT COUNT(*) FROM dbo.Customers WHERE Email='followup-north@example.test'
+                  AND FirstName='Followup' AND LastName='Fresh' AND PhoneNumber='555-0118') <> 1 THEN 1 ELSE 0 END)
+              + (CASE WHEN (SELECT COUNT(*) FROM dbo.Vehicles WHERE RegistrationNumber='F-NORTH' AND Make='Synthetic') <> 1 THEN 1 ELSE 0 END)
+              + (CASE WHEN (SELECT COUNT(*) FROM dbo.Customers WHERE Email='followup-south@example.test'
+                  AND FirstName='Fresh' AND LastName='South') <> 1 THEN 1 ELSE 0 END) AS [Value]
+            """).SingleAsync();
+        Require(checks == 0, "follow-up persisted data did not match the accepted mutations");
+        Console.WriteLine("SQL confirmed rejected inserts were absent and only the expected fresh mutations persisted.");
+    }
+    Console.WriteLine($"Retained {catalog} with five applied migrations.");
     return 0;
 
     UserAccount Account(Tenant tenant, string login, string role)
