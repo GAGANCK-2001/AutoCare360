@@ -1,4 +1,6 @@
 using AutoCare360.Api.Errors;
+using AutoCare360.Application.Users;
+using AutoCare360.Infrastructure.Security;
 using Microsoft.AspNetCore.Routing.Constraints;
 using AutoCare360.Application.Customers;
 using AutoCare360.Application.Vehicles;
@@ -14,13 +16,20 @@ builder.Services.AddSwaggerGen();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
-builder.Services.AddDbContext<AutoCare360DbContext>(options =>
+builder.Services.AddDbContextFactory<AutoCare360DbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("AutoCare360")));
 
 builder.Services.AddScoped<ICustomerRepository, CustomerRepository>();
 builder.Services.AddScoped<ICustomerService, CustomerService>();
 builder.Services.AddScoped<IVehicleRepository, VehicleRepository>();
 builder.Services.AddScoped<IVehicleService, VehicleService>();
+
+builder.Services.AddScoped<IAccountStore, AccountStore>();
+builder.Services.AddSingleton<IAccountPasswords, FrameworkAccountPasswords>();
+builder.Services.AddSingleton<IChallengeSecrets, ChallengeSecrets>();
+builder.Services.AddSingleton(TimeProvider.System);
+// AccountManagement and provisioning require an approved local password blocklist
+// before registration. This story exposes no account entry points.
 
 var app = builder.Build();
 

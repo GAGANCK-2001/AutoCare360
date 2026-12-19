@@ -172,3 +172,7 @@ SQL session before writing. It exercises actual customer CRUD, validation,
 relationship protection, pagination, routing, and persistence. It creates unique
 synthetic fixtures, deletes only designated customers from the current run, and
 leaves the other fixtures for inspection. Run it separately from GitHub Actions.
+
+### Tenant and employee account foundation
+
+See the [AC-004B account foundation](docs/ACCOUNT_FOUNDATION.md) for account lifecycle, secure provisioning, offline migration review, and test instructions.
