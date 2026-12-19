@@ -211,3 +211,7 @@ See the [Claims requirements](docs/CLAIMS_MANAGEMENT_REQUIREMENTS.md), [architec
 See the [AC-008C Claims workspace guide](docs/CLAIMS_WORKSPACE.md) for workflow, synthetic screenshots and release limitations.
 
 Claims regression commands and coverage are in the [AC-008D guide](docs/CLAIMS_WORKSPACE.md#ac-008d-regression-testing).
+
+### Inventory management design
+
+See the [AC-009A requirements](docs/INVENTORY_MANAGEMENT_REQUIREMENTS.md), [architecture](docs/INVENTORY_MANAGEMENT_ARCHITECTURE.md) and [proposed permissions](docs/AUTHORIZATION_MATRIX.md#ac-009a-proposed-inventory-permissions). All Inventory rules and grants remain pending owner approval.

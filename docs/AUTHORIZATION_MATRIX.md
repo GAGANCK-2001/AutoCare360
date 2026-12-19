@@ -106,3 +106,20 @@ Draft includes revision creation and replacement supplements. Submit freezes the
 | claims.reopen | No | No | No | No | No | No | No |
 
 Review requires a manager different from the submitter, including when roles overlap. Decide records independently verified insurer responses and does not authorize staff to act as the insurer. Amend creates a replacement submission before closure. Reopening, external access and document transfer remain deferred. Assignment, monetary limits and separation of duties beyond independent review require owner decisions.
+
+## AC-009A proposed Inventory permissions
+
+**All grants are proposals pending owner approval.** No inventory permissions or routes are registered. Apply active-session, tenant and location checks to every operation, including inside write transactions. No other role receives access implicitly.
+
+| Proposed permission | Administrator | Workshop Manager | Service Advisor | Technician | Claims Officer | Inventory Manager | Accountant |
+|---|---|---|---|---|---|---|---|
+| inventory.read | No | Yes | No | No | No | Yes | No |
+| inventory.catalog | No | No | No | No | No | Yes | No |
+| inventory.receive | No | No | No | No | No | Yes | No |
+| inventory.adjust | No | No | No | No | No | Yes | No |
+| inventory.reserve | No | Yes | No | No | No | Yes | No |
+| inventory.issue | No | No | No | No | No | Yes | No |
+| inventory.return | No | No | No | No | No | Yes | No |
+| inventory.history | No | Yes | No | No | No | Yes | No |
+
+The Manager read grant supports operational visibility. Inventory Managers post stock movements. Separate approval for adjustments and write-offs, monetary thresholds, and segregation of duties require owner decisions before enabling those actions. Transfer and procurement permissions are deferred. Technician part requests require an assignment model and minimum-field policy; no stock access is proposed. No customer, insurer or claims access is implied. See the [requirements](INVENTORY_MANAGEMENT_REQUIREMENTS.md) and [architecture](INVENTORY_MANAGEMENT_ARCHITECTURE.md).
