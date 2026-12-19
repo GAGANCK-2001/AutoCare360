@@ -22,6 +22,7 @@
   @switch (activeModule) {
     @case ('Customers') { @if (auth.can('customers.read')) { <app-customers /> } }
     @case ('Vehicles') { @if (auth.can('vehicles.read')) { <app-vehicles /> } }
+    @case ('Service requests') { @if (auth.can('service-requests.read')) { <app-service-requests /> } }
     @case ('Account') { @if (auth.can('account.self')) { <app-account /> } }
     @default {
       <div class="page-head">

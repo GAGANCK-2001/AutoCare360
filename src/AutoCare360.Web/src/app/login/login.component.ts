@@ -39,7 +39,8 @@ export class LoginComponent {
         const requested = safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'));
         const permission = requested.startsWith('/customers') ? 'customers.read' :
           requested.startsWith('/vehicles') ? 'vehicles.read' :
-          requested.startsWith('/account') ? 'account.self' : 'workspace.read';
+          requested.startsWith('/service-requests') ? 'service-requests.read' :
+            requested.startsWith('/account') ? 'account.self' : 'workspace.read';
         void this.router.navigateByUrl(employee.permissions.includes(permission) ? requested : '/access-denied', { replaceUrl: true });
       },
       error: (error: unknown) => {

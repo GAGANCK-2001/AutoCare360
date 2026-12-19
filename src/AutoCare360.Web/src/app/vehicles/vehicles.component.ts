@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, ValidatorFn } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, catchError, finalize, map, merge, of, switchMap, takeUntil, timer } from 'rxjs';
+import { RouterLink } from '@angular/router';
 import { CustomerPickerComponent } from '../customers/customer-picker.component';
 import { ProblemDetails } from '../customers/customer.models';
 import { Vehicle, VehiclePage, VehicleQuery } from './vehicle.models';
@@ -23,7 +24,7 @@ const guid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 
 @Component({
   selector: 'app-vehicles',
-  imports: [ReactiveFormsModule, CustomerPickerComponent],
+  imports: [ReactiveFormsModule, CustomerPickerComponent, RouterLink],
   templateUrl: './vehicles.component.html',
   styleUrls: ['../customers/customers.component.css', './vehicles.component.css'],
 })

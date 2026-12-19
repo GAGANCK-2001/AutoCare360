@@ -1,0 +1,184 @@
+<section aria-labelledby="requests-title">
+  <div class="heading">
+    <div><h1 id="requests-title">Service requests</h1><p>Manage workshop intake and appointments.</p></div>
+    @if (auth.can('service-requests.write') && auth.can('customers.read') && auth.can('vehicles.read')) {
+      <button type="button" class="primary" (click)="open('create')">Create service request</button>
+    }
+  </div>
+  @if (notice()) {
+    <div class="success"><p role="status">{{ notice() }}</p><button type="button" (click)="notice.set('')">Dismiss</button></div>
+  }
+  @if (customerFilter() || vehicleFilter()) {
+    <div class="scope">Showing requests for the selected {{ vehicleFilter() ? 'vehicle' : 'customer' }}.
+      <button type="button" (click)="resetFilters()">Clear selection and filters</button>
+    </div>
+  }
+  <form class="panel filters" [formGroup]="filters" aria-label="Service request filters" (ngSubmit)="load(1)">
+    <label class="wide">Search <input type="search" formControlName="search" maxlength="200" placeholder="Request number or search text"></label>
+    <label>Status <select formControlName="status"><option value="">All statuses</option>
+      @for (value of statuses; track value) { <option [value]="value">{{ value }}</option> }</select></label>
+    <label>Priority <select formControlName="priority"><option value="">All priorities</option>
+      @for (value of priorities; track value) { <option [value]="value">{{ value }}</option> }</select></label>
+    <label>Type <select formControlName="type"><option value="">All types</option>
+      @for (value of types; track value) { <option [value]="value">{{ value }}</option> }</select></label>
+    <label>Source <select formControlName="source"><option value="">All sources</option>
+      @for (value of sources; track value) { <option [value]="value">{{ value }}</option> }</select></label>
+    <label>Sort by <select formControlName="sortBy">
+      <option value="createdAtUtc">Created</option><option value="requestNumber">Request number</option>
+      <option value="appointmentUtc">Appointment</option><option value="priority">Priority</option><option value="status">Status</option>
+    </select></label>
+    <label>Direction <select formControlName="sortDirection"><option value="desc">Descending</option><option value="asc">Ascending</option></select></label>
+    <label>Appointment from (UTC) <input formControlName="appointmentFromUtc" placeholder="2030-01-01T00:00:00Z"></label>
+    <label>Appointment to (UTC) <input formControlName="appointmentToUtc" placeholder="2030-12-31T23:59:59Z"></label>
+    <div class="filter-actions"><button type="button" (click)="resetFilters()">Reset filters</button></div>
+  </form>
+  <section class="panel" aria-labelledby="request-results">
+    <div class="table-heading"><div><h2 id="request-results">Request records</h2>
+      @if (page(); as p) { <span class="count">{{ p.totalCount }} {{ p.totalCount === 1 ? 'result' : 'results' }}</span> }
+    </div>
+      <label class="page-size">Rows per page <select [formControl]="filters.controls.pageSize">
+        @for (size of [5, 10, 25, 50, 100]; track size) { <option [ngValue]="size">{{ size }}</option> }
+      </select></label>
+    </div>
+    <div [attr.aria-busy]="loading()">
+      @if (loading()) { <p class="state" role="status">Loading service requests…</p> }
+      @else if (listError()) {
+        <div class="state"><p role="alert">{{ listError() }}</p><button type="button" (click)="load(undefined, false, true)">Try again</button></div>
+      } @else if (page(); as p) {
+        @if (!p.items.length) { <p class="state" role="status">No service requests match these filters.</p> }
+        @else {
+          <div class="scroll" tabindex="0" role="region" aria-label="Service request table">
+            <table><thead><tr><th scope="col">Request</th><th scope="col">Customer</th><th scope="col">Vehicle</th>
+              <th scope="col">Status</th><th scope="col">Priority</th><th scope="col">Appointment</th><th scope="col">Actions</th></tr></thead>
+              <tbody>@for (row of p.items; track row.id) {
+                <tr><td><button type="button" class="link" (click)="open('details', row)">{{ row.requestNumber }}</button></td>
+                  <td [title]="row.customerId">{{ names()[row.vehicleId]?.customer || 'Loading…' }}</td>
+                  <td [title]="row.vehicleId">{{ names()[row.vehicleId]?.vehicle || 'Loading…' }}</td>
+                  <td><span class="pill" [class.cancelled]="row.status === 'Cancelled'">{{ row.status }}</span></td>
+                  <td><span [class.urgent]="row.details.priority === 'Urgent'">{{ row.details.priority }}</span></td>
+                  <td>{{ appointmentLabel(row.appointmentUtc, row.appointmentTimeZone) }}</td>
+                  <td class="row-actions">
+                    @if (allowed('edit', row.status)) { <button type="button" (click)="open('edit', row)">Edit</button> }
+                    @if (allowed('schedule', row.status)) { <button type="button" (click)="open('schedule', row)">{{ row.status === 'Scheduled' ? 'Reschedule' : 'Schedule' }}</button> }
+                    @if (allowed('check-in', row.status)) { <button type="button" (click)="open('check-in', row)">Check in</button> }
+                    @if (allowed('cancel', row.status)) { <button type="button" class="danger-outline" (click)="open('cancel', row)">Cancel</button> }
+                  </td>
+                </tr>
+              }</tbody>
+            </table>
+          </div>
+        }
+        @if (p.totalPages > 0) {
+          <div class="pager"><span role="status">Showing {{ first() }}–{{ first() + p.items.length - 1 }} of {{ p.totalCount }} · Page {{ p.pageNumber }} of {{ p.totalPages }}</span>
+            <div><button type="button" [disabled]="!p.hasPreviousPage" (click)="load(p.pageNumber - 1)">Previous</button>
+              <button type="button" [disabled]="!p.hasNextPage" (click)="load(p.pageNumber + 1)">Next</button></div>
+          </div>
+        }
+      }
+    </div>
+  </section>
+</section>
+
+<dialog #dialog aria-labelledby="request-dialog-title" (cancel)="$event.preventDefault(); dismiss()">
+  <form (submit)="$event.preventDefault(); submit()" novalidate>
+    <header><h2 id="request-dialog-title">
+      @switch (mode()) {
+        @case ('create') { Create service request }
+        @case ('edit') { Edit service request }
+        @case ('details') { Service request details }
+        @case ('schedule') { Schedule appointment }
+        @case ('check-in') { Check in vehicle }
+        @case ('cancel') { Cancel service request }
+      }
+    </h2></header>
+    <div class="dialog-content">
+      @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+      @if (!ready() && !error()) { <p role="status">Loading request…</p> }
+      @if (ready()) {
+        @if (current(); as row) {
+          <div class="record-info"><strong>{{ row.requestNumber }} · {{ row.status }}</strong>
+            <span>{{ ownerName() }} · {{ vehicleName() }}</span>
+          </div>
+        }
+        @if (mode() === 'create' || mode() === 'edit') {
+          <div [formGroup]="form" class="intake">
+            @if (mode() === 'create') {
+              <app-customer-picker label="Customer *" [customerId]="form.controls.customerId.value"
+                (customerIdChange)="form.controls.customerId.setValue($event)" [invalid]="form.controls.customerId.touched && form.controls.customerId.invalid" />
+              <fieldset><legend>Vehicle *</legend>
+                @if (!form.controls.customerId.value) { <p>Select a customer first.</p> }
+                @else {
+                  @if (selectedVehicle()) {
+                    <div class="selected-vehicle"><span>Selected: {{ vehicleName() }}</span>
+                      <button type="button" (click)="clearVehicle()">Clear vehicle</button></div>
+                  } @else {
+                    <label>Search this customer's vehicles <input type="search" [value]="vehicleSearch()" (input)="searchVehicles($any($event.target).value)"></label>
+                    @if (vehicleLoading()) { <p role="status">Loading vehicles…</p> }
+                    @else if (vehicleError()) { <p role="alert">{{ vehicleError() }}</p><button type="button" (click)="searchVehicles(vehicleSearch())">Retry</button> }
+                    @else if (vehiclePage(); as vp) {
+                      @if (!vp.items.length) { <p>No matching vehicles for this customer.</p> }
+                      @for (v of vp.items; track v.id) {
+                        <button type="button" class="vehicle-option" (click)="chooseVehicle(v.id, v.registrationNumber + ' · ' + v.make + ' ' + v.model)">
+                          {{ v.registrationNumber }} · {{ v.make }} {{ v.model }} · {{ v.year }}
+                        </button>
+                      }
+                      @if (vp.totalPages > 1) {
+                        <div class="selected-vehicle"><button type="button" [disabled]="!vp.hasPreviousPage" (click)="vehiclePageMove(vp.pageNumber - 1)">Previous</button>
+                          <span>Page {{ vp.pageNumber }} of {{ vp.totalPages }}</span>
+                          <button type="button" [disabled]="!vp.hasNextPage" (click)="vehiclePageMove(vp.pageNumber + 1)">Next</button></div>
+                      }
+                    }
+                  }
+                }
+              </fieldset>
+            }
+            @if (checkedIn()) { <p class="hint">Checked-in requests allow only notes and odometer corrections.</p> }
+            <div class="field-grid">
+              <label>Type <select formControlName="type" [attr.disabled]="checkedIn() ? '' : null">
+                @for (v of types; track v) { <option [value]="v">{{ v }}</option> }</select></label>
+              <label>Source <select formControlName="source" [attr.disabled]="checkedIn() ? '' : null">
+                @for (v of sources; track v) { <option [value]="v">{{ v }}</option> }</select></label>
+              <label>Priority <select formControlName="priority" [attr.disabled]="checkedIn() ? '' : null">
+                @for (v of priorities; track v) { <option [value]="v">{{ v }}</option> }</select></label>
+              <label>Odometer <input type="number" min="0" step="1" formControlName="odometer"></label>
+              <label>Odometer unit <select formControlName="odometerUnit"><option [ngValue]="null">Not provided</option>
+                @for (v of units; track v) { <option [value]="v">{{ v }}</option> }</select></label>
+            </div>
+            <label>Reported concerns * <textarea rows="3" maxlength="2000" formControlName="reportedConcerns" [readOnly]="checkedIn()"></textarea></label>
+            <label>Requested items <textarea rows="3" formControlName="items" [readOnly]="checkedIn()"></textarea><small>One item per line, up to 20 items of 200 characters.</small></label>
+            <label>Notes <textarea rows="3" maxlength="2000" formControlName="notes"></textarea></label>
+          </div>
+        } @else if (mode() === 'details') {
+          @if (current(); as row) {
+            <dl><dt>Type / source</dt><dd>{{ row.details.type }} / {{ row.details.source }}</dd>
+              <dt>Priority</dt><dd>{{ row.details.priority }}</dd><dt>Appointment</dt><dd>{{ appointmentLabel(row.appointmentUtc, row.appointmentTimeZone) }}</dd>
+              <dt>Reported concerns</dt><dd>{{ row.details.reportedConcerns }}</dd>
+              <dt>Requested items</dt><dd>{{ row.details.items.join(', ') || 'None' }}</dd>
+              <dt>Notes</dt><dd>{{ row.details.notes || 'None' }}</dd>
+              <dt>Odometer</dt><dd>{{ row.details.odometer ?? 'Not provided' }} {{ row.details.odometerUnit }}</dd>
+              @if (row.cancellationReason) { <dt>Cancellation reason</dt><dd>{{ row.cancellationReason }}</dd> }
+              <dt>History</dt><dd>@for (event of row.history; track $index) { <div>{{ event.action }} · {{ event.atUtc }} UTC</div> }</dd>
+            </dl>
+          }
+        } @else {
+          <div [formGroup]="command" class="intake">
+            @if (mode() === 'schedule') {
+              <label>Workshop local appointment * <input type="datetime-local" formControlName="localAppointment" required></label>
+              <p class="hint">Enter the time in the workshop's configured IANA time zone{{ current()?.appointmentTimeZone ? ' (' + current()?.appointmentTimeZone + ')' : '' }}. Ambiguous or invalid daylight-saving times are rejected by the server.</p>
+            } @else if (mode() === 'cancel') {
+              <p>Cancel this request? The record and its history will be retained.</p>
+              <label>Cancellation reason * <textarea rows="3" maxlength="500" formControlName="reason" required></textarea></label>
+            } @else { <p>Check in this vehicle now?</p> }
+          </div>
+        }
+      }
+    </div>
+    <footer><button type="button" autofocus [disabled]="saving()" (click)="dismiss()">{{ mode() === 'details' ? 'Close' : 'Dismiss' }}</button>
+      @if (mode() !== 'details') {
+        <button type="submit" class="primary" [disabled]="!ready() || saving()">
+          {{ saving() ? 'Saving…' : mode() === 'create' ? 'Create request' : mode() === 'edit' ? 'Update request' : mode() === 'schedule' ? 'Save appointment' : mode() === 'cancel' ? 'Confirm cancellation' : 'Confirm check-in' }}
+        </button>
+      }
+    </footer>
+  </form>
+</dialog>

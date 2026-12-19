@@ -56,6 +56,7 @@
                   <td>{{ vehicle.year }}</td><td>{{ vehicle.customerName }}</td>
                   <td class="row-actions">
                     @if (auth.can('vehicles.write') && auth.can('customers.read')) { <button type="button" [attr.aria-label]="'Edit ' + vehicle.registrationNumber" (click)="openEditor(vehicle)">Edit</button> }
+                    @if (auth.can('service-requests.read')) { <a routerLink="/service-requests" [queryParams]="{ customerId: vehicle.customerId, vehicleId: vehicle.id }">Service requests</a> }
                     @if (auth.can('vehicles.delete')) { <button type="button" class="danger-outline" [attr.aria-label]="'Delete ' + vehicle.registrationNumber" (click)="confirmDelete(vehicle)">Delete</button> }
                   </td></tr>
               }

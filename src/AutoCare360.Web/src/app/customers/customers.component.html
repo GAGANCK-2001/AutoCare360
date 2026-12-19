@@ -56,6 +56,7 @@
                 <td class="row-actions">
                   @if (auth.can('customers.write')) { <button type="button" [attr.aria-label]="'Edit ' + customer.firstName + ' ' + customer.lastName" (click)="openEditor(customer)">Edit</button> }
                   @if (auth.can('customers.delete')) { <button type="button" class="danger-outline" [attr.aria-label]="'Delete ' + customer.firstName + ' ' + customer.lastName" (click)="confirmDelete(customer)">Delete</button> }
+                  @if (auth.can('service-requests.read')) { <a routerLink="/service-requests" [queryParams]="{ customerId: customer.id }">Service requests</a> }
                   @if (auth.can('vehicles.read')) { <a routerLink="/vehicles" [queryParams]="{ customerId: customer.id }" [attr.aria-label]="'View vehicles for ' + customer.firstName + ' ' + customer.lastName">View Vehicles</a> }
                 </td>
               </tr>
