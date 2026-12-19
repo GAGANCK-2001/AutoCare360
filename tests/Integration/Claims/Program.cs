@@ -135,6 +135,11 @@ try
     await Expect(await Create(m, key, new { revisionId = rev, summary = "Changed", incidentDate = DateOnly.FromDateTime(DateTime.UtcNow), insurer = "SYNTH-INS" }), 409);
     await Expect(await Create(m, Guid.NewGuid().ToString("N"), intake), 409);
     var cp = "/api/v1/claims/" + id;
+    var lookup = await m.Raw(cp + "/approved-revision"); await Expect(lookup, 200);
+    var current = await Read(lookup); Check(current.GetProperty("revisionId").GetGuid() == rev && current.GetProperty("repairOrderId").GetGuid() == orderId, "approved lookup");
+    await Expect(await foreign.Raw(cp + "/approved-revision"), 404);
+    await Expect(await a.Raw(cp + "/approved-revision"), 403);
+    await Expect(await m.Raw("/api/v1/claims/" + Guid.NewGuid() + "/approved-revision"), 404);
     await Expect(await foreign.Raw(cp), 404);
     await Expect(await foreign.OperateAsync(HttpMethod.Post, cp + "/review", new { version = claim.GetProperty("version").GetString() }), 403);
     await Expect(await b.Raw(cp), 403); await Expect(await m.Raw(cp + "000"), 404);

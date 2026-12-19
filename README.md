@@ -209,3 +209,5 @@ See the [Claims requirements](docs/CLAIMS_MANAGEMENT_REQUIREMENTS.md), [architec
 ### Claims workspace
 
 See the [AC-008C Claims workspace guide](docs/CLAIMS_WORKSPACE.md) for workflow, synthetic screenshots and release limitations.
+
+Claims regression commands and coverage are in the [AC-008D guide](docs/CLAIMS_WORKSPACE.md#ac-008d-regression-testing).

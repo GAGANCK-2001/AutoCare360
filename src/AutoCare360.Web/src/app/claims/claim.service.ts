@@ -20,6 +20,7 @@ export class ClaimService {
   eligible(page: number, size = 10) {
     return this.http.get<EligibleOrder[]>(this.url + '/eligible-orders', { params: this.params(page, size) }).pipe(takeUntil(this.auth.workspaceChanged));
   }
+  approvedRevision(id: string) { return this.http.get<EligibleOrder>(this.path(id) + '/approved-revision').pipe(takeUntil(this.auth.workspaceChanged)); }
   get(id: string) { return this.http.get<Claim>(this.path(id)).pipe(takeUntil(this.auth.workspaceChanged)); }
   create(order: string, intake: ClaimIntake, key: string) {
     return this.write(() => this.http.post<Claim>('/api/v1/repair-orders/' + encodeURIComponent(order) + '/claims', intake,

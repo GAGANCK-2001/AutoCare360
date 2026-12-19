@@ -160,6 +160,20 @@ public sealed class ClaimRepository(AutoCare360DbContext db, ICurrentTenant tena
         foreach (var row in rows) result.Add(await MapAsync(row, ct));
         return new(result, page, size, count);
     }
+    public async Task<EligibleClaimOrder?> ApprovedRevisionAsync(Guid claimId, CancellationToken ct)
+    {
+        var tid = tenant.TenantId;
+        var row = await (from c in db.Set<InsuranceClaim>().AsNoTracking()
+            join o in db.Set<RepairOrder>().AsNoTracking() on new { c.TenantId, Id = c.RepairOrderId } equals new { o.TenantId, o.Id }
+            join e in db.Set<Estimate>().AsNoTracking() on new { o.TenantId, Order = o.Id } equals new { e.TenantId, Order = e.RepairOrderId }
+            join r in db.Set<EstimateRevision>().AsNoTracking() on new { Tenant = e.TenantId, Estimate = e.Id, Sequence = e.CurrentSequence }
+                equals new { Tenant = (Guid?)r.TenantId, Estimate = r.EstimateId, Sequence = r.Sequence }
+            where c.TenantId == tid && c.Id == claimId && o.Status == RepairOrderStatus.Open && e.Status == EstimateStatus.Approved &&
+                db.Set<EstimateEvent>().Any(h => h.TenantId == tid && h.EstimateId == e.Id && h.RevisionId == r.Id && h.Action == "approve")
+            select new { Order = o.Id, o.Number, Estimate = e.Id, Revision = r.Id, r.Total, r.SnapshotJson }).SingleOrDefaultAsync(ct);
+        return row is null ? null : new(row.Order, "RO-" + row.Number.ToString("D8", System.Globalization.CultureInfo.InvariantCulture),
+            row.Estimate, row.Revision, row.Total, JsonSerializer.Deserialize<PriceSnapshot>(row.SnapshotJson)!.Policy.Currency);
+    }
     public async Task<IReadOnlyList<EligibleClaimOrder>> EligibleAsync(int page, int size, CancellationToken ct)
     {
         var offset = ((long)page - 1) * size;

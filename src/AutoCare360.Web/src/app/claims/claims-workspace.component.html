@@ -87,12 +87,12 @@
     <section class="panel workspace-body editor"><h2>{{ mode() === 'create' ? 'Create claim' : 'Edit draft' }}</h2>
       <form [formGroup]="intake" (ngSubmit)="save()">
         <div class="field-grid">
-          @if (mode() === 'draft') { <label>Approved revision ID * <input formControlName="revisionId" required></label> }
+          @if (mode() === 'draft') { @if (approved(); as a) { <p>Approved revision {{ a.revisionId }} · {{ a.currency }} {{ a.amount | number:'1.2-4' }}</p> } }
           <label>Incident summary * <textarea formControlName="summary" maxlength="500" required></textarea></label>
           <label>Incident date * <input type="date" formControlName="incidentDate" [max]="today" required></label>
           <label>Insurer reference * <input formControlName="insurer" maxlength="100" required></label>
         </div>
-        <div class="toolbar"><button class="primary" type="submit" [disabled]="busy()">Save draft</button>
+        <div class="toolbar"><button class="primary" type="submit" [disabled]="busy() || (mode() === 'draft' && !approved())">Save draft</button>
           <button type="button" [disabled]="busy()" (click)="cancel()">Cancel</button></div>
       </form>
     </section>
@@ -102,14 +102,14 @@
       <p class="muted">Record independently verified disclosure consent for the exact approved revision. Verification and legal sufficiency are established outside this application.</p>
       <form [formGroup]="consent" (ngSubmit)="save()">
         <div class="field-grid">
-          @if (mode() === 'amend') { <label>Current approved revision ID * <input formControlName="revisionId" required></label> }
+          @if (mode() === 'amend') { @if (approved(); as a) { <p>{{ a.orderNumber }} · Revision {{ a.revisionId }} · {{ a.currency }} {{ a.amount | number:'1.2-4' }}</p> } }
           @else { <p>Revision {{ consent.controls.revisionId.value }}</p> }
           <label>Controlled evidence reference * <input formControlName="reference" maxlength="100" required></label>
           <label>Verification method * <select formControlName="method"><option value="InPerson">In person</option><option value="Phone">Phone</option><option value="Written">Written</option></select></label>
           <label>Verified at (local time) * <input type="datetime-local" step="1" formControlName="verifiedAt" required></label>
         </div>
         <label class="check"><input type="checkbox" formControlName="verified"> I independently verified disclosure consent for this insurer and revision.</label>
-        <div class="toolbar"><button class="primary" type="submit" [disabled]="busy()">Record submission</button>
+        <div class="toolbar"><button class="primary" type="submit" [disabled]="busy() || (mode() === 'amend' && !approved())">Record submission</button>
           <button type="button" [disabled]="busy()" (click)="cancel()">Cancel</button></div>
       </form>
     </section>
