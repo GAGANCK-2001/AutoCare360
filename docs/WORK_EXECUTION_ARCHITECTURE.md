@@ -1,6 +1,6 @@
 # AC-010A — Workshop Work Execution architecture
 
-**Proposed design pending owner approval.** No implementation, migration or permission grant is included. Read the [requirements](WORK_EXECUTION_REQUIREMENTS.md) and [matrix](AUTHORIZATION_MATRIX.md#ac-010a-proposed-work-execution-permissions).
+**Proposed design pending owner approval.** No implementation, migration or permission grant is included. Read the [decision brief](WORK_EXECUTION_DECISION_BRIEF.md), [requirements](WORK_EXECUTION_REQUIREMENTS.md) and [matrix](AUTHORIZATION_MATRIX.md#ac-010a-proposed-work-execution-permissions).
 
 ## Boundaries and model
 
@@ -73,3 +73,7 @@ Add permission-aware navigation and a manager assignment view plus a minimal ass
 ## Audit and rollout
 
 Record actor, tenant, UTC time, transition, reason, revision and related movement identifiers in append-only history. Restrict history reads and avoid sensitive text in logs. Define retention and access review before production. Notifications and reporting require separate scope and recipient decisions. Deliver approved domain/persistence APIs first, then Angular, then dedicated concurrency and regression tests. No billing, payroll, supplier integration, payment or insurer portal is proposed for the first release.
+
+## Decision boundary
+
+The proposed initial assignment is unique per execution. Reassignment closes the previous interval and revokes access on subsequent requests. Separate correction requests from manager-posted compensating entries. Recheck authorization, assignment and stock versions at commit. A new revision does not automatically authorize a task. See the [decision brief](WORK_EXECUTION_DECISION_BRIEF.md) for unresolved coverage and retention decisions.
