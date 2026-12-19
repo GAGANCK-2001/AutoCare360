@@ -136,6 +136,7 @@ Workshop Managers may read, reserve and independently approve adjustments. Inven
 | work-execution.authorize | No | Yes | No | No | No | No | No |
 | work-execution.progress | No | Yes | No | Assigned only | No | No | No |
 | work-execution.record | No | Yes | No | Assigned only | No | No | No |
+| work-execution.correct | No | Yes | No | No | No | No | No |
 | work-execution.issue | No | Yes | No | No | No | No | No |
 | work-execution.return | No | Yes | No | No | No | No | No |
 | work-execution.inspect | No | Yes | No | No | No | No | No |
@@ -143,3 +144,5 @@ Workshop Managers may read, reserve and independently approve adjustments. Inven
 | work-execution.cancel | No | Yes | No | No | No | No | No |
 
 Progress permits start, pause, resume and completion request subject to assignment and authorization. Inspection requires a manager different from the completing technician and any actor whose work they inspect. Closure and cancellation require a reason and reconciliation. Decide whether managers may record on behalf of technicians and how attribution is preserved before implementation. Existing inventory.reserve does not grant issue or return. Deny unlisted permissions and recheck grants and assignment inside the protected write transaction. See the [requirements](WORK_EXECUTION_REQUIREMENTS.md) and [architecture](WORK_EXECUTION_ARCHITECTURE.md).
+
+The [decision brief](WORK_EXECUTION_DECISION_BRIEF.md) proposes one active technician, manager-only posted corrections and independent inspection. Technician correction requests would use record access without changing posted entries. All grants remain pending approval.

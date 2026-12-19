@@ -1,6 +1,6 @@
 # AC-010A — Workshop Work Execution requirements
 
-**Design proposal pending owner approval.** No new state, grant or endpoint is enabled by this document. AC-010B remains pending approval. See the [architecture](WORK_EXECUTION_ARCHITECTURE.md) and [authorization matrix](AUTHORIZATION_MATRIX.md#ac-010a-proposed-work-execution-permissions).
+**Design proposal pending owner approval.** No new state, grant or endpoint is enabled by this document. AC-010B remains pending approval. See the [decision brief](WORK_EXECUTION_DECISION_BRIEF.md), [architecture](WORK_EXECUTION_ARCHITECTURE.md) and [authorization matrix](AUTHORIZATION_MATRIX.md#ac-010a-proposed-work-execution-permissions).
 
 ## Current boundary
 
@@ -8,10 +8,10 @@ A [Repair Order](../src/AutoCare360.Domain/Service/RepairOrder.cs) is created Op
 
 ## Proposed first-release workflow
 
-1. A Workshop Manager assigns an active same-tenant technician to an Open order. Record assignment, actor and UTC time. Reassignment ends the old assignment and removes its access.
+1. A Workshop Manager assigns one active same-tenant technician to an Open order. Record assignment, actor and UTC time. Reassignment ends the old assignment and removes its access.
 2. The manager verifies the current Approved Estimate revision and its recorded customer acceptance before explicitly authorizing its exact scope. A claim approval is independent and is neither customer consent nor payment. Record the authorization and its revision, actor, evidence reference and time. Owner must approve the verification procedure and exceptions.
 3. The assigned technician starts work against that authorization. Starting a task permits an explicit issue of reserved parts only after a fresh server check of task, assignment, authorization, balance and reservation. Propose manager-controlled issue in the first release. Starting alone does not consume stock. Each issue reduces on-hand and reserved together and records the task and reservation.
-4. The technician records task progress, inspection findings, elapsed labor, odometer and bounded notes. Pause with reason; resume only with current authorization. Corrections append a reasoned event referencing the original entry. No billing rate is implied.
+4. The technician records task progress, inspection findings, elapsed labor, odometer and bounded notes. Pause with reason; resume only with current authorization. Pause on changed or withdrawn scope until a new approved revision and authorization are recorded. Managers append reasoned corrections referencing the original entry; technicians may request corrections. No billing rate is implied.
 5. The technician requests completion. A different manager inspects and approves completion after checking required tasks, labor entries, issued/returned parts, released unused holds and current customer authorization. Claims may remain pending; their effect on closure needs owner approval. Close retains history and references. No invoice or payment is produced.
 6. Cancel before or during work only by a manager with reason. Stop work, reconcile issued items through authorized returns and release unused reservations before terminal cancellation. Do not delete history. Reopening is deferred.
 
@@ -60,3 +60,5 @@ These are proposed execution states linked to the order. Decide whether to expos
 | Closure | Require completed tasks, inspection, authorized scope and reconciled stock. | Blocking: whether unresolved Claims prevent closure; billing remains separate |
 
 Technicians see only assigned work and minimal vehicle identification, with no contact, pricing, Claims, insurer or payment data. The server checks each resource and permission. Retention, legal holds, erasure, reporting access and mobile device policies require owner and privacy review. No legal or accounting compliance is asserted.
+
+The [decision brief](WORK_EXECUTION_DECISION_BRIEF.md) records proposed defaults, risks and blocking owner decisions. Reassignment requires a reason and outstanding work to stop. Technicians can request corrections without editing posted records. No work begins from insurer approval or payment.
