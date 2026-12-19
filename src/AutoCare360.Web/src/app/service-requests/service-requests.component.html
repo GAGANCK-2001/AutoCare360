@@ -134,11 +134,11 @@
             }
             @if (checkedIn()) { <p class="hint">Checked-in requests allow only notes and odometer corrections.</p> }
             <div class="field-grid">
-              <label>Type <select formControlName="type" [attr.disabled]="checkedIn() ? '' : null">
+              <label>Type <select formControlName="type">
                 @for (v of types; track v) { <option [value]="v">{{ v }}</option> }</select></label>
-              <label>Source <select formControlName="source" [attr.disabled]="checkedIn() ? '' : null">
+              <label>Source <select formControlName="source">
                 @for (v of sources; track v) { <option [value]="v">{{ v }}</option> }</select></label>
-              <label>Priority <select formControlName="priority" [attr.disabled]="checkedIn() ? '' : null">
+              <label>Priority <select formControlName="priority">
                 @for (v of priorities; track v) { <option [value]="v">{{ v }}</option> }</select></label>
               <label>Odometer <input type="number" min="0" step="1" formControlName="odometer"></label>
               <label>Odometer unit <select formControlName="odometerUnit"><option [ngValue]="null">Not provided</option>

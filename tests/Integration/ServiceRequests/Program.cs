@@ -129,6 +129,20 @@ try
     var ids = new List<Guid>();
     foreach (var result in repeats) { await Expect(result, 201); ids.Add((await Read(result)).GetProperty("id").GetGuid()); }
     Check(ids.Distinct().Count() == 1, "concurrent replay");
+    phase = "concurrent version conflict";
+    var concurrentRow = await Read(parallel[0]);
+    var concurrentId = concurrentRow.GetProperty("id").GetGuid();
+    var concurrentVersion = concurrentRow.GetProperty("version").GetString()!;
+    var updates = await Task.WhenAll(new[] { "Synthetic correction A", "Synthetic correction B" }.Select(notes =>
+        a.OperateAsync(HttpMethod.Put, route + "/" + concurrentId, new { version = concurrentVersion, type = "Diagnostic",
+            source = "WalkIn", priority = "Normal", reportedConcerns = "Synthetic warning", items = new[] { "Inspect" }, notes })));
+    Check(updates.Select(r => (int)r.StatusCode).Order().SequenceEqual(new[] { 200, 409 }), "one concurrent update wins");
+    foreach (var response in updates) await Expect(response, (int)response.StatusCode);
+    await using (var db = new AutoCare360DbContext(options, new TenantScope(north.Id)))
+    {
+        Check(await db.Set<AutoCare360.Domain.Service.RequestHistory>().CountAsync(x => x.RequestId == concurrentId) == 2,
+            "only the successful concurrent update records history");
+    }
     phase = "lifecycle";
     var path = route + "/" + id;
     var scheduled = await a.OperateAsync(HttpMethod.Post, path + "/schedule", new { version, localAppointment = DateTime.Now.Date.AddDays(2).AddHours(12).ToString("yyyy-MM-ddTHH:mm:ss") });
