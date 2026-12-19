@@ -1,4 +1,5 @@
 using AutoCare360.Domain.Claims;
+using AutoCare360.Domain.Inventory;
 using AutoCare360.Domain.Estimates;
 using AutoCare360.Application.Estimates;
 using AutoCare360.Application.ServiceRequests;
@@ -22,6 +23,9 @@ internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) :
     {
         var result = exception switch
         {
+            StockValidationException validation => Results.ValidationProblem(new Dictionary<string, string[]> { [validation.Field] = [validation.Message] }),
+            StockNotFoundException => Results.Problem(statusCode: 404, title: "Inventory resource not found."),
+            StockConflictException conflict => Results.Problem(statusCode: 409, title: "Inventory conflict", detail: conflict.Message),
             ClaimValidationException validation => Results.ValidationProblem(new Dictionary<string, string[]> { [validation.Field] = [validation.Message] }),
             ClaimNotFoundException => Results.Problem(statusCode: 404, title: "Claim or reference not found."),
             ClaimConflictException conflict => Results.Problem(statusCode: 409, title: "Claim conflict", detail: conflict.Message),

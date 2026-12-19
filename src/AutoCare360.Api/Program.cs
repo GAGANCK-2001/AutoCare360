@@ -1,4 +1,5 @@
 using AutoCare360.Application.Claims;
+using AutoCare360.Application.Inventory;
 using AutoCare360.Application.Estimates;
 using AutoCare360.Api.Errors;
 using AutoCare360.Api.Security;
@@ -48,6 +49,8 @@ builder.Services.AddScoped<IRepairOrderRepository, RepairOrderRepository>();
 builder.Services.AddScoped<RepairOrderService>();
 builder.Services.AddScoped<IClaimRepository, ClaimRepository>();
 builder.Services.AddScoped<ClaimService>();
+builder.Services.AddScoped<IStockRepository, StockRepository>();
+builder.Services.AddScoped<StockService>();
 builder.Services.AddScoped<IEstimateRepository, EstimateRepository>();
 builder.Services.AddScoped<EstimateService>();
 builder.Services.AddSingleton<IEstimatePricingPolicies, ConfigurationEstimatePricingPolicies>();
