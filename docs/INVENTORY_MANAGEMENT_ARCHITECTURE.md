@@ -1,6 +1,6 @@
 # AC-009A — Inventory management architecture
 
-**All designs, routes and grants are proposals pending owner approval.** This is documentation only. Read the [requirements](INVENTORY_MANAGEMENT_REQUIREMENTS.md) and [authorization matrix](AUTHORIZATION_MATRIX.md#ac-009a-proposed-inventory-permissions).
+**All designs, routes and grants are proposals pending owner approval.** This is documentation only. Read the [decision brief](INVENTORY_DECISION_BRIEF.md), [requirements](INVENTORY_MANAGEMENT_REQUIREMENTS.md) and [authorization matrix](AUTHORIZATION_MATRIX.md#ac-009a-proposed-inventory-permissions).
 
 ## Current boundaries
 
@@ -28,6 +28,8 @@ Use tenant-consistent composite foreign keys and restricted deletes, unique tena
 
 The application service orchestrates commands; the domain enforces movement and quantity rules. Infrastructure owns EF queries, SQL locking and provider exception translation. Keep EF types inside Infrastructure. In a protected write transaction recheck the session, permission, location and order, then lock or version-check the balance and reservation. Recompute availability from persisted state. Commit balance, reservation, movement, audit and replay together. Use database uniqueness and a serialized balance update or optimistic retry to prevent overselling. Bound retries and return 409 when a stale version or insufficient stock persists. Never use a client-supplied actor, tenant or authoritative balance.
 
+Propose adjustment requests and independent Workshop Manager approval before posting. Record both actors and recheck the balance version on approval. Overlapping roles cannot approve their own request.
+
 Receipts add on-hand. Reservations increase reserved without reducing on-hand. Issue reduces both; release reduces reserved only. A return increases on-hand and is bounded by net issued quantity. Damage quarantines usable stock; write-off reduces the appropriate physical balance. Transfers, if approved, need paired atomic entries, consistent lock ordering and no cross-tenant movement. Treat corrections as compensating movements. Negative stock is rejected by default; any exception needs a separate approved policy. No financial journal or invoice is produced.
 
 ## Proposed HTTP surface
@@ -41,7 +43,8 @@ Routes and names are illustrative pending approval. Mutations require the existi
 | GET | /api/v1/inventory/locations | inventory.read, scoped locations |
 | GET | /api/v1/inventory/balances | inventory.read, filtered balances |
 | POST | /api/v1/inventory/receipts | inventory.receive, post receipt |
-| POST | /api/v1/inventory/adjustments | inventory.adjust, reasoned correction |
+| POST | /api/v1/inventory/adjustments | inventory.adjust, request reasoned correction |
+| POST | /api/v1/inventory/adjustments/{id}/approve | inventory.adjust-approve, independently approve and post |
 | POST | /api/v1/repair-orders/{id}/stock-reservations | inventory.reserve, reserve available stock |
 | POST | /api/v1/inventory/reservations/{id}/release | inventory.reserve, release hold |
 | POST | /api/v1/inventory/reservations/{id}/issue | inventory.issue, issue to order |
@@ -56,11 +59,15 @@ An approved Estimate remains immutable and does not reserve or consume stock. A 
 
 ## Authorization and audit
 
-The [proposed matrix](AUTHORIZATION_MATRIX.md#ac-009a-proposed-inventory-permissions) grants only operational inventory roles. Workshop Managers receive read access only in the proposal. Technicians require assignment and minimal part-request contracts before any access. Enforce location scope in addition to tenant scope once location assignments exist. Record actor, UTC, reason, source, quantity and correlation without logging sensitive input. Restrict history reads and retain records pending a reviewed retention and disposal policy. Do not assume accounting or legal compliance.
+The [proposed matrix](AUTHORIZATION_MATRIX.md#ac-009a-proposed-inventory-permissions) grants only operational inventory roles. Workshop Managers may read, reserve and independently approve adjustments in the proposal. Inventory Managers request corrections without approving their own work. Technicians require assignment and minimal part-request contracts before any access. Enforce location scope in addition to tenant scope once location assignments exist. Record actor, UTC, reason, source, quantity and correlation without logging sensitive input. Restrict history reads and retain records pending a reviewed retention and disposal policy. Do not assume accounting or legal compliance.
 
 ## Angular and validation
 
 Add a permission-aware workspace only after the API is approved. Display server-calculated balances, units and movement history. Use typed relative HTTP calls, CSRF, stable retry keys, version checks and identity-change cancellation. Preserve form input on failures and refresh stale balances on conflict. Never calculate authoritative availability in the browser. Test quantity boundaries, duplicate receipts, concurrent reservations, rollback, tenant isolation and reference restrictions. Use synthetic browser fixtures and separately guarded fresh SQL integration databases. No database writes or migrations occur in AC-009A.
+
+## Decision boundary
+
+The [decision brief](INVENTORY_DECISION_BRIEF.md) recommends quantity-only balances without cost capture, supplier master or purchase orders. Defer valuation, taxes, transfers and external disclosures. All proposed grants and routes remain pending owner approval.
 
 ## Open risks
 
