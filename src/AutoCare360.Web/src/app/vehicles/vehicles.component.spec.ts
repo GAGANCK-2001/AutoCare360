@@ -1,3 +1,4 @@
+import { AuthService } from '../auth/auth.service';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -56,7 +57,7 @@ describe('VehiclesComponent', () => {
     params = new BehaviorSubject(convertToParamMap({}));
     TestBed.configureTestingModule({
       imports: [VehiclesComponent],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
+      providers: [{ provide: AuthService, useValue: { can: () => true } }, provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
         { provide: ActivatedRoute, useValue: { queryParamMap: params, snapshot: { queryParamMap: params.value } } }],
     });
     http = TestBed.inject(HttpTestingController);

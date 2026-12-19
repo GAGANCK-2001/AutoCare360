@@ -35,7 +35,7 @@ sealed class TestCertificate : IAsyncDisposable
     }
 }
 sealed class ApiHost(string root,TestCertificate certificate,int port,string environment,bool enabled,
-    int limit=1000,string database="AutoCare360_AC004D_Integration",string keyVariant="shared-keys"):IAsyncDisposable
+    int limit=1000,string database="AutoCare360_AC004D_Integration",string keyVariant="shared-keys",bool serveAngular=false):IAsyncDisposable
 {
     private Process? running;
     private readonly ConcurrentQueue<string> logs=new();
@@ -106,6 +106,7 @@ sealed class ApiHost(string root,TestCertificate certificate,int port,string env
         start.Environment["Kestrel__Certificates__Default__Password"]=certificate.PfxPassword;
         if(enabled) start.Environment["AuthenticationTesting__Enabled"]="true";
         start.Environment["AuthenticationTesting__EnableOperations"]="true";
+        if(serveAngular) start.Environment["AuthenticationTesting__ServeAngular"]="true";
         start.Environment["AuthenticationTesting__Port"]=port.ToString();
         start.Environment["AuthenticationTesting__KeyDirectory"]=key;
         start.Environment["AuthenticationTesting__PasswordBlocklist"]=block;

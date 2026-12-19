@@ -1,3 +1,4 @@
+import { AuthService } from '../auth/auth.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AfterViewInit, ChangeDetectorRef, Component, DestroyRef, ElementRef, inject, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -31,6 +32,7 @@ const defaults = {
   styleUrl: './customers.component.css',
 })
 export class CustomersComponent implements AfterViewInit {
+  readonly auth = inject(AuthService);
   private readonly view = inject(ChangeDetectorRef);
   private readonly api = inject(CustomerService);
   private readonly fb = inject(FormBuilder).nonNullable;
@@ -157,6 +159,7 @@ export class CustomersComponent implements AfterViewInit {
   }
 
   openEditor(customer?: Customer): void {
+    if (!this.auth.can('customers.write')) return;
     this.editingId = customer?.id;
     this.form.reset();
     this.form.enable();
@@ -189,6 +192,7 @@ export class CustomersComponent implements AfterViewInit {
   }
 
   save(): void {
+    if (!this.auth.can('customers.write')) return;
     if (!this.editReady || this.saving) return;
     this.form.markAllAsTouched();
     if (this.form.invalid) return;
@@ -222,6 +226,7 @@ export class CustomersComponent implements AfterViewInit {
   }
 
   confirmDelete(customer: Customer): void {
+    if (!this.auth.can('customers.delete')) return;
     this.pendingDelete = customer;
     this.deleteError = '';
     this.deleteDialog.nativeElement.showModal();
@@ -232,6 +237,7 @@ export class CustomersComponent implements AfterViewInit {
   }
 
   deleteCustomer(): void {
+    if (!this.auth.can('customers.delete')) return;
     const customer = this.pendingDelete;
     if (!customer || this.deleting) return;
     this.deleteError = '';
@@ -274,6 +280,9 @@ export class CustomersComponent implements AfterViewInit {
   private message(error: unknown, action: 'load' | 'edit' | 'save' | 'delete'): string {
     const status = error instanceof HttpErrorResponse ? error.status : -1;
     if (status === 0) return 'Could not reach AutoCare360. Check your connection and try again.';
+    if (status === 403) return 'You do not have permission to perform this customer operation.';
+    if (status === 429) return 'Too many requests. Try again later.';
+    if (status === 503) return 'Customer service is temporarily unavailable. Try again later.';
     if (status === 404 && action !== 'load') return 'This customer no longer exists.';
     if (status === 409 && action === 'delete') return 'This customer cannot be deleted while vehicles are associated with them.';
     if (status === 409 && action === 'save') return 'A customer with this email address already exists.';

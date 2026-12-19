@@ -178,3 +178,6 @@ See [AC-004C authentication and sessions](docs/AUTHENTICATION_SESSIONS.md) for t
 
 
 See [AC-004D authorization and tenant isolation](docs/AUTHORIZATION_AND_TENANT_ISOLATION.md) for the secured Customer and Vehicle validation, the guarded legacy mapping procedure and the production release gates.
+
+
+See [AC-004E Angular authentication](docs/ANGULAR_AUTHENTICATION.md) for session restoration, app permissions and the isolated HTTPS browser procedure.

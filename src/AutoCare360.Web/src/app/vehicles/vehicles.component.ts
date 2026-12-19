@@ -1,3 +1,4 @@
+import { AuthService } from '../auth/auth.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AfterViewInit, Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -27,6 +28,7 @@ const guid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
   styleUrls: ['../customers/customers.component.css', './vehicles.component.css'],
 })
 export class VehiclesComponent implements AfterViewInit {
+  readonly auth = inject(AuthService);
   private readonly api = inject(VehicleService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -170,6 +172,7 @@ export class VehiclesComponent implements AfterViewInit {
   }
 
   openEditor(vehicle?: Vehicle): void {
+    if (!this.auth.can('vehicles.write') || !this.auth.can('customers.read')) return;
     this.editingId.set(vehicle?.id ?? '');
     this.owner.set(vehicle?.customerName ?? '');
     this.form.reset({ customerId: vehicle?.customerId ?? this.customerId() });
@@ -199,6 +202,7 @@ export class VehiclesComponent implements AfterViewInit {
   }
 
   save(): void {
+    if (!this.auth.can('vehicles.write') || !this.auth.can('customers.read')) return;
     if (!this.editReady() || this.saving()) return;
     this.form.markAllAsTouched();
     const { customerId, registrationNumber, make, model, year } = this.form.getRawValue();
@@ -244,6 +248,7 @@ export class VehiclesComponent implements AfterViewInit {
   }
 
   confirmDelete(vehicle: Vehicle): void {
+    if (!this.auth.can('vehicles.delete')) return;
     this.pendingDelete.set(vehicle);
     this.deleteError.set('');
     this.confirmation().nativeElement.showModal();
@@ -254,6 +259,7 @@ export class VehiclesComponent implements AfterViewInit {
   }
 
   deleteVehicle(): void {
+    if (!this.auth.can('vehicles.delete')) return;
     const vehicle = this.pendingDelete();
     if (!vehicle || this.deleting()) return;
     this.deleting.set(true);
@@ -274,6 +280,9 @@ export class VehiclesComponent implements AfterViewInit {
   private message(error: unknown, action: 'list' | 'edit' | 'create' | 'update' | 'delete'): string {
     const status = error instanceof HttpErrorResponse ? error.status : -1;
     if (status === 0) return 'Could not reach AutoCare360. Check your connection and try again.';
+    if (status === 403) return 'You do not have permission to perform this vehicle operation.';
+    if (status === 429) return 'Too many requests. Try again later.';
+    if (status === 503) return 'Vehicle service is temporarily unavailable. Try again later.';
     if (status === 400) return 'Check the entered values and try again.';
     if (status === 404 && action !== 'list') return action === 'create'
       ? 'The selected customer no longer exists. Select another customer.'

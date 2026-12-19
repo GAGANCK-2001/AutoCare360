@@ -16,7 +16,7 @@ input:focus { border-color: #176b53; box-shadow: 0 0 0 3px rgba(23, 107, 83, .13
 .submit { width: calc(100% - 124px); height: 44px; margin: 3px 0 0 124px; border: 0; border-radius: 5px; background: #176b53; color: #fff; font: inherit; font-size: 15px; font-weight: 650; transition: background .15s; }
 .submit:hover:not(:disabled) { background: #10553f; }
 .submit:disabled { opacity: .58; cursor: not-allowed; }
-.preview-note { margin: 11px 0 0 124px; color: #89938d; font-size: 11px; }
+.login-feedback { margin: 11px 0 0 124px; color: #8b2c2c; font-size: .875rem; }
 .footer { margin: 57px auto 0; color: #89938d; text-align: center; font-size: 12px; }
-@media (max-width: 480px) { .login-page { padding-top: 44px; } .tagline { margin-bottom: 39px; } .field { grid-template-columns: 1fr; gap: 7px; margin-bottom: 16px; } .submit, .preview-note { width: 100%; margin-left: 0; } }
+@media (max-width: 480px) { .login-page { padding-top: 44px; } .tagline { margin-bottom: 39px; } .field { grid-template-columns: 1fr; gap: 7px; margin-bottom: 16px; } .submit, .login-feedback { width: 100%; margin-left: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }

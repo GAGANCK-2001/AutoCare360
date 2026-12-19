@@ -1,3 +1,4 @@
+import { AuthService } from '../auth/auth.service';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -48,7 +49,7 @@ describe('CustomersComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [CustomersComponent],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [{ provide: AuthService, useValue: { can: () => true } }, provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(CustomersComponent);

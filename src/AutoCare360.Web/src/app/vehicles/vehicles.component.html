@@ -1,6 +1,6 @@
 <div class="heading">
   <div><h1 #heading tabindex="-1">Vehicles</h1><p>Find vehicles and manage their registration details.</p></div>
-  <button type="button" class="primary" (click)="openEditor()">Register Vehicle</button>
+  @if (auth.can('vehicles.write') && auth.can('customers.read')) { <button type="button" class="primary" (click)="openEditor()">Register Vehicle</button> }
 </div>
 @if (notice()) {
   <div class="success"><p role="status">{{ notice() }}</p>
@@ -12,7 +12,7 @@
   <label class="wide">Search vehicles
     <input type="search" formControlName="search" placeholder="Registration, make, model, or customer">
   </label>
-  <app-customer-picker class="wide" label="Customer filter" [customerId]="customerId()" (customerIdChange)="selectCustomer($event)" />
+  @if (auth.can('customers.read')) { <app-customer-picker class="wide" label="Customer filter" [customerId]="customerId()" (customerIdChange)="selectCustomer($event)" /> }
   <label>Make<input type="search" formControlName="make"></label>
   <label>Model<input type="search" formControlName="model"></label>
   <label>Year<input type="number" formControlName="year" min="1900" [max]="maximumYear" step="1"
@@ -55,8 +55,8 @@
                 <tr><td>{{ vehicle.registrationNumber }}</td><td>{{ vehicle.make }}</td><td>{{ vehicle.model }}</td>
                   <td>{{ vehicle.year }}</td><td>{{ vehicle.customerName }}</td>
                   <td class="row-actions">
-                    <button type="button" [attr.aria-label]="'Edit ' + vehicle.registrationNumber" (click)="openEditor(vehicle)">Edit</button>
-                    <button type="button" class="danger-outline" [attr.aria-label]="'Delete ' + vehicle.registrationNumber" (click)="confirmDelete(vehicle)">Delete</button>
+                    @if (auth.can('vehicles.write') && auth.can('customers.read')) { <button type="button" [attr.aria-label]="'Edit ' + vehicle.registrationNumber" (click)="openEditor(vehicle)">Edit</button> }
+                    @if (auth.can('vehicles.delete')) { <button type="button" class="danger-outline" [attr.aria-label]="'Delete ' + vehicle.registrationNumber" (click)="confirmDelete(vehicle)">Delete</button> }
                   </td></tr>
               }
             </tbody>

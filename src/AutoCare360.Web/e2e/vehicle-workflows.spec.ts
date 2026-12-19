@@ -50,9 +50,9 @@ test('dashboard navigation and registration shortcut open the Vehicles workspace
   await expect(page).toHaveURL(/\/vehicles$/);
   await expect(reg(page, 'QA-101')).toBeVisible();
   await page.getByRole('link', { name: 'AutoCare360 dashboard' }).click();
-  await page.getByRole('button', { name: /Register Vehicle/ }).click();
+  await page.getByRole('link', { name: /Register Vehicle/ }).click();
   await expect(editor(page)).toBeVisible();
-  await expect(page).toHaveURL(/\/vehicles$/);
+  await expect(page).toHaveURL(/\/vehicles(?:\?add=1)?$/);
   expect(vehicles.calls.some(call => call.path === vehiclesPath && call.method === 'GET')).toBe(true);
 });
 

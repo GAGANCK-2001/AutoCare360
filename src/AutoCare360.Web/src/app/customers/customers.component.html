@@ -1,6 +1,6 @@
 <div class="heading">
   <div><h1 #pageTitle tabindex="-1">Customers</h1><p>Find and manage customer contact details.</p></div>
-  <button type="button" class="primary" (click)="openEditor()">＋ Add Customer</button>
+  @if (auth.can('customers.write')) { <button type="button" class="primary" (click)="openEditor()">＋ Add Customer</button> }
 </div>
 @if (notice) {
   <div class="success"><p role="status">{{ notice }}</p>
@@ -54,9 +54,9 @@
                 <td>{{ customer.firstName }}</td><td>{{ customer.lastName }}</td>
                 <td>{{ customer.email }}</td><td>{{ customer.phoneNumber }}</td>
                 <td class="row-actions">
-                  <button type="button" [attr.aria-label]="'Edit ' + customer.firstName + ' ' + customer.lastName" (click)="openEditor(customer)">Edit</button>
-                  <button type="button" class="danger-outline" [attr.aria-label]="'Delete ' + customer.firstName + ' ' + customer.lastName" (click)="confirmDelete(customer)">Delete</button>
-                  <a routerLink="/vehicles" [queryParams]="{ customerId: customer.id }" [attr.aria-label]="'View vehicles for ' + customer.firstName + ' ' + customer.lastName">View Vehicles</a>
+                  @if (auth.can('customers.write')) { <button type="button" [attr.aria-label]="'Edit ' + customer.firstName + ' ' + customer.lastName" (click)="openEditor(customer)">Edit</button> }
+                  @if (auth.can('customers.delete')) { <button type="button" class="danger-outline" [attr.aria-label]="'Delete ' + customer.firstName + ' ' + customer.lastName" (click)="confirmDelete(customer)">Delete</button> }
+                  @if (auth.can('vehicles.read')) { <a routerLink="/vehicles" [queryParams]="{ customerId: customer.id }" [attr.aria-label]="'View vehicles for ' + customer.firstName + ' ' + customer.lastName">View Vehicles</a> }
                 </td>
               </tr>
             }
