@@ -147,9 +147,10 @@ internal static class AuthenticationSetup
                 return;
             }
 
+            if (secured || angular) LocalResponseSecurity.Apply(context, document: angular);
+
             if (secured)
             {
-                context.Response.Headers.CacheControl = "no-store";
                 if (!HttpMethods.IsGet(context.Request.Method) && context.Request.Headers.TryGetValue("Origin", out var origin) &&
                     (origin.Count != 1 || !IsSameOrigin(context.Request, origin[0])))
                 {

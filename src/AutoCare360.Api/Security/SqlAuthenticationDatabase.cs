@@ -18,6 +18,9 @@ internal sealed class SqlAuthenticationDatabase : DbConnectionInterceptor
         try { source = new SqlConnectionStringBuilder(connection); }
         catch (ArgumentException) { throw InvalidConfiguration(); }
 
+        if (angularEnabled && IsSecurityValidationCatalog(source.InitialCatalog))
+            databaseName = source.InitialCatalog;
+
         if (source.InitialCatalog != databaseName || !source.IntegratedSecurity ||
             source.UserID.Length != 0 || source.Password.Length != 0 || source.AttachDBFilename.Length != 0 ||
             !new[] { @".\SQLEXPRESS", @"localhost\SQLEXPRESS", Environment.MachineName + @"\SQLEXPRESS" }
@@ -61,6 +64,14 @@ internal sealed class SqlAuthenticationDatabase : DbConnectionInterceptor
         if (connection.Database != databaseName || value is not string actual ||
             !actual.Equals($"{Environment.MachineName}|SQLEXPRESS|{databaseName}", StringComparison.OrdinalIgnoreCase))
             throw new Application.Users.AuthenticationUnavailableException();
+    }
+
+    private static bool IsSecurityValidationCatalog(string catalog)
+    {
+        const string prefix = "AutoCare360_AC004F_Followup_";
+        return catalog == "AutoCare360_AC004F_Integration" ||
+            (catalog.StartsWith(prefix, StringComparison.Ordinal) &&
+             Guid.TryParseExact(catalog.AsSpan(prefix.Length), "N", out _));
     }
 
     private static InvalidOperationException InvalidConfiguration() =>

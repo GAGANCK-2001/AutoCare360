@@ -1,0 +1,50 @@
+# AC-004F security verification
+
+Scope covers the checked-in authentication, authorization, session, tenant and Angular controls. This is development evidence mapped to selected ASVS 5.0 areas. Independent certification, production hosting validation, and a complete ASVS assessment are outside this scope. [OWASP ASVS 5.0](https://github.com/OWASP/ASVS/tree/master/5.0/en)
+
+| Requirement | Component and method | Expected behavior | Actual evidence | Status and remaining risk |
+|---|---|---|---|---|
+| Credential failures, lockout, throttle | Account use cases and ASP.NET Core tests | Generic 401, bounded account attempts, structured 429 | Invalid tenant/login/password, pending/inactive/locked, source/global limits and generic failures passed. | Tested. Limits are per process. |
+| Password storage, upgrades and blocklist | Account foundation and auth HTTP tests | Framework hashing, safe upgrades and policy rejection | Supported rehash, stale-write protection and blocklist rejection passed. AC-004F Chromium verified password change and rejection of the previous password. | Tested. Production list provenance and maintenance are open. |
+| Activation and recovery | Account unit tests and AC-004B SQL rehearsal | Expired, invalid and consumed challenges are rejected | Automated tests and prior SQL evidence cover these states and atomic consumption. | Partially tested. Delivery and independently verified operator workflows remain gated. |
+| Cookie and session lifecycle | ASP.NET Core tests and AC-004C SQL run | Secure, HttpOnly, host-only cookie, fresh session, no post-expiry/revocation admission | Cookie flags, replacement, idle and absolute expiry, version/stale-ticket rejection, deactivation, and outage handling passed. AC-004F Chromium observed password invalidation and persisted logout events. | Tested. Production key procedures and distributed operational limits are open. |
+| Restart, concurrent renewal and outage | AC-004C real SQL and two-instance evidence | Same-ring restart retains valid sessions; logout persists; command failure denies access | Prior coordinated SQL tests passed. An already admitted request could finish. Later requests were denied. Wrong-ring cookies were rejected, and real SQL lock timeout yielded 503. | Tested in earlier isolated run. These scenarios were not rerun on AC-004F SQL. |
+| Named policies and isolation | Route review, table-driven tests, real Chromium, prior AC-004D SQL | 401 unauthenticated, 403 missing grant, equivalent foreign/missing 404; scoped counts and writes | Existing tests passed. New real-browser run used two tenants and four employees. Prior D run checked concurrent reads, relationship rejects and mapped legacy preservation. | Tested. Production legacy ownership is open. |
+| Transaction and SQL constraints | EF model, isolated migration, prior B and D evidence | Tenant-bound FKs, scoped uniqueness, rollback on rejected operations | AC-004F migrated five revisions, verified two trusted composite FKs and persisted revocation. Prior runs verified constrained writes, provisioning rollback, last-admin concurrency and explicit legacy mapping. | Partially tested in this run. Earlier SQL outcomes were reused for destructive or concurrency-heavy rehearsals. |
+| CSRF and same-origin | ASP.NET Core HTTP tests, real Chromium | Missing/mismatched/stale tokens fail; permitted UI requests succeed | Real Chromium verified missing tokens, a request token from an independently bootstrapped cookie pair, and a stale token from the prior tenant identity. Rejected inserts and updates did not persist. Fresh tokens allowed legitimate writes. HTTP tests also covered malformed tokens. | Tested across layers. |
+| Return navigation and unsafe text | Angular tests, simulated and real Chromium | Internal route allowlist and literal text; no auth material in web storage | Allowlist and session transition tests passed. Real Chromium rendered harmless markup as literal text and found empty local and session storage. | Partially tested. Strict production CSP remains open. |
+| Tab/session transitions | Angular HTTP and database-independent Playwright, real Chromium | Logout, expiration and identity changes remove prior workspace | Unit and simulated suites verified stale cancellation. Actual Chromium tested two shared-context tabs, logout clearing lists and an open vehicle dialog, revoked-cookie 401s, Back and Forward, direct navigation and refresh of both protected routes, and identity and tenant switching. | Tested across layers. |
+| Response headers | ASP.NET Core HTTP tests and real Chromium | No-store on authenticated, anonymous and failing sensitive responses, no framing or referrer leakage | Added no-store, no-sniff, frame denial, referrer policy and a document CSP with same-origin connections. Real browser verified shell CSP and no-store. | Tested locally. Nonce-based script/style policy and production HSTS remain release gates. |
+| Audit, credentials and configuration | Source review, HTTP capture and isolated SQL | Restricted event codes, generic client responses, protected test host | Tests assert no cookie, password or session reference in captured logs. AC-004F asserted expected event codes and revocations in SQL. No public audit endpoint. | Partially tested. Retention, centralized correlation and protected production log access are unresolved. |
+| Public enrollment, JWT and refresh tokens | Route and architecture review | Features remain unavailable in this design | No routes were shipped. | Not applicable to this session architecture. |
+| Production MFA, recovery and hosting | Release review | Approved controls before enabling real employees | No external providers or business approvals supplied. Access remains disabled. | Deferred. See [release readiness](RELEASE_READINESS.md). |
+
+## Real Chromium follow-up
+
+The follow-up harness created a unique `AutoCare360_AC004F_Followup_<guid>` catalog on verified local SQL Express and retained all five migrations. The prior AC-004F catalog was preserved. To reproduce, build Release, install Chromium, then run the AngularAuth validation project with `--security-followup` from the repository root.
+
+| Check | Actual result |
+|---|---|
+| Independent antiforgery pair | An independently bootstrapped request token was rejected with the signed-in tab's cookies. The API returned 400 for POST and PUT. A fresh matching token returned 201 and 200. |
+| Previous identity token | The North token returned 400 for POST and PUT after South signed in. A fresh South token returned 201. |
+| SQL effects | The guarded follow-up SQL queries found none of the three rejected insert markers. The North and South rows retained the accepted values, and the North vehicle was unchanged. |
+| Two tabs and revocation | The first tab signed out. Both returned to sign-in and removed Customer and Vehicle data. The second tab's open vehicle editor disappeared. A separate context presenting the old cookie received 401 from current-user, Customer and Vehicle endpoints and from a Customer POST. |
+| History and tenant switch | Back, Forward, direct navigation and refresh of both protected routes required sign-in. The South workspace did not show the North customer or vehicle. Reading either North resource by ID returned 404. |
+
+### Earlier evidence reviewed
+
+Prior account provisioning rollback and last-administrator concurrency remain applicable. The account store, tenant locking, provisioning transaction and corresponding SQL policies are unchanged. The earlier downgrade rehearsal covered the account foundation only. The later ownership downgrade remained an offline review, and the earlier legacy mapping rehearsal remains the evidence for staged backfill.
+
+The session repository's lock query was moved to a shared helper in AC-004D. It retains the same row update lock, serializable transaction and persisted revocation rules. The cookie ticket and Data Protection purposes, application name and key configuration are unchanged. The request-scoped ticket adapter resolves the same employee ticket store, and AC-004F adds response headers and an isolated catalog selector. The earlier SQL restart, wrong-key, two-instance revocation and session-outage evidence remains applicable. This follow-up also verified actual logout and old-cookie replay with the current request pipeline.
+
+## Regression totals
+
+The .NET Release build passed with zero warnings and errors. All 221 automated tests passed with zero failures or skips: 109 .NET, 70 Angular and 42 database-independent Chromium. Both builds, unchanged Angular asset verification, NuGet and npm audits, EF model and migration checks, and Git whitespace checks passed. The real SQL-backed Chromium harness passed separately.
+
+## Corrections and implementation examples
+
+Sensitive responses now get cache controls through a response-start callback, including exception responses. The Angular document also disallows framing, restricts form destinations and limits connections to its own origin. The generated Angular document still includes inline critical CSS and a stylesheet loader. The policy does not impose a script or style nonce. Review nonce propagation and production headers before deployment. [Angular CSP guidance](https://angular.dev/best-practices/security)
+
+In an interview, distinguish framework authentication, route authorization and record isolation. EmployeeTicketStore restores a protected reference, OperationalAuthorization checks grants, and OperationalWriteBoundary rechecks the session and permission inside the SQL write transaction. Antiforgery is separate from both identity and authorization. [Microsoft ASP.NET Core antiforgery](https://learn.microsoft.com/aspnet/core/security/anti-request-forgery?view=aspnetcore-10.0)
+
+Prior SQL evidence is linked in the [account foundation](ACCOUNT_FOUNDATION.md), [session validation](AUTHENTICATION_SESSIONS.md), and [tenant isolation](AUTHORIZATION_AND_TENANT_ISOLATION.md). AC-004F created only its new local catalog, retained all five migrations, and used synthetic data. No new EF migrations were introduced.
