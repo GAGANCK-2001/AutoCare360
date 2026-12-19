@@ -34,6 +34,7 @@ export class ClaimsWorkspaceComponent {
   readonly page = signal<ClaimPage | null>(null);
   readonly selected = signal<Claim | null>(null);
   readonly orders = signal<EligibleOrder[]>([]);
+  readonly approved = signal<EligibleOrder | null>(null);
   readonly eligiblePage = signal(1);
   readonly order = signal<EligibleOrder | null>(null);
   readonly mode = signal<Mode>('view');
@@ -75,12 +76,12 @@ export class ClaimsWorkspaceComponent {
     });
     this.route.queryParamMap.pipe(takeUntil(this.auth.workspaceChanged), takeUntilDestroyed(this.destroy)).subscribe(params => {
       this.stopWrite.next(); this.busy.set(false); this.reset(); this.selected.set(null); this.page.set(null);
-      this.orders.set([]); this.order.set(null); this.mode.set('view'); this.notice.set('');
+      this.orders.set([]); this.order.set(null); this.approved.set(null); this.mode.set('view'); this.notice.set('');
       const id = params.get('claimId') ?? '';
       this.loads.next({ id: uuid.test(id) ? id : '', page: 1, eligible: false });
     });
     this.auth.workspaceChanged.pipe(takeUntilDestroyed(this.destroy)).subscribe(() => {
-      this.stopWrite.next(); this.selected.set(null); this.page.set(null); this.orders.set([]); this.order.set(null);
+      this.stopWrite.next(); this.selected.set(null); this.page.set(null); this.orders.set([]); this.order.set(null); this.approved.set(null);
       this.reset(); this.mode.set('view'); this.busy.set(false);
     });
   }
@@ -116,7 +117,15 @@ export class ClaimsWorkspaceComponent {
     const c = this.selected();
     if (mode === 'create') { this.order.set(null); this.eligiblePage.set(1); this.loads.next({ id: '', page: 1, eligible: true }); }
     if (mode === 'draft' && c) this.intake.reset({ revisionId: c.revisionId, summary: c.summary, incidentDate: c.incidentDate, insurer: c.insurer });
-    if ((mode === 'submit' || mode === 'amend') && c) this.consent.controls.revisionId.setValue(c.revisionId);
+    if (mode === 'submit' && c) this.consent.controls.revisionId.setValue(c.revisionId);
+    if ((mode === 'amend' || mode === 'draft') && c) {
+      this.approved.set(null); this.loading.set(true);
+      this.api.approvedRevision(c.id).pipe(takeUntil(this.stopWrite), takeUntil(this.auth.workspaceChanged),
+        takeUntilDestroyed(this.destroy), finalize(() => this.loading.set(false))).subscribe({
+        next: order => { this.approved.set(order); this.consent.controls.revisionId.setValue(order.revisionId); if (mode === 'draft') this.intake.controls.revisionId.setValue(order.revisionId); },
+        error: e => this.formError.set(claimError(e)),
+      });
+    }
   }
   retryLoad() {
     if (this.mode() === 'create') this.eligibleNext(this.eligiblePage());
@@ -126,7 +135,7 @@ export class ClaimsWorkspaceComponent {
   choose(order: EligibleOrder) { this.order.set(order); this.intake.controls.revisionId.setValue(order.revisionId); }
   cancel() {
     if (this.busy()) return;
-    this.reset(); this.mode.set('view'); this.order.set(null);
+    this.stopWrite.next(); this.reset(); this.mode.set('view'); this.order.set(null); this.approved.set(null);
     const c = this.selected();
     if (!c) this.listPage(this.page()?.pageNumber ?? 1);
   }
@@ -139,6 +148,7 @@ export class ClaimsWorkspaceComponent {
     if (this.busy()) return;
     const mode = this.mode(), c = this.selected(); this.formError.set('');
     if (mode === 'create' || mode === 'draft') {
+      if (mode === 'draft' && !this.approved()) { this.formError.set('Load the current approved revision before saving.'); return; }
       this.intake.markAllAsTouched();
       const v: ClaimIntake = this.intake.getRawValue();
       if (this.intake.invalid || v.incidentDate > this.today || (mode === 'create' && !this.order())) {
@@ -153,6 +163,7 @@ export class ClaimsWorkspaceComponent {
     }
     if (!c) return;
     if (mode === 'submit' || mode === 'amend') {
+      if (mode === 'amend' && (!this.approved() || this.approved()!.revisionId !== this.consent.controls.revisionId.value)) { this.formError.set('Load the current approved revision before submitting.'); return; }
       this.consent.markAllAsTouched();
       const v = this.consent.getRawValue(), time = new Date(v.verifiedAt);
       if (this.consent.invalid || !Number.isFinite(time.getTime()) || time.getTime() > Date.now()) {

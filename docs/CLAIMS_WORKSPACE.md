@@ -10,7 +10,7 @@ The authenticated [Claims workspace](/claims) uses the [Claims API](CLAIMS_IMPLE
 4. A different manager records independent review. Authorized staff then record a full approval or rejection with controlled insurer evidence; rejection requires a reason. A manager can close with a reason.
 5. A replacement before closure requires the current approved revision ID and fresh consent. Previous submissions and decisions remain visible. Refresh after a conflict and review the latest state before retrying.
 
-The API does not expose the current approved revision lookup for an order that already has a claim. For a replacement or draft revision change, obtain the approved revision ID through an authorized workflow. Claims staff do not receive general Estimate access. The API validates the exact revision and tenant. Draft amounts are visible in the eligible-order picker and submitted amounts in claim history.
+The claim-scoped GET /api/v1/claims/{id}/approved-revision returns the current approved revision for the claim order to callers with claims.amend. Foreign, missing or ineligible claims return 404. The amendment form loads this lookup; the write still rechecks eligibility and version. Claims staff receive no general Estimate access. Draft editing also loads the current approved revision.
 
 ## Screenshots
 
@@ -30,4 +30,8 @@ For interviews, distinguish authentication from authorization. An Angular permis
 
 ## Limits
 
-No uploads, downloads, portals, external insurer delivery, notifications, partial decisions, disputes, reopening, payments or deletion. Legal retention, privacy review, insurer obligations, operational identity/consent verification and production employee access remain release gates. The UI records staff assertions and does not establish legal sufficiency. Dedicated Claims regression expansion is deferred to AC-008D.
+No uploads, downloads, portals, external insurer delivery, notifications, partial decisions, disputes, reopening, payments or deletion. Legal retention, privacy review, insurer obligations, operational identity/consent verification and production employee access remain release gates. The UI records staff assertions and does not establish legal sufficiency. AC-008D adds dedicated regression coverage.
+
+## AC-008D regression testing
+
+Run dotnet test src/AutoCare360.sln -c Release. In src/AutoCare360.Web run npm run test:ci, npm run test:e2e and npm run build. Target browser tests with npm run test:e2e -- e2e/claims-workflows.spec.ts. Synthetic fixtures intercept API traffic and block unexpected destinations. SQL validation is opt-in using the guarded Claims harness in CLAIMS_IMPLEMENTATION.md; it creates a fresh catalog and retains it. Browser tests do not verify SQL constraints. The SQL suite exercises persistence, replay, races, rollback and tenant boundaries. The lookup grants minimal revision information through the claim, while the write remains authoritative.

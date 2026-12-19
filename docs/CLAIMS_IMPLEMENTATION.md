@@ -12,6 +12,7 @@ All routes are under `/api/v1`. Session identity supplies tenant and actor. Muta
 | POST | /repair-orders/{id}/claims | claims.create | revisionId, summary, incidentDate, insurer |
 | GET | /claims?pageNumber=1&pageSize=10 | claims.read | none |
 | GET | /claims/{id} | claims.read | none |
+| GET | /claims/{id}/approved-revision | claims.amend | none |
 | PUT | /claims/{id}/draft | claims.write | version, intake (same fields as create) |
 | POST | /claims/{id}/submit | claims.submit | version, revisionId, consent |
 | POST | /claims/{id}/submissions | claims.amend | version, revisionId, consent |
@@ -38,3 +39,5 @@ The SQL harness exercises actual HTTP, replay, independent review, decision race
 ## Release gates and interview notes
 
 Legal retention, privacy review, insurer obligations, operational identity and consent verification, evidence access procedures and production employee access remain open. No insurer exchange is implemented. A transaction-owned application lock serializes tenant claim numbering and replay; SQL unique keys and row versions remain final safeguards. Composite keys prevent a valid foreign ID from being attached to another tenant. The immutable submission records the exact approved estimate rather than a mutable total. `OperationalWriteBoundary` rechecks the current session and named permission inside the transaction. An independently reviewed insurer response is distinct from customer estimate approval.
+
+AC-008D adds Claims domain, EF model, HTTP service, component and intercepted browser regressions. See the workspace guide for commands. The approved-revision lookup is restricted to the claim tenant and does not grant general Estimate access. No schema changes are required.

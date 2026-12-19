@@ -90,6 +90,7 @@ public sealed class ClaimsTests
     private sealed class NeverRepository : IClaimRepository
     {
         public Task<ClaimDto> ExecuteAsync(ClaimCommand c, Guid actor, CancellationToken ct) => throw new InvalidOperationException();
+        public Task<EligibleClaimOrder?> ApprovedRevisionAsync(Guid id, CancellationToken ct) => throw new InvalidOperationException();
         public Task<ClaimDto?> GetAsync(Guid id, CancellationToken ct) => throw new InvalidOperationException();
         public Task<ClaimPage> ListAsync(int page, int size, CancellationToken ct) => throw new InvalidOperationException();
         public Task<IReadOnlyList<EligibleClaimOrder>> EligibleAsync(int page, int size, CancellationToken ct) => throw new InvalidOperationException();

@@ -43,6 +43,13 @@ public sealed class ClaimsController(ClaimService service) : ControllerBase
     [ProducesResponseType<ProblemDetails>(404)]
     public async Task<ActionResult<ClaimDto>> Get(Guid id, CancellationToken ct) => Ok(await service.GetAsync(id, ct));
 
+    [Authorize(Policy="claims.amend")]
+    [HttpGet("claims/{id:guid}/approved-revision")]
+    [ProducesResponseType<EligibleClaimOrder>(200)]
+    [ProducesResponseType<ProblemDetails>(404)]
+    public async Task<ActionResult<EligibleClaimOrder>> ApprovedRevision(Guid id, CancellationToken ct)
+        => Ok(await service.ApprovedRevisionAsync(id, ct));
+
     [OperationalWrite("claims.write")]
     [HttpPut("claims/{id:guid}/draft")]
     [ProducesResponseType<ValidationProblemDetails>(400)]

@@ -23,6 +23,7 @@ public interface IClaimRepository
 {
     Task<ClaimDto> ExecuteAsync(ClaimCommand command, Guid actor, CancellationToken ct);
     Task<ClaimDto?> GetAsync(Guid id, CancellationToken ct);
+    Task<EligibleClaimOrder?> ApprovedRevisionAsync(Guid claimId, CancellationToken ct);
     Task<ClaimPage> ListAsync(int page, int size, CancellationToken ct);
     Task<IReadOnlyList<EligibleClaimOrder>> EligibleAsync(int page, int size, CancellationToken ct);
 }
@@ -59,6 +60,8 @@ public sealed class ClaimService(IClaimRepository repository, ICurrentActor acto
     }
     public async Task<ClaimDto> GetAsync(Guid id, CancellationToken ct) =>
         await repository.GetAsync(id, ct) ?? throw new ClaimNotFoundException();
+    public async Task<EligibleClaimOrder> ApprovedRevisionAsync(Guid id, CancellationToken ct) =>
+        await repository.ApprovedRevisionAsync(id, ct) ?? throw new ClaimNotFoundException();
     public Task<ClaimPage> ListAsync(int page, int size, CancellationToken ct)
     {
         ValidatePage(page, size); return repository.ListAsync(page, size, ct);
