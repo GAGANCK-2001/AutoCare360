@@ -138,6 +138,25 @@ public sealed class StockRepository(AutoCare360DbContext db, ICurrentTenant tena
         var rows = offset >= count ? [] : await q.OrderBy(x => x.PartId).ThenBy(x => x.Id).Skip((int)offset).Take(size).ToListAsync(ct);
         return new(rows.Select(Map).ToArray(),page,size,count);
     }
+    public async Task<StockPage<StockOrderDto>> OrdersAsync(int page, int size, CancellationToken ct)
+    {
+        await Workshop(ct);
+        var q = db.Set<RepairOrder>().AsNoTracking().Where(x => x.TenantId == Tenant && x.Status == RepairOrderStatus.Open);
+        var count = await q.CountAsync(ct); var offset = ((long)page-1)*size;
+        var rows = offset >= count ? [] : await q.OrderByDescending(x => x.Number).ThenBy(x => x.Id)
+            .Skip((int)offset).Take(size).Select(x => new { x.Id, x.Number }).ToListAsync(ct);
+        return new(rows.Select(x => new StockOrderDto(x.Id,"RO-" + x.Number.ToString("D8", System.Globalization.CultureInfo.InvariantCulture))).ToArray(),page,size,count);
+    }
+    public async Task<StockPage<StockReservationDto>> ReservationsAsync(int page, int size, CancellationToken ct)
+    {
+        var location = await Location(ct);
+        var q = from r in db.Set<StockReservation>().AsNoTracking()
+                join b in db.Set<StockBalance>().AsNoTracking() on new { r.TenantId, Id = r.BalanceId } equals new { b.TenantId, b.Id }
+                where r.TenantId == Tenant && b.LocationId == (location == null ? Guid.Empty : location.Id) select r;
+        var count = await q.CountAsync(ct); var offset = ((long)page-1)*size;
+        var rows = offset >= count ? [] : await q.OrderByDescending(x => x.CreatedAtUtc).ThenBy(x => x.Id).Skip((int)offset).Take(size).ToListAsync(ct);
+        return new(rows.Select(Map).ToArray(),page,size,count);
+    }
     public async Task<StockPage<StockAdjustmentDto>> AdjustmentsAsync(int page, int size, CancellationToken ct)
     {
         var location = await Location(ct);

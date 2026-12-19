@@ -1,0 +1,11 @@
+.tabs, .toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .75rem 0; }
+.tabs button[aria-pressed="true"] { background: #176b53; color: white; }
+.field-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: .75rem; }
+label { display: grid; gap: .3rem; font-size: .85rem; }
+input, select, textarea { min-width: 0; padding: .5rem; border: 1px solid #cbd9d0; border-radius: 5px; background: white; color: #20352c; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid #176b53; outline-offset: 2px; }
+.workspace-body { margin-bottom: 1rem; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+th, td { padding: .65rem; border-bottom: 1px solid #e2e9e4; font-size: .82rem; }
+th { background: #f3f7f4; }

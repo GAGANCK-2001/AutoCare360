@@ -8,6 +8,7 @@ public sealed record StockCommand(string Action, Guid Id = default, Guid PartId 
     string? Description = null, string? Unit = null, string? Reference = null, string? Reason = null,
     string? Version = null, string? Key = null);
 public sealed record StockPartDto(Guid Id, string Sku, string Description, string Unit);
+public sealed record StockOrderDto(Guid Id, string OrderNumber);
 public sealed record StockLocationDto(Guid Id, Guid WorkshopId);
 public sealed record StockBalanceDto(Guid Id, Guid PartId, Guid LocationId, decimal OnHand, decimal Reserved,
     decimal Damaged, decimal Available, string Version);
@@ -24,6 +25,8 @@ public interface IStockRepository
 {
     Task<StockResult> ExecuteAsync(StockCommand command, Guid actor, CancellationToken ct);
     Task<StockPage<StockPartDto>> PartsAsync(int page, int size, string? search, CancellationToken ct);
+    Task<StockPage<StockOrderDto>> OrdersAsync(int page, int size, CancellationToken ct);
+    Task<StockPage<StockReservationDto>> ReservationsAsync(int page, int size, CancellationToken ct);
     Task<StockLocationDto?> LocationAsync(CancellationToken ct);
     Task<StockPage<StockBalanceDto>> BalancesAsync(int page, int size, CancellationToken ct);
     Task<StockPage<StockAdjustmentDto>> AdjustmentsAsync(int page, int size, CancellationToken ct);
