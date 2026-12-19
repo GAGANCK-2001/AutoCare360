@@ -15,7 +15,7 @@ public sealed class VehicleServiceTests
     public async Task Create_UsesExistingCustomerAndPropagatesCancellation()
     {
         using var cts = new CancellationTokenSource();
-        var service = new VehicleService(_repository);
+        var service = new VehicleService(_repository, TestTenant.Instance);
         _repository.CustomerName = "Ada Test";
 
         var result = await service.CreateAsync(Owner, Details, cts.Token);
@@ -31,7 +31,7 @@ public sealed class VehicleServiceTests
     public async Task Create_MissingCustomerDoesNotWrite()
     {
         await Assert.ThrowsAsync<CustomerNotFoundException>(() =>
-            new VehicleService(_repository).CreateAsync(Owner, Details, default));
+            new VehicleService(_repository, TestTenant.Instance).CreateAsync(Owner, Details, default));
         Assert.Equal("owner", Assert.Single(_repository.Calls).Step);
     }
 
@@ -41,7 +41,7 @@ public sealed class VehicleServiceTests
         using var cts = new CancellationTokenSource();
         var input = new VehicleListQuery(2, 5, " Toyota ", Owner, "  ", " Corolla ", 2024, " Year ", " ASC ");
         var normalized = input with { Search = "Toyota", Make = null, Model = "Corolla", SortBy = "year", SortDirection = "asc" };
-        var service = new VehicleService(_repository);
+        var service = new VehicleService(_repository, TestTenant.Instance);
 
         var page = await service.ListAsync(input, cts.Token);
         Assert.Equal(normalized, _repository.Query);
@@ -59,9 +59,9 @@ public sealed class VehicleServiceTests
     public async Task Update_PreservesOwnershipAndDoesNotSaveInvalidChanges()
     {
         using var cts = new CancellationTokenSource();
-        var vehicle = new Vehicle(Owner, "old", "Old", "Old", 2000);
+        var vehicle = new Vehicle(TestTenant.Id, Owner, "old", "Old", "Old", 2000);
         _repository.Tracked = vehicle;
-        var service = new VehicleService(_repository);
+        var service = new VehicleService(_repository, TestTenant.Instance);
 
         await Assert.ThrowsAsync<VehicleValidationException>(() =>
             service.UpdateAsync(vehicle.Id, Details with { Make = " " }, cts.Token));
@@ -81,7 +81,7 @@ public sealed class VehicleServiceTests
     {
         var id = Guid.NewGuid();
         using var cts = new CancellationTokenSource();
-        var service = new VehicleService(_repository);
+        var service = new VehicleService(_repository, TestTenant.Instance);
         await Assert.ThrowsAsync<VehicleNotFoundException>(() => service.GetByIdAsync(id, cts.Token));
         await Assert.ThrowsAsync<VehicleNotFoundException>(() => service.UpdateAsync(id, Details, cts.Token));
         _repository.StoredId = id;
@@ -95,7 +95,7 @@ public sealed class VehicleServiceTests
     public async Task AlreadyCancelledCreateDoesNotCallRepository()
     {
         await Assert.ThrowsAsync<OperationCanceledException>(() =>
-            new VehicleService(_repository).CreateAsync(Owner, Details, new CancellationToken(true)));
+            new VehicleService(_repository, TestTenant.Instance).CreateAsync(Owner, Details, new CancellationToken(true)));
         Assert.Empty(_repository.Calls);
     }
 

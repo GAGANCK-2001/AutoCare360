@@ -153,25 +153,21 @@ During AC-003C validation the affected scenario passed all 12 serial and 12 two-
 
 ### Opt-in SQL Server integration tests
 
-Run from the repository root in PowerShell 7 on Windows with the local SQL Express
-instance and existing `AutoCare360_AC001B_Integration` database. The isolated
-database must already be provisioned with the expected schema. This script does
-not create databases or apply migrations.
+Run from the repository root in PowerShell 7 on Windows with local SQL Express.
+The secured harness requires a fresh `AutoCare360_AC004D_Integration` catalog.
+It refuses an existing catalog and applies migrations only after verifying the
+exact local instance and database.
 
 ```powershell
 dotnet build src/AutoCare360.sln --configuration Release
-pwsh -NoProfile -File tests/Integration/Invoke-CustomerValidation.ps1
-pwsh -NoProfile -File tests/Integration/Invoke-CustomerValidation.ps1 -IncludeVehicles
+pwsh -NoProfile -File tests/Integration/Invoke-CustomerValidation.ps1 -CreateTenantIsolationDatabase
 ```
 
-Use "-IncludeVehicles" to also run the vehicle CRUD, ownership, and concurrency checks.
-
-The script verifies the exact SQL instance and isolated database, starts the real
-API on loopback with a process-specific connection override, and checks the live
-SQL session before writing. It exercises actual customer CRUD, validation,
-relationship protection, pagination, routing, and persistence. It creates unique
-synthetic fixtures, deletes only designated customers from the current run, and
-leaves the other fixtures for inspection. Run it separately from GitHub Actions.
+The suite uses loopback HTTPS and synthetic employees in two tenants. It checks
+customer and vehicle CRUD, scoped search and totals, antiforgery, revocation,
+relationship and uniqueness constraints, and explicit legacy mapping. It deletes
+only the designated synthetic records from the current run and retains the
+isolated catalog for inspection. Run it separately from GitHub Actions.
 
 ### Tenant and employee account foundation
 
@@ -179,3 +175,6 @@ See the [AC-004B account foundation](docs/ACCOUNT_FOUNDATION.md) for account lif
 
 
 See [AC-004C authentication and sessions](docs/AUTHENTICATION_SESSIONS.md) for the local-only authentication API, release gates, and database-independent HTTP tests.
+
+
+See [AC-004D authorization and tenant isolation](docs/AUTHORIZATION_AND_TENANT_ISOLATION.md) for the secured Customer and Vehicle validation, the guarded legacy mapping procedure and the production release gates.

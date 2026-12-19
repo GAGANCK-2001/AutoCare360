@@ -2,16 +2,18 @@ using AutoCare360.Domain.Common;
 
 namespace AutoCare360.Domain.Vehicles;
 
-public sealed class Vehicle : Entity
+public sealed class Vehicle : Entity, ITenantOwned
 {
     private Vehicle() { }
 
-    public Vehicle(Guid customerId, string? registrationNumber, string? make, string? model, int year)
+    public Vehicle(Guid tenantId, Guid customerId, string? registrationNumber, string? make, string? model, int year)
     {
+        TenantId = tenantId != Guid.Empty ? tenantId : throw new ArgumentException("Tenant is required.", nameof(tenantId));
         ApplyDetails(customerId, registrationNumber, make, model, year);
         CustomerId = customerId;
     }
 
+    public Guid? TenantId { get; private set; }
     public Guid CustomerId { get; private set; }
     public string RegistrationNumber { get; private set; } = string.Empty;
     public string Make { get; private set; } = string.Empty;

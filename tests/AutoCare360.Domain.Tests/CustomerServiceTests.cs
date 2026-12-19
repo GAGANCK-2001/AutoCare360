@@ -10,7 +10,7 @@ public sealed class CustomerServiceTests
     public async Task CreateRejectsInvalidEmailBeforeAddingOrSaving()
     {
         var repository = new RecordingRepository();
-        var service = new CustomerService(repository);
+        var service = new CustomerService(repository, TestTenant.Instance);
 
         await Assert.ThrowsAsync<CustomerValidationException>(() =>
             service.CreateAsync("Asha", "Test", "not-an-email", "555-0100"));
@@ -22,9 +22,9 @@ public sealed class CustomerServiceTests
     [Fact]
     public async Task UpdateRejectsInvalidInputWithoutChangingOrSavingCustomer()
     {
-        var customer = new Customer("Asha", "Test", "asha@example.test", "555-0100");
+        var customer = new Customer(TestTenant.Id, "Asha", "Test", "asha@example.test", "555-0100");
         var repository = new RecordingRepository(customer);
-        var service = new CustomerService(repository);
+        var service = new CustomerService(repository, TestTenant.Instance);
 
         await Assert.ThrowsAsync<CustomerValidationException>(() =>
             service.UpdateAsync(customer.Id, "Changed", new string('x', 101), customer.Email, customer.PhoneNumber));
@@ -37,7 +37,7 @@ public sealed class CustomerServiceTests
     [Fact]
     public async Task MissingCustomerRaisesTypedErrorForReadAndUpdate()
     {
-        var service = new CustomerService(new RecordingRepository());
+        var service = new CustomerService(new RecordingRepository(), TestTenant.Instance);
         var id = Guid.NewGuid();
 
         await Assert.ThrowsAsync<CustomerNotFoundException>(() => service.GetByIdAsync(id));
@@ -50,7 +50,7 @@ public sealed class CustomerServiceTests
     {
         var item = new CustomerDto(Guid.NewGuid(), "Asha", "Test", "asha@example.test", "555-0100");
         var repository = new RecordingRepository { PageItems = [item], TotalCount = 21 };
-        var service = new CustomerService(repository);
+        var service = new CustomerService(repository, TestTenant.Instance);
         using var cancellation = new CancellationTokenSource();
 
         var page = await service.ListAsync(
@@ -81,7 +81,7 @@ public sealed class CustomerServiceTests
         int pageNumber, int pageSize, string sortBy, string sortDirection, string field)
     {
         var repository = new RecordingRepository();
-        var service = new CustomerService(repository);
+        var service = new CustomerService(repository, TestTenant.Instance);
 
         var exception = await Assert.ThrowsAsync<CustomerListQueryException>(() =>
             service.ListAsync(new CustomerListQuery(pageNumber, pageSize, SortBy: sortBy, SortDirection: sortDirection)));
@@ -112,7 +112,7 @@ public sealed class CustomerServiceTests
     public async Task DeletePassesIdAndCancellationToRepository()
     {
         var repository = new RecordingRepository { DeleteResult = true };
-        var service = new CustomerService(repository);
+        var service = new CustomerService(repository, TestTenant.Instance);
         var id = Guid.NewGuid();
         using var cancellation = new CancellationTokenSource();
 
@@ -125,7 +125,7 @@ public sealed class CustomerServiceTests
     [Fact]
     public async Task DeleteMissingCustomerRaisesNotFound()
     {
-        var service = new CustomerService(new RecordingRepository());
+        var service = new CustomerService(new RecordingRepository(), TestTenant.Instance);
 
         await Assert.ThrowsAsync<CustomerNotFoundException>(() => service.DeleteAsync(Guid.NewGuid()));
     }
@@ -134,7 +134,7 @@ public sealed class CustomerServiceTests
     public async Task DeletePreservesRelationshipConflict()
     {
         var conflict = new CustomerDeletionConflictException();
-        var service = new CustomerService(new RecordingRepository { DeleteError = conflict });
+        var service = new CustomerService(new RecordingRepository { DeleteError = conflict }, TestTenant.Instance);
 
         var error = await Assert.ThrowsAsync<CustomerDeletionConflictException>(() =>
             service.DeleteAsync(Guid.NewGuid()));
@@ -146,7 +146,7 @@ public sealed class CustomerServiceTests
     public async Task DeletePreservesUnexpectedFailure()
     {
         var failure = new InvalidOperationException();
-        var service = new CustomerService(new RecordingRepository { DeleteError = failure });
+        var service = new CustomerService(new RecordingRepository { DeleteError = failure }, TestTenant.Instance);
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             service.DeleteAsync(Guid.NewGuid()));

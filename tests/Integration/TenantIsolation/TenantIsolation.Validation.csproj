@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../src/AutoCare360.Infrastructure/AutoCare360.Infrastructure.csproj" />
+    <None Include="../Invoke-OperationalOwnershipBackfill.sql" Link="Invoke-OperationalOwnershipBackfill.sql" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

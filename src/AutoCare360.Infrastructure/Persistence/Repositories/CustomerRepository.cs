@@ -103,6 +103,11 @@ public sealed class CustomerRepository : ICustomerRepository
         {
             return await _dbContext.SaveChangesAsync(cancellationToken);
         }
+        catch (DbUpdateConcurrencyException exception) when (
+            exception.Entries.Count == 1 && exception.Entries[0].Entity is Customer)
+        {
+            throw new CustomerNotFoundException();
+        }
         catch (DbUpdateException exception) when (IsDuplicateCustomerEmail(exception))
         {
             throw new CustomerEmailConflictException();
@@ -131,7 +136,8 @@ public sealed class CustomerRepository : ICustomerRepository
         }
         catch (SqlException exception) when (exception.Errors.Cast<SqlError>().Any(error =>
             error.Number == 547 &&
-            error.Message.Contains($"\"{CustomerVehicleForeignKey}\"", StringComparison.Ordinal)))
+            (error.Message.Contains($"\"{CustomerVehicleForeignKey}\"", StringComparison.Ordinal) ||
+             error.Message.Contains($"\"{VehicleConfiguration.TenantCustomerForeignKey}\"", StringComparison.Ordinal))))
         {
             throw new CustomerDeletionConflictException();
         }

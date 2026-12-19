@@ -2,7 +2,6 @@
 using System.Data;
 using AutoCare360.Application.Users;
 using AutoCare360.Domain.Users;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace AutoCare360.Infrastructure.Persistence.Repositories;
@@ -33,7 +32,7 @@ public sealed class EmployeeSessionStore(IDbContextFactory<AutoCare360DbContext>
         await using var db = await factory.CreateDbContextAsync(ct);
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         // Take the update lock before reading so two renewals cannot both promote a shared lock.
-        var session = await LockSessionAsync(db, id, ct);
+        var session = await EmployeeSessionLock.ReadAsync(db, id, ct);
         if (session is null || !session.IsLive(Now)) return null;
 
         var (employee, tenant) = await ReadIdentityAsync(db, session, ct);
@@ -56,19 +55,11 @@ public sealed class EmployeeSessionStore(IDbContextFactory<AutoCare360DbContext>
 
     private async Task RevokeAsync(AutoCare360DbContext db, string id, CancellationToken ct)
     {
-        var session = await LockSessionAsync(db, id, ct);
+        var session = await EmployeeSessionLock.ReadAsync(db, id, ct);
         if (session is null || session.RevokedAtUtc is not null) return;
         session.Revoke(Now);
         db.Add(new SecurityAuditEvent(session.TenantId, session.EmployeeId, session.EmployeeId,
             "session.revoked", Guid.NewGuid()));
-    }
-
-    private static Task<EmployeeSession?> LockSessionAsync(AutoCare360DbContext db, string id, CancellationToken ct)
-    {
-        var key = new SqlParameter("@id", SqlDbType.VarChar, 64) { Value = id };
-        return db.Set<EmployeeSession>()
-            .FromSqlRaw("SELECT * FROM [EmployeeSessions] WITH (UPDLOCK) WHERE [Id] = @id", key)
-            .SingleOrDefaultAsync(ct);
     }
 
     private static async Task<(UserAccount?, Tenant?)> ReadIdentityAsync(

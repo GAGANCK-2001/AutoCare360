@@ -1,14 +1,15 @@
 using AutoCare360.Application.Customers;
 using AutoCare360.Domain.Vehicles;
+using AutoCare360.Application.Tenancy;
 
 namespace AutoCare360.Application.Vehicles;
 
-public sealed class VehicleService(IVehicleRepository repository) : IVehicleService
+public sealed class VehicleService(IVehicleRepository repository, ICurrentTenant tenant) : IVehicleService
 {
     public async Task<VehicleDto> CreateAsync(Guid customerId, VehicleDetails details, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var vehicle = new Vehicle(customerId, details.RegistrationNumber, details.Make, details.Model, details.Year);
+        var vehicle = new Vehicle(tenant.TenantId, customerId, details.RegistrationNumber, details.Make, details.Model, details.Year);
         var customerName = await repository.GetCustomerNameAsync(customerId, cancellationToken)
             ?? throw new CustomerNotFoundException();
 

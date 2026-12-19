@@ -1,6 +1,7 @@
 using AutoCare360.Application.Customers;
 using AutoCare360.Application.Vehicles;
 using AutoCare360.Domain.Vehicles;
+using AutoCare360.Infrastructure.Persistence.Configurations;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,12 +9,11 @@ namespace AutoCare360.Infrastructure.Persistence.Repositories;
 
 public sealed class VehicleRepository(AutoCare360DbContext dbContext) : IVehicleRepository
 {
-    private const string RegistrationIndex = "IX_Vehicles_RegistrationNumber";
     private const string CustomerForeignKey = "FK_Vehicles_Customers_CustomerId";
 
     private IQueryable<VehicleReadRow> ReadVehicles() =>
         from vehicle in dbContext.Vehicles.AsNoTracking()
-        join customer in dbContext.Customers.AsNoTracking() on vehicle.CustomerId equals customer.Id
+        join customer in dbContext.Customers.AsNoTracking() on new { vehicle.TenantId, Id = vehicle.CustomerId } equals new { customer.TenantId, customer.Id }
         select new VehicleReadRow
         {
             Id = vehicle.Id, CustomerId = vehicle.CustomerId, CustomerName = customer.FirstName + " " + customer.LastName,
@@ -49,7 +49,7 @@ public sealed class VehicleRepository(AutoCare360DbContext dbContext) : IVehicle
     public async Task<(Vehicle Entity, string CustomerName)?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken)
     {
         var row = await (from vehicle in dbContext.Vehicles
-                         join customer in dbContext.Customers on vehicle.CustomerId equals customer.Id
+                         join customer in dbContext.Customers on new { vehicle.TenantId, Id = vehicle.CustomerId } equals new { customer.TenantId, customer.Id }
                          where vehicle.Id == id
                          select new { Entity = vehicle, CustomerName = customer.FirstName + " " + customer.LastName })
             .SingleOrDefaultAsync(cancellationToken);
@@ -114,14 +114,15 @@ public sealed class VehicleRepository(AutoCare360DbContext dbContext) : IVehicle
         catch (DbUpdateException exception) when (AffectsOnly(exception, vehicle) &&
             exception.InnerException is SqlException sql &&
             sql.Errors.Cast<SqlError>().Any(error => error.Number is 2601 or 2627 &&
-                error.Message.Contains($"'{RegistrationIndex}'", StringComparison.Ordinal)))
+                error.Message.Contains($"'{VehicleConfiguration.RegistrationIndexName}'", StringComparison.Ordinal)))
         {
             throw new VehicleRegistrationConflictException();
         }
         catch (DbUpdateException exception) when (inserting && AffectsOnly(exception, vehicle) &&
             exception.InnerException is SqlException sql &&
             sql.Errors.Cast<SqlError>().Any(error => error.Number == 547 &&
-                error.Message.Contains($"\"{CustomerForeignKey}\"", StringComparison.Ordinal)))
+                (error.Message.Contains($"\"{CustomerForeignKey}\"", StringComparison.Ordinal) ||
+                 error.Message.Contains($"\"{VehicleConfiguration.TenantCustomerForeignKey}\"", StringComparison.Ordinal))))
         {
             // The customer may be deleted after the service reads their name.
             throw new CustomerNotFoundException();

@@ -33,13 +33,21 @@ public static class RoleCatalog
     private static readonly string[] Permissions =
     [
         "customers.read", "customers.write", "customers.delete", "vehicles.read", "vehicles.write",
-        "vehicles.delete", "users.read", "users.manage", "users.assign_role", "users.recover"
+        "vehicles.delete", "users.read", "users.manage", "users.assign_role", "users.recover",
+        "workspace.read", "account.self"
     ];
 
     public static IReadOnlyList<string> PermissionsFor(IReadOnlyCollection<string> roles) =>
         Permissions.Where(permission => roles.Any(role => Grants(role, permission))).ToArray();
 
-    public static bool Grants(string role, string permission) => role switch
+    public static IReadOnlyList<string> KnownPermissions { get; } = Array.AsReadOnly(Permissions);
+
+    public static bool Grants(string role, string permission) =>
+        permission is "workspace.read" or "account.self"
+            ? All.Any(known => known.Code == role)
+            : GrantsOperationalPermission(role, permission);
+
+    private static bool GrantsOperationalPermission(string role, string permission) => role switch
     {
         Administrator => permission is "customers.read" or "customers.write" or "customers.delete"
             or "vehicles.read" or "vehicles.write" or "vehicles.delete"

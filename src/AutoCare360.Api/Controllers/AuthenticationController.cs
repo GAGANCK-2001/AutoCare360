@@ -55,7 +55,7 @@ public sealed class AuthenticationController(EmployeeAuthentication employees, I
         return Ok(HttpContext.Items[EmployeeTicketStore.CurrentEmployee]);
     }
 
-    [Authorize]
+    [Authorize(Policy = "account.self")]
     [HttpGet("me")]
     [ProducesResponseType<CurrentEmployee>(200)]
     [ProducesResponseType<ProblemDetails>(401)]
@@ -68,11 +68,15 @@ public sealed class AuthenticationController(EmployeeAuthentication employees, I
     public async Task<IActionResult> Logout()
     {
         if (!await ValidCsrfAsync()) return InvalidCsrf();
+        if (User.Identity?.IsAuthenticated == true &&
+            HttpContext.Items[EmployeeTicketStore.CurrentEmployee] is CurrentEmployee employee &&
+            !employee.Permissions.Contains("account.self", StringComparer.Ordinal))
+            return Forbid();
         await EndSessionAsync();
         return NoContent();
     }
 
-    [Authorize]
+    [Authorize(Policy = "account.self")]
     [HttpPost("password/change")]
     [ProducesResponseType(204)]
     [ProducesResponseType<ProblemDetails>(400)]

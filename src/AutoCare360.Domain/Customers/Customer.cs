@@ -3,7 +3,7 @@ using System.Net.Mail;
 
 namespace AutoCare360.Domain.Customers;
 
-public sealed class Customer : Entity
+public sealed class Customer : Entity, ITenantOwned
 {
     public const int FirstNameMaxLength = 100;
     public const int LastNameMaxLength = 100;
@@ -12,11 +12,13 @@ public sealed class Customer : Entity
 
     private Customer() { }
 
-    public Customer(string firstName, string lastName, string email, string phoneNumber)
+    public Customer(Guid tenantId, string firstName, string lastName, string email, string phoneNumber)
     {
+        TenantId = tenantId != Guid.Empty ? tenantId : throw new ArgumentException("Tenant is required.", nameof(tenantId));
         SetContactDetails(firstName, lastName, email, phoneNumber);
     }
 
+    public Guid? TenantId { get; private set; }
     public string FirstName { get; private set; } = string.Empty;
     public string LastName { get; private set; } = string.Empty;
     public string Email { get; private set; } = string.Empty;

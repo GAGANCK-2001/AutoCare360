@@ -31,6 +31,10 @@ Future module policies are proposals only. They confer no access until their end
 | Inventory | Inventory Manager manages stock. Technician can request parts for assigned work. | Location, approval thresholds, stock adjustments and segregation of duties. |
 | Accounting | Accountant handles invoices and payments. Manager reads approved summaries. | Approvals, refunds, exports, sensitive fields and audit retention. |
 
+## AC-004D implementation
+
+See the [tenant isolation implementation and evidence](AUTHORIZATION_AND_TENANT_ISOLATION.md). `workspace.read`, `account.self` and all listed operational and employee-management policies are registered in the isolated host. Audit access remains deferred.
+
 ## AC-004B catalog coverage and deferred policies
 
 AC-004B includes all seven role codes. Its Customer, Vehicle and User grants match the corresponding rows above. Administrator has all of those grants. Workshop Manager and Service Advisor have Customer and Vehicle read and write grants. The other four roles have no grants in the AC-004B catalog. Unknown roles and permissions are denied. The account use cases enforce their grants internally, with pending account activation requiring a valid challenge and credential setup.

@@ -7,17 +7,17 @@ namespace AutoCare360.Api.Security;
 
 internal sealed class SqlAuthenticationDatabase : DbConnectionInterceptor
 {
-    internal const string DatabaseName = "AutoCare360_AC004C_Integration";
+    private readonly string databaseName;
 
-
-    internal SqlAuthenticationDatabase(string? connection)
+    internal SqlAuthenticationDatabase(string? connection, bool operationalEnabled)
     {
+        databaseName = operationalEnabled ? "AutoCare360_AC004D_Integration" : "AutoCare360_AC004C_Integration";
         if (string.IsNullOrWhiteSpace(connection)) throw InvalidConfiguration();
         SqlConnectionStringBuilder source;
         try { source = new SqlConnectionStringBuilder(connection); }
         catch (ArgumentException) { throw InvalidConfiguration(); }
 
-        if (source.InitialCatalog != DatabaseName || !source.IntegratedSecurity ||
+        if (source.InitialCatalog != databaseName || !source.IntegratedSecurity ||
             source.UserID.Length != 0 || source.Password.Length != 0 || source.AttachDBFilename.Length != 0 ||
             !new[] { @".\SQLEXPRESS", @"localhost\SQLEXPRESS", Environment.MachineName + @"\SQLEXPRESS" }
                 .Contains(source.DataSource, StringComparer.OrdinalIgnoreCase))
@@ -26,7 +26,7 @@ internal sealed class SqlAuthenticationDatabase : DbConnectionInterceptor
 
         ConnectionString = new SqlConnectionStringBuilder
         {
-            InitialCatalog = DatabaseName,
+            InitialCatalog = databaseName,
             DataSource = source.DataSource,
             IntegratedSecurity = true,
             Encrypt = true,
@@ -57,8 +57,8 @@ internal sealed class SqlAuthenticationDatabase : DbConnectionInterceptor
 
     private void Check(DbConnection connection, object? value)
     {
-        if (connection.Database != DatabaseName || value is not string actual ||
-            !actual.Equals($"{Environment.MachineName}|SQLEXPRESS|{DatabaseName}", StringComparison.OrdinalIgnoreCase))
+        if (connection.Database != databaseName || value is not string actual ||
+            !actual.Equals($"{Environment.MachineName}|SQLEXPRESS|{databaseName}", StringComparison.OrdinalIgnoreCase))
             throw new Application.Users.AuthenticationUnavailableException();
     }
 

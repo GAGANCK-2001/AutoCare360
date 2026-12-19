@@ -1,4 +1,5 @@
 using AutoCare360.Domain.Customers;
+using AutoCare360.Application.Tenancy;
 
 namespace AutoCare360.Application.Customers;
 
@@ -6,9 +7,12 @@ public sealed class CustomerService : ICustomerService
 {
     private readonly ICustomerRepository _customerRepository;
 
-    public CustomerService(ICustomerRepository customerRepository)
+    private readonly ICurrentTenant _tenant;
+
+    public CustomerService(ICustomerRepository customerRepository, ICurrentTenant tenant)
     {
         _customerRepository = customerRepository;
+        _tenant = tenant;
     }
 
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
@@ -36,7 +40,7 @@ public sealed class CustomerService : ICustomerService
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var customer = new Customer(firstName, lastName, email, phoneNumber);
+        var customer = new Customer(_tenant.TenantId, firstName, lastName, email, phoneNumber);
 
         await _customerRepository.AddAsync(customer, cancellationToken);
         await _customerRepository.SaveChangesAsync(cancellationToken);
