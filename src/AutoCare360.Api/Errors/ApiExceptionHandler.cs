@@ -1,3 +1,5 @@
+using AutoCare360.Domain.Estimates;
+using AutoCare360.Application.Estimates;
 using AutoCare360.Application.ServiceRequests;
 using AutoCare360.Domain.Service;
 using AutoCare360.Application.Customers;
@@ -19,6 +21,10 @@ internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) :
     {
         var result = exception switch
         {
+            EstimateValidationException validation => Results.ValidationProblem(new Dictionary<string, string[]> { [validation.Field] = [validation.Message] }),
+            EstimateNotFoundException => Results.Problem(statusCode: 404, title: "Estimate or reference not found."),
+            EstimateConflictException conflict => Results.Problem(statusCode: 409, title: "Estimate conflict", detail: conflict.Message),
+            EstimatePolicyUnavailableException => Results.Problem(statusCode: 503, title: "Tenant estimate pricing is not configured."),
             ServiceRequestValidationException validation => Results.ValidationProblem(validation.Errors.ToDictionary()),
             ServiceRequestNotFoundException => Results.Problem(statusCode: 404, title: "Service request or reference not found."),
             ServiceRequestStateException => Results.Problem(statusCode: 409, title: "Invalid service request state."),

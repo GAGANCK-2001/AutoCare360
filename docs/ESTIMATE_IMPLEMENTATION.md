@@ -1,0 +1,63 @@
+# AC-007B — Estimate API implementation
+
+## Scope
+
+The backend implements the approved first-release defaults in the [decision brief](ESTIMATE_DECISION_BRIEF.md). Tenant-specific currency, tax rates, discount limits, consent verification procedures, approved-estimate cancellation and legal retention periods require owner configuration or further decisions. No customer, technician or insurer access is enabled. No work authorization, invoice, inventory or order lifecycle changes occur.
+
+## Configuration
+
+Estimate writes that calculate prices require an explicit operator-managed policy for the authenticated tenant. Supply configuration through a secure environment-specific provider, keyed by the tenant GUID in D format. The following names describe the required fields, not production values.
+
+```text
+EstimatePricing:Tenants:<tenant-guid>:Currency
+EstimatePricing:Tenants:<tenant-guid>:MinorUnits
+EstimatePricing:Tenants:<tenant-guid>:TaxRate
+EstimatePricing:Tenants:<tenant-guid>:MaxDiscountRate
+EstimatePricing:Tenants:<tenant-guid>:Version
+```
+
+Environment variables use double underscores between segments. Currency is a three-letter uppercase code, minor units 0–4, rates fractions between 0 and 1 with at most six decimal places, and version a nonblank identifier. Use invariant decimal notation. Missing or invalid policy returns a safe 503 for pricing operations. A policy change requires updating the draft before submission. No live tax lookup or legal compliance determination is provided. The opt-in test harness supplies synthetic values only.
+
+## API
+
+All routes require a valid employee session and the named permission. Mutations require the existing antiforgery header. Tenant and actor come from the session.
+
+| Method | Route | Permission |
+|---|---|---|
+| POST | /api/v1/repair-orders/{id}/estimates | estimates.draft |
+| GET | /api/v1/estimates?pageNumber=1&amp;pageSize=10 | estimates.read |
+| GET | /api/v1/estimates/{id} | estimates.read |
+| PUT | /api/v1/estimates/{id}/draft | estimates.draft |
+| POST | /api/v1/estimates/{id}/revise | estimates.draft |
+| POST | /api/v1/estimates/{id}/submit | estimates.submit |
+| POST | /api/v1/estimates/{id}/approve or /decline | estimates.decide |
+| POST | /api/v1/estimates/{id}/cancel | estimates.cancel |
+
+Create takes a lines array with type (Labor, Part or Fee), description, quantity, unitRate and discountRate. Currency and tax are taken from the tenant policy. Create and revise require a URL-safe 16–128 character Idempotency-Key. Draft update and revise take version and draft containing lines. Submit takes version. Decisions take version and revisionId, plus evidence with reference, method (InPerson, Phone or Written) and verifiedAtUtc. Decline and cancel also require a reason. Evidence references identify independently verified records held in an approved controlled system. The API validates format and time; staff must follow the approved verification procedure. Never include documents or secrets in the reference.
+
+Create returns 201 with Location. Revision returns 201; other mutations return 200. Reads return 200. Validation returns 400, authentication 401, permission 403, missing or foreign resource 404, stale state or key conflict 409, unavailable pricing policy 503 and unexpected failures sanitized 500. Lists accept page sizes 1–100. There is no hard-delete endpoint.
+
+## Calculation and concurrency
+
+The server uses decimal arithmetic. It rounds each gross line, line discount and tax to configured minor units with midpoint away from zero. Net is gross minus discount, tax is calculated on net, and totals are summed after rounding. Snapshots retain inputs, policy version, currency, rates, calculation rule and line results. History exposes revision and evidence method/time without exposing the controlled reference. Submitted revisions cannot be edited. A replacement revision requires full approval. Expiry is 14 days after submission in UTC and decisions at or after the deadline conflict. Reads derive Expired from the deadline; there is no background expiry event or scheduler.
+
+The protected write boundary rechecks the session and permission. A transaction-owned tenant lock serializes allocation and replay, row versions protect state transitions, and unique indexes guard the order and number. A matching key replays for 24 hours; a different payload conflicts. The order, revision, events, counter and replay commit together.
+
+## Migration and rollback
+
+The additive migration creates Estimates, EstimateRevisions, EstimateEvents, EstimateCounters and EstimateReplays. No historical order is backfilled. The downgrade drops all five tables, destroying financial snapshots, decisions, audit history and replay data. It is not lossless. Back up and reconcile records with the owner before any production rollback. No development or retained database is migrated by the test procedure.
+
+## Validation and interview notes
+
+From the repository root
+
+```powershell
+dotnet build src/AutoCare360.sln -c Release
+dotnet test src/AutoCare360.sln -c Release
+dotnet ef migrations has-pending-model-changes --project src/AutoCare360.Infrastructure --startup-project src/AutoCare360.Api --configuration Release --no-build
+dotnet run --project tests/Integration/Estimates/Estimates.Validation.csproj -c Release -- --create-fresh
+```
+
+The opt-in SQL harness creates a GUID-named local SQLEXPRESS catalog, verifies the instance, exact catalog and live API session before migrations or fixture writes, and retains the catalog. Normal CI is database-independent.
+
+The domain calculates immutable price snapshots. Application validates commands, Infrastructure persists tenant-scoped records in the protected transaction, and the API enforces named policies. A row version detects stale edits; an idempotency key identifies a retried creation. The two mechanisms protect different failure modes.

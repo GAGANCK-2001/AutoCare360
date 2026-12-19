@@ -99,13 +99,13 @@ sealed class ApiHost(string root,TestCertificate certificate,int port,string env
         start.ArgumentList.Add(Path.Combine(ApiDirectory,"bin","Release","net10.0","AutoCare360.Api.dll"));
         foreach(var name in start.Environment.Keys.Where(k=>k.StartsWith("AuthenticationTesting",StringComparison.OrdinalIgnoreCase) ||
             k.StartsWith("ConnectionStrings",StringComparison.OrdinalIgnoreCase) || k.Contains("ForwardedHeaders",StringComparison.OrdinalIgnoreCase) ||
-            k.StartsWith("Kestrel",StringComparison.OrdinalIgnoreCase)).ToArray())start.Environment.Remove(name);
+            k.StartsWith("Kestrel",StringComparison.OrdinalIgnoreCase) || k.StartsWith("EstimatePricing",StringComparison.OrdinalIgnoreCase)).ToArray())start.Environment.Remove(name);
         start.Environment["DOTNET_ENVIRONMENT"]=environment;
         start.Environment["ASPNETCORE_ENVIRONMENT"]=environment;
         start.Environment["ASPNETCORE_URLS"]=$"https://localhost:{port}";
         start.Environment["Kestrel__Certificates__Default__Path"]=certificate.Pfx;
         start.Environment["Kestrel__Certificates__Default__Password"]=certificate.PfxPassword;
-        if(database=="AutoCare360_AC005B_Integration" || database.StartsWith("AutoCare360_AC006B_Integration_",StringComparison.Ordinal)) start.Environment["AuthenticationTesting__ServiceRequestValidation"]="true";
+        if(database=="AutoCare360_AC005B_Integration" || database.StartsWith("AutoCare360_AC006B_Integration_",StringComparison.Ordinal) || database.StartsWith("AutoCare360_AC007B_Integration_",StringComparison.Ordinal)) start.Environment["AuthenticationTesting__ServiceRequestValidation"]="true";
         if(enabled) start.Environment["AuthenticationTesting__Enabled"]="true";
         start.Environment["AuthenticationTesting__EnableOperations"]="true";
         if(serveAngular) start.Environment["AuthenticationTesting__ServeAngular"]="true";
@@ -116,6 +116,16 @@ sealed class ApiHost(string root,TestCertificate certificate,int port,string env
         start.Environment["AuthenticationTesting__RequestsGloballyPerMinute"]=limit.ToString();
         start.Environment["ConnectionStrings__AuthenticationTesting"]=$@"Server=.\SQLEXPRESS;Database={database};Integrated Security=true;TrustServerCertificate=true";
 
+        if(database.StartsWith("AutoCare360_AC007B_Integration_",StringComparison.Ordinal))
+        {
+            var tenant = Environment.GetEnvironmentVariable("AC007B_TEST_TENANT");
+            if(!Guid.TryParse(tenant,out _)) throw new CheckFailure("Synthetic tenant configuration missing");
+            start.Environment["EstimatePricing__Tenants__"+tenant+"__Currency"]="USD";
+            start.Environment["EstimatePricing__Tenants__"+tenant+"__MinorUnits"]="2";
+            start.Environment["EstimatePricing__Tenants__"+tenant+"__TaxRate"]="0.08";
+            start.Environment["EstimatePricing__Tenants__"+tenant+"__MaxDiscountRate"]="0.25";
+            start.Environment["EstimatePricing__Tenants__"+tenant+"__Version"]="synthetic-v1";
+        }
         running=Process.Start(start) ?? throw new CheckFailure("API launch failed");
         running.OutputDataReceived+=(_,e)=>{if(e.Data is not null)logs.Enqueue(e.Data);};
         running.ErrorDataReceived+=(_,e)=>{if(e.Data is not null)logs.Enqueue(e.Data);};
