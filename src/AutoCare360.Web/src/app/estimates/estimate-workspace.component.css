@@ -1,0 +1,11 @@
+.workspace-body { padding: 16px; display: grid; gap: 12px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.editor { margin-top: 16px; }
+fieldset { border: 1px solid #dfe8e2; border-radius: 6px; margin: 10px 0; padding: 12px; min-width: 0; }
+legend { font-weight: 600; color: #43574c; }
+fieldset button { margin-top: 10px; }
+.muted, .heading p { color: #576860; }
+.history { margin: 0; padding-left: 20px; overflow-wrap: anywhere; }
+.pill { display: inline-block; background: #e9f6ee; color: #17603a; border-radius: 12px; padding: 2px 9px; margin-left: 6px; }
+a { color: #176b53; }
+@media (max-width: 740px) { .field-grid { grid-template-columns: 1fr; } table { min-width: 640px; } }

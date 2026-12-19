@@ -4,7 +4,7 @@ import { catchError, takeUntil, throwError } from 'rxjs';
 import { AuthService } from './auth.service';
 
 export const authenticationInterceptor: HttpInterceptorFn = (request, next) => {
-  if (!/^\/api\/v1\/(customers|vehicles|service-requests|repair-orders)(?:[/?]|$)/.test(request.url)) return next(request);
+  if (!/^\/api\/v1\/(customers|vehicles|service-requests|repair-orders|estimates)(?:[/?]|$)/.test(request.url)) return next(request);
   // Resolve lazily so AuthService can itself use HttpClient for session endpoints.
   const auth = inject(Injector).get(AuthService);
   return next(request).pipe(

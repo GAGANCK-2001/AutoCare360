@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { AfterViewInit, Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, of, Subject, switchMap, takeUntil } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { CustomerService } from '../customers/customer.service';
@@ -12,7 +12,7 @@ import { RepairOrderService } from './repair-order.service';
 
 @Component({
   selector: 'app-repair-orders',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './repair-orders.component.html',
   styleUrls: ['../customers/customers.component.css', './repair-orders.component.css'],
 })

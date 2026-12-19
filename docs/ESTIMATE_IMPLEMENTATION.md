@@ -61,3 +61,18 @@ dotnet run --project tests/Integration/Estimates/Estimates.Validation.csproj -c 
 The opt-in SQL harness creates a GUID-named local SQLEXPRESS catalog, verifies the instance, exact catalog and live API session before migrations or fixture writes, and retains the catalog. Normal CI is database-independent.
 
 The domain calculates immutable price snapshots. Application validates commands, Infrastructure persists tenant-scoped records in the protected transaction, and the API enforces named policies. A row version detects stale edits; an idempotency key identifies a retried creation. The two mechanisms protect different failure modes.
+
+## AC-007C — Angular workspace
+
+Open **Estimates** from the authenticated navigation, or open a repair order and select **View order estimates**. The workspace lists estimates, shows revision snapshots and history, and permits draft editing, submission, replacement revisions and recording verified decisions according to the session's named permissions. Submitted revisions are read-only. The API permits one estimate per repair order. There is no order-filtered estimate endpoint, so the order view scans paginated results sequentially until it finds the order. A future server-side filter would improve large-tenant performance.
+
+The typed service uses relative API routes and the existing antiforgery bootstrap. Create and revision retries retain their idempotency key for an unchanged payload; version tokens protect updates. The UI displays server-calculated amounts and the policy snapshot. Pricing and tax come from the configured tenant policy described above. A 503 requires operator configuration. The evidence verification time is entered in local browser time and sent as UTC. The server records the actor and decision timestamp. Staff must independently verify consent using an approved process. The UI cannot verify evidence or settle legal retention and approved-estimate cancellation policies.
+
+Synthetic browser workflow screenshots
+
+![Draft estimate](/docs/screenshots/ac-007c/01-draft.png)
+![Approved estimate](/docs/screenshots/ac-007c/02-approved.png)
+
+Run the focused browser smoke test from `src/AutoCare360.Web` with `npm run test:e2e -- e2e/estimate-workspace.spec.ts`. It intercepts synthetic responses and does not contact SQL Server. Set `AC007C_SCREENSHOTS=1` to regenerate screenshots locally. Dedicated Estimate regression expansion remains a separate story.
+
+Interview note — The service sends the API's row version with each state change. The idempotency key protects a retry of the same create or revision request, while the version prevents overwriting a newer state. Permission checks in the UI improve usability; the API and protected write transaction remain authoritative.

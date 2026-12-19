@@ -1,0 +1,114 @@
+<section aria-labelledby="estimate-title">
+  <div class="heading"><div><h1 id="estimate-title">Estimates</h1>
+    <p>Itemized estimates and revision history for repair orders.</p></div>
+    @if (orderId() || selected()) { <button type="button" (click)="all()">All estimates</button> }
+  </div>
+  @if (notice()) { <div class="success" role="status">{{ notice() }} <button type="button" (click)="notice.set('')">Dismiss</button></div> }
+  @if (loading()) { <p class="state" role="status">Loading estimates…</p> }
+  @else if (error()) { <div class="error" role="alert">{{ error() }} <button type="button" (click)="reload()">Retry</button></div> }
+  @else if (selected(); as e) {
+    <section class="panel">
+      <div class="table-heading"><div><h2>{{ e.estimateNumber }}</h2><span class="pill">{{ e.status }}</span></div>
+        @if (auth.can('repair-orders.read')) { <a routerLink="/repair-orders" [queryParams]="{orderId: e.repairOrderId}">Repair order</a> }</div>
+      <div class="workspace-body">
+        <div class="toolbar">
+          @if (orderId()) { <button type="button" (click)="backToOrder()">Order estimates</button> }
+          @if (e.status === 'Draft' && auth.can('estimates.draft')) { <button type="button" (click)="start('draft')">Edit draft</button> }
+          @if (e.status === 'Draft' && auth.can('estimates.submit')) { <button class="primary" type="button" [disabled]="busy() || mode() !== 'view'" (click)="submit()">Submit estimate</button> }
+          @if (e.status !== 'Draft' && e.status !== 'Cancelled' && auth.can('estimates.draft')) { <button type="button" (click)="start('revise')">Create replacement revision</button> }
+          @if (e.status === 'Submitted' && auth.can('estimates.decide')) {
+            <button type="button" (click)="start('approve')">Record acceptance</button>
+            <button type="button" (click)="start('decline')">Record decline</button>
+          }
+          <button type="button" [disabled]="busy()" (click)="reload()">Refresh</button>
+        </div>
+        <label>Revision
+          <select #revisionSelect [value]="revision()?.id" (change)="selectRevision(revisionSelect.value)">
+            @for (r of e.revisions; track r.id) { <option [value]="r.id">Revision {{ r.sequence }}{{ r.id === e.currentRevision.id ? ' (current)' : '' }}</option> }
+          </select>
+        </label>
+        @if (revision(); as r) {
+          <h2>Revision {{ r.sequence }}</h2>
+          <p class="muted">
+            @if (r.submittedAtUtc) { Submitted {{ r.submittedAtUtc | date:'medium':'UTC' }} UTC · Expires {{ r.expiresAtUtc | date:'medium':'UTC' }} UTC }
+            @else { Draft pricing snapshot }
+          </p>
+          <div class="scroll" tabindex="0" role="region" aria-label="Estimate line amounts"><table>
+            <thead><tr><th>Type</th><th>Description</th><th>Quantity</th><th>Rate</th><th>Discount</th><th>Net</th><th>Tax</th><th>Total</th></tr></thead>
+            <tbody>@for (l of r.pricing.lines; track $index) {
+              <tr><td>{{ l.type }}</td><td>{{ l.description }}</td><td>{{ l.quantity }}</td><td>{{ l.unitRate }}</td>
+                <td>{{ l.discountRate * 100 }}%</td><td>{{ l.net | number:'1.0-' + r.pricing.policy.minorUnits }}</td><td>{{ l.tax | number:'1.0-' + r.pricing.policy.minorUnits }}</td><td>{{ l.total | number:'1.0-' + r.pricing.policy.minorUnits }}</td></tr>
+            }</tbody></table></div>
+          <p><strong>{{ r.pricing.policy.currency }} · Net {{ r.pricing.net | number:'1.0-' + r.pricing.policy.minorUnits }} · Tax {{ r.pricing.tax | number:'1.0-' + r.pricing.policy.minorUnits }} · Total {{ r.pricing.total | number:'1.0-' + r.pricing.policy.minorUnits }}</strong></p>
+          <p class="muted">Tax rate {{ r.pricing.policy.taxRate * 100 }}% · Policy {{ r.pricing.policy.version }}</p>
+        }
+        <h2>History</h2>
+        <ul class="history">@for (h of e.history; track $index) {
+          <li><strong>{{ h.action }}</strong> · {{ h.atUtc | date:'medium':'UTC' }} UTC · Actor {{ h.actorId }}
+            @if (h.reason) { <span> · {{ h.reason }}</span> }
+            @if (h.evidenceMethod) { <span> · {{ h.evidenceMethod }} verified {{ h.verifiedAtUtc | date:'medium':'UTC' }} UTC</span> }
+          </li>
+        }</ul>
+      </div>
+    </section>
+  } @else if (orderId()) {
+    <div class="panel workspace-body"><h2>Repair order estimates</h2><p>No estimate exists for this order.</p>
+      @if (auth.can('estimates.draft')) { <button class="primary" type="button" (click)="start('create')">Draft estimate</button> }
+    </div>
+  } @else if (page(); as p) {
+    <section class="panel"><div class="table-heading"><h2>Estimate records</h2><span>{{ p.totalCount }} total</span></div>
+      @if (!p.items.length) { <p class="state" role="status">No estimates found. Open a repair order to draft an estimate.</p> }
+      @else {
+        <div class="scroll" tabindex="0" role="region" aria-label="Estimate records"><table>
+          <thead><tr><th>Estimate</th><th>Status</th><th>Revision</th><th>Server total</th></tr></thead>
+          <tbody>@for (e of p.items; track e.id) {
+            <tr><td><button type="button" (click)="navigate(e.id)">{{ e.estimateNumber }}</button></td><td>{{ e.status }}</td>
+              <td>{{ e.currentRevision.sequence }}</td><td>{{ e.currentRevision.pricing.policy.currency }} {{ e.currentRevision.pricing.total }}</td></tr>
+          }</tbody></table></div>
+      }
+      <div class="pager"><span>Page {{ p.pageNumber }} of {{ p.totalPages || 1 }}</span><div>
+        <button type="button" [disabled]="p.pageNumber <= 1" (click)="loadPage(p.pageNumber - 1)">Previous</button>
+        <button type="button" [disabled]="p.pageNumber >= p.totalPages" (click)="loadPage(p.pageNumber + 1)">Next</button>
+      </div></div>
+    </section>
+  }
+  @if (mode() === 'create' || mode() === 'draft' || mode() === 'revise') {
+    <section class="panel workspace-body editor" aria-labelledby="draft-title">
+      <h2 id="draft-title">{{ mode() === 'revise' ? 'Replacement revision' : mode() === 'create' ? 'Draft estimate' : 'Edit draft' }}</h2>
+      <p class="muted">Prices and tax are calculated by the server when saved. A replacement requires full approval.</p>
+      <form (submit)="$event.preventDefault(); save()">
+        @for (line of lines.controls; track line; let i = $index) {
+          <fieldset [formGroup]="line"><legend>Line {{ i + 1 }}</legend>
+            <div class="field-grid">
+              <label>Type <select formControlName="type"><option value="Labor">Labor</option><option value="Part">Part</option><option value="Fee">Fee</option></select></label>
+              <label>Description * <input formControlName="description" maxlength="200" required></label>
+              <label>Quantity * <input type="number" formControlName="quantity" min="0.0001" max="100000" step="0.0001" required></label>
+              <label>Unit rate * <input type="number" formControlName="unitRate" min="0" max="1000000" step="0.0001" required></label>
+              <label>Discount rate (0–1) * <input type="number" formControlName="discountRate" min="0" max="1" step="0.000001" required></label>
+            </div>
+            <button type="button" [disabled]="lines.length <= 1 || busy()" (click)="removeLine(i)">Remove line</button>
+          </fieldset>
+        }
+        <div class="toolbar"><button type="button" [disabled]="lines.length >= 100 || busy()" (click)="addLine()">Add line</button>
+          <button class="primary" type="submit" [disabled]="busy()">Save revision</button><button type="button" [disabled]="busy()" (click)="close()">Cancel</button></div>
+      </form>
+    </section>
+  }
+  @if (mode() === 'approve' || mode() === 'decline') {
+    <section class="panel workspace-body editor" aria-labelledby="decision-title">
+      <h2 id="decision-title">Record {{ mode() === 'approve' ? 'customer acceptance' : 'customer decline' }}</h2>
+      <p class="muted">Record independently verified consent for revision {{ selected()?.currentRevision?.sequence }}. Do not enter documents or secrets.</p>
+      <form [formGroup]="evidence" (ngSubmit)="save()">
+        <div class="field-grid">
+          <label>Controlled evidence reference * <input formControlName="reference" maxlength="100" required></label>
+          <label>Verification method * <select formControlName="method"><option value="InPerson">In person</option><option value="Phone">Phone</option><option value="Written">Written</option></select></label>
+          <label>Verified at (local time) * <input type="datetime-local" step="1" formControlName="verifiedAt" required></label>
+          @if (mode() === 'decline') { <label>Decline reason * <input formControlName="reason" maxlength="500" required></label> }
+        </div>
+        <div class="toolbar"><button class="primary" type="submit" [disabled]="busy()">Record decision</button>
+          <button type="button" [disabled]="busy()" (click)="close()">Cancel</button></div>
+      </form>
+    </section>
+  }
+  @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+</section>
