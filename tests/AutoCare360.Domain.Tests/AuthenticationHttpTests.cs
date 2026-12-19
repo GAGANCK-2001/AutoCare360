@@ -400,6 +400,30 @@ public sealed class AuthenticationHttpTests
     }
 
     [Fact]
+    public async Task ServiceRequestsRequirePermissionAndAntiforgery()
+    {
+        using var host = new Host(operational: true);
+        using var browser = host.Browser();
+        using var anonymous = await browser.GetRawAsync("/api/v1/service-requests");
+        await AssertProblem(anonymous, HttpStatusCode.Unauthorized);
+        await browser.LoginAsync(host);
+        using var invalid = await browser.PostRawAsync("/api/v1/service-requests", new { }, "");
+        await AssertProblem(invalid, HttpStatusCode.BadRequest);
+
+    }
+
+    [Fact]
+    public async Task ServiceRequestsDenyUnassignedRoles()
+    {
+        using var host = new Host(operational: true, role: "technician");
+        using var browser = host.Browser();
+        await browser.LoginAsync(host);
+        using var denied = await browser.GetRawAsync("/api/v1/service-requests");
+        await AssertProblem(denied, HttpStatusCode.Forbidden);
+        using var write = await browser.PostRawAsync("/api/v1/service-requests", new { }, null);
+        await AssertProblem(write, HttpStatusCode.Forbidden);
+    }
+    [Fact]
     public async Task SensitiveApiResponsesCarryNoStoreAndDefensiveHeadersEvenOnFailure()
     {
         using var host = new Host(operational: true);

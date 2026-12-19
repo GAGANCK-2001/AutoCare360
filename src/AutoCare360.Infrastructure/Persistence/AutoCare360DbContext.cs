@@ -1,4 +1,5 @@
 using AutoCare360.Domain.Customers;
+using AutoCare360.Domain.Service;
 using AutoCare360.Domain.Vehicles;
 using AutoCare360.Domain.Users;
 using AutoCare360.Domain.Common;
@@ -25,6 +26,7 @@ public sealed class AutoCare360DbContext : DbContext
 
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Vehicle> Vehicles => Set<Vehicle>();
+    public DbSet<ServiceRequest> ServiceRequests => Set<ServiceRequest>();
     public DbSet<UserAccount> Users => Set<UserAccount>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -32,6 +34,7 @@ public sealed class AutoCare360DbContext : DbContext
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AutoCare360DbContext).Assembly);
         modelBuilder.Entity<Customer>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
         modelBuilder.Entity<Vehicle>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
+        modelBuilder.Entity<ServiceRequest>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
         base.OnModelCreating(modelBuilder);
     }
 

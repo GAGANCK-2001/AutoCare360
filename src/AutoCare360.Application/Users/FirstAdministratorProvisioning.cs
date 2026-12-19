@@ -7,7 +7,7 @@ public sealed class FirstAdministratorProvisioning(IAccountStore store, AccountM
 {
     public Task<(Guid TenantId, Guid WorkshopId, Guid AccountId, AccountChallengeReceipt Activation)> ProvisionAsync(
         string tenantCode, string tenantName, string workshopCode, string workshopName,
-        string login, string displayName, Guid approvedOperationId, CancellationToken ct)
+        string login, string displayName, Guid approvedOperationId, CancellationToken ct, string? workshopTimeZone = null)
     {
         if (approvedOperationId == Guid.Empty) throw new ArgumentException("Tenant-owner approval reference is required.");
         return store.ExecuteAsync(async token =>
@@ -16,6 +16,7 @@ public sealed class FirstAdministratorProvisioning(IAccountStore store, AccountM
             if (await store.FindTenantAsync(tenant.Code, token) is not null)
                 throw new InvalidOperationException("Tenant already exists.");
             var workshop = new Workshop(tenant.Id, workshopCode, workshopName);
+            if (workshopTimeZone is not null) workshop.SetTimeZone(workshopTimeZone);
             var employee = new UserAccount(tenant.Id, login, displayName);
             employee.AssignRole(tenant.Id, RoleCatalog.Administrator);
             store.Add(tenant, workshop);

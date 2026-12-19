@@ -31,6 +31,14 @@ public sealed class Workshop : Entity
     public Guid TenantId { get; private set; }
     public string Code { get; private set; } = string.Empty;
     public string Name { get; private set; } = string.Empty;
+    public string? TimeZoneId { get; private set; }
+    public void SetTimeZone(string zone)
+    {
+        if (string.IsNullOrWhiteSpace(zone) || zone.Length > 100 || !zone.Contains('/') || !TimeZoneInfo.TryFindSystemTimeZoneById(zone, out _))
+            throw new ArgumentException("A valid IANA time zone is required.");
+        TimeZoneId = zone;
+        Touch();
+    }
 }
 
 public static class AccountText

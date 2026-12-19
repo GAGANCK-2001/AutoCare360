@@ -42,6 +42,7 @@ public sealed class WorkshopConfiguration : IEntityTypeConfiguration<Workshop>
         builder.ToTable("Workshops");
         builder.Property(workshop => workshop.Code).HasMaxLength(64).UseCollation("Latin1_General_100_BIN2");
         builder.Property(workshop => workshop.Name).HasMaxLength(150);
+        builder.Property(workshop => workshop.TimeZoneId).HasMaxLength(100);
         builder.HasIndex(workshop => new { workshop.TenantId, workshop.Code }).IsUnique();
         builder.HasOne<Tenant>().WithMany().HasForeignKey(workshop => workshop.TenantId).OnDelete(DeleteBehavior.Restrict);
     }

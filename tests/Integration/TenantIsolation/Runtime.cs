@@ -41,6 +41,7 @@ sealed class ApiHost(string root,TestCertificate certificate,int port,string env
     private readonly ConcurrentQueue<string> logs=new();
     private static string ApiDirectory => Path.GetFullPath("src/AutoCare360.Api");
     public string Logs=>string.Join('\n',logs);
+    public int ProcessId => running?.Id ?? throw new CheckFailure("API process missing");
     public Browser Browser()=>new(port,certificate.Certificate.Thumbprint);
     public Browser? ReadinessBrowser { get; private set; }
     public async Task Start()
@@ -104,6 +105,7 @@ sealed class ApiHost(string root,TestCertificate certificate,int port,string env
         start.Environment["ASPNETCORE_URLS"]=$"https://localhost:{port}";
         start.Environment["Kestrel__Certificates__Default__Path"]=certificate.Pfx;
         start.Environment["Kestrel__Certificates__Default__Password"]=certificate.PfxPassword;
+        if(database=="AutoCare360_AC005B_Integration") start.Environment["AuthenticationTesting__ServiceRequestValidation"]="true";
         if(enabled) start.Environment["AuthenticationTesting__Enabled"]="true";
         start.Environment["AuthenticationTesting__EnableOperations"]="true";
         if(serveAngular) start.Environment["AuthenticationTesting__ServeAngular"]="true";

@@ -132,6 +132,11 @@ public sealed class VehicleRepository(AutoCare360DbContext dbContext) : IVehicle
     private static bool AffectsOnly(DbUpdateException exception, Vehicle vehicle) =>
         exception.Entries.Count == 1 && ReferenceEquals(exception.Entries[0].Entity, vehicle);
 
-    public async Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken) =>
-        await dbContext.Vehicles.Where(vehicle => vehicle.Id == id).ExecuteDeleteAsync(cancellationToken) > 0;
+    public async Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken)
+    {
+        try { return await dbContext.Vehicles.Where(vehicle => vehicle.Id == id).ExecuteDeleteAsync(cancellationToken) > 0; }
+        catch (SqlException exception) when (exception.Errors.Cast<SqlError>().Any(error =>
+            error.Number == 547 && error.Message.Contains("\"FK_ServiceRequests_Vehicles_TenantId_CustomerId_VehicleId\"", StringComparison.Ordinal)))
+        { throw new AutoCare360.Application.ServiceRequests.ServiceRequestConflictException("Vehicle is referenced by a service request."); }
+    }
 }
