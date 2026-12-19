@@ -1,3 +1,4 @@
+import { signIn } from './auth-api.fixture';
 import type { Locator, Page } from '@playwright/test';
 import { ada, bea, cy, fox, expect, test } from './customer-api.fixture';
 
@@ -25,18 +26,15 @@ async function openDelete(page: Page, customer = ada) {
   return dialog;
 }
 
-async function previewLogin(page: Page) {
+async function logIn(page: Page) {
   await page.goto('/');
-  await page.getByLabel('User Login:').fill('Synthetic Preview');
-  await page.getByLabel('Password:', { exact: true }).fill('preview-only');
-  await page.getByLabel('Tenant ID:').fill('TEST');
-  await page.getByRole('button', { name: 'Log In' }).click();
+  await signIn(page);
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByText('Synthetic Preview', { exact: true })).toBeVisible();
+  await expect(page.getByText('Synthetic North', { exact: true })).toBeVisible();
 }
 
-test('preview login opens the dashboard and the Customers navigation loads records', async ({ page, api }) => {
-  await previewLogin(page);
+test('sign-in opens the dashboard and the Customers navigation loads records', async ({ page, api }) => {
+  await logIn(page);
   await page.getByRole('navigation').getByRole('button', { name: 'Customers' }).click();
   await expect(page).toHaveURL(/\/customers$/);
   await expect(row(page, ada.email)).toBeVisible();
@@ -253,11 +251,11 @@ test.describe('mobile layout', () => {
   });
 });
 
-test('logout returns to login and clears the preview user', async ({ page, api }) => {
-  await previewLogin(page);
+test('logout returns to login and clears the current employee', async ({ page, api }) => {
+  await logIn(page);
   await page.getByRole('button', { name: 'Log out' }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { name: 'Login Details' })).toBeVisible();
-  expect(await page.evaluate(() => sessionStorage.getItem('autocare360.previewUser'))).toBeNull();
+  await expect(page.getByRole('status')).toHaveText('You have signed out.');
   expect(api.requests).toHaveLength(0);
 });

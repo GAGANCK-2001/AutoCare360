@@ -1,4 +1,4 @@
-import { test as base } from '@playwright/test';
+import { authTest as base } from './auth-api.fixture';
 import type { Customer, CustomerPage, CustomerRequest } from '../src/app/customers/customer.models';
 
 const endpoint = '/api/v1/customers';
@@ -22,7 +22,7 @@ interface ApiFixture {
 }
 
 export const test = base.extend<{ api: ApiFixture }>({
-  api: async ({ context, baseURL }, use) => {
+  api: async ({ context, baseURL, auth }, use) => {
     const origin = new URL(baseURL!).origin;
     const api: ApiFixture = {
       rows: [ada, bea, cy, dan, eve, fox].map(row => ({ ...row })),
@@ -38,6 +38,7 @@ export const test = base.extend<{ api: ApiFixture }>({
       const req = route.request();
       const url = new URL(req.url());
       const method = req.method();
+      if (url.origin === origin && url.pathname.startsWith('/api/v1/auth/')) return route.fallback();
       if (url.origin === origin && !/^\/api(?:\/|$)/i.test(url.pathname) && method === 'GET') {
         return route.continue();
       }
@@ -50,6 +51,7 @@ export const test = base.extend<{ api: ApiFixture }>({
         return route.abort('blockedbyclient');
       }
 
+      if (!auth.employee) return problem(401, 'Synthetic session expired');
       const id = relativeId || undefined;
       const params = url.searchParams;
       api.requests.push({ method, id, params });

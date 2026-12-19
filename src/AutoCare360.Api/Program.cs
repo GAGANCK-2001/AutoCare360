@@ -21,8 +21,9 @@ builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 var authRequested = builder.Configuration.GetValue("AuthenticationTesting:Enabled", false);
 var authEnabled = authRequested && (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Test"));
 var operationalEnabled = authEnabled && builder.Configuration.GetValue("AuthenticationTesting:EnableOperations", false);
+var angularEnabled = operationalEnabled && builder.Configuration.GetValue("AuthenticationTesting:ServeAngular", false);
 var authDatabase = authEnabled
-    ? new SqlAuthenticationDatabase(builder.Configuration.GetConnectionString("AuthenticationTesting"), operationalEnabled)
+    ? new SqlAuthenticationDatabase(builder.Configuration.GetConnectionString("AuthenticationTesting"), operationalEnabled, angularEnabled)
     : null;
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentTenant, SessionTenant>();
@@ -56,7 +57,7 @@ app.UseWhen(
             .ExecuteAsync(status.HttpContext);
     }));
 
-app.UseEmployeeAuthentication(authRequested, authEnabled, operationalEnabled);
+app.UseEmployeeAuthentication(authRequested, authEnabled, operationalEnabled, angularEnabled);
 
 if (app.Environment.IsDevelopment())
 {

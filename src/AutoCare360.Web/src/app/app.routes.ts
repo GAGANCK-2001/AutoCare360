@@ -1,11 +1,21 @@
-import { Routes } from '@angular/router';
+import { Component } from '@angular/core';
+import { RouterLink, Routes } from '@angular/router';
 import { LoginComponent } from './login/login.component';
 import { DashboardComponent } from './dashboard/dashboard.component';
+import { requirePermission } from './auth/auth.guard';
+
+@Component({
+  imports: [RouterLink],
+  template: '<main><h1>Access denied</h1><p>Your account does not have permission to open this page.</p><a routerLink="/dashboard">Return to dashboard</a></main>',
+})
+class AccessDeniedComponent {}
 
 export const routes: Routes = [
-  { path: '', component: LoginComponent, title: 'Sign in | AutoCare360' },
-  { path: 'dashboard', component: DashboardComponent, title: 'Dashboard | AutoCare360' },
-  { path: 'customers', component: DashboardComponent, data: { module: 'Customers' }, title: 'Customers | AutoCare360' },
-  { path: 'vehicles', component: DashboardComponent, data: { module: 'Vehicles' }, title: 'Vehicles | AutoCare360' },
+  { path: '', pathMatch: 'full', component: LoginComponent, title: 'Sign in | AutoCare360' },
+  { path: 'dashboard', component: DashboardComponent, canActivate: [requirePermission('workspace.read')], title: 'Dashboard | AutoCare360' },
+  { path: 'customers', component: DashboardComponent, canActivate: [requirePermission('customers.read')], data: { module: 'Customers' }, title: 'Customers | AutoCare360' },
+  { path: 'vehicles', component: DashboardComponent, canActivate: [requirePermission('vehicles.read')], data: { module: 'Vehicles' }, title: 'Vehicles | AutoCare360' },
+  { path: 'account', component: DashboardComponent, canActivate: [requirePermission('account.self')], data: { module: 'Account' }, title: 'Account | AutoCare360' },
+  { path: 'access-denied', component: AccessDeniedComponent, title: 'Access denied | AutoCare360' },
   { path: '**', redirectTo: '' },
 ];

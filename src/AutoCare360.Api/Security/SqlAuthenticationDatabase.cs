@@ -9,9 +9,10 @@ internal sealed class SqlAuthenticationDatabase : DbConnectionInterceptor
 {
     private readonly string databaseName;
 
-    internal SqlAuthenticationDatabase(string? connection, bool operationalEnabled)
+    internal SqlAuthenticationDatabase(string? connection, bool operationalEnabled, bool angularEnabled)
     {
-        databaseName = operationalEnabled ? "AutoCare360_AC004D_Integration" : "AutoCare360_AC004C_Integration";
+        databaseName = angularEnabled ? "AutoCare360_AC004E_Integration" :
+            operationalEnabled ? "AutoCare360_AC004D_Integration" : "AutoCare360_AC004C_Integration";
         if (string.IsNullOrWhiteSpace(connection)) throw InvalidConfiguration();
         SqlConnectionStringBuilder source;
         try { source = new SqlConnectionStringBuilder(connection); }

@@ -119,7 +119,7 @@ internal static class AuthenticationSetup
         });
     }
 
-    internal static void UseEmployeeAuthentication(this WebApplication app, bool requested, bool enabled, bool operationalEnabled)
+    internal static void UseEmployeeAuthentication(this WebApplication app, bool requested, bool enabled, bool operationalEnabled, bool angularEnabled)
     {
         var preview = !requested && app.Environment.IsDevelopment();
         app.Use(async (context, next) =>
@@ -137,7 +137,10 @@ internal static class AuthenticationSetup
             var localSwagger = context.Request.Path.StartsWithSegments("/swagger") &&
                 app.Environment.IsDevelopment() && context.Request.IsHttps && IsLoopback(context) &&
                 IsLocalHost(context.Request.Host.Host);
-            if (!secured && !localSwagger &&
+            var angular = angularEnabled && !authPath && !operational && context.Request.IsHttps &&
+                IsLoopback(context) && IsLocalHost(context.Request.Host.Host) &&
+                (HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method));
+            if (!secured && !localSwagger && !angular &&
                 !(preview && !operational && IsLoopback(context) && IsLocalHost(context.Request.Host.Host)))
             {
                 await Results.Problem(statusCode: 404).ExecuteAsync(context);

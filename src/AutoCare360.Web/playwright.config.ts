@@ -5,6 +5,7 @@ const baseURL = 'http://127.0.0.1:52782';
 export default defineConfig({
   testDir: './e2e',
   forbidOnly: !!process.env.CI,
+  workers: 2,
   reporter: process.env.CI ? 'github' : 'list',
   use: {
     baseURL,

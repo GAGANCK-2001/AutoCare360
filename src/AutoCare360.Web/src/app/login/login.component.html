@@ -12,25 +12,28 @@
 
   <section class="login-panel" aria-labelledby="login-title">
     <h1 id="login-title">Login Details</h1>
+    @if (auth.state().kind === 'loading') { <p role="status">Checking your session…</p> }
+    @if (auth.state().kind === 'unavailable' && !error()) { <p class="login-feedback" role="status">Session check unavailable. You can try signing in.</p> }
     <form #loginForm="ngForm" (ngSubmit)="submit()">
       <div class="field">
         <label for="username">User Login:</label>
-        <input id="username" name="username" type="text" autocomplete="username" placeholder="Enter your username" required [(ngModel)]="username" autofocus />
+        <input id="username" name="username" type="text" autocomplete="username" maxlength="100" placeholder="Enter your username" required [(ngModel)]="username" autofocus />
       </div>
       <div class="field">
         <label for="password">Password:</label>
         <div class="password-wrap">
-          <input id="password" name="password" [type]="showPassword ? 'text' : 'password'" autocomplete="current-password" placeholder="Enter your password" required [(ngModel)]="password" />
+          <input id="password" name="password" [type]="showPassword ? 'text' : 'password'" autocomplete="current-password" maxlength="256" placeholder="Enter your password" required [(ngModel)]="password" />
           <button class="show-password" type="button" [attr.aria-pressed]="showPassword" (click)="showPassword = !showPassword">{{ showPassword ? 'Hide' : 'Show' }}</button>
         </div>
       </div>
       <div class="field">
         <label for="tenant-id">Tenant ID:</label>
-        <input id="tenant-id" name="tenantId" type="text" autocomplete="organization" placeholder="Your garage ID" required [(ngModel)]="tenantId" />
+        <input id="tenant-id" name="tenantId" type="text" autocomplete="organization" maxlength="64" placeholder="Your garage ID" required [(ngModel)]="tenantId" />
       </div>
-      <button class="submit" type="submit" [disabled]="loginForm.invalid">Log In</button>
+      <button class="submit" type="submit" [disabled]="loginForm.invalid || submitting() || auth.busy()">{{ submitting() ? 'Signing in…' : 'Log In' }}</button>
     </form>
-    <p class="preview-note">Preview mode: the entered credentials are not verified.</p>
+    @if (error()) { <p class="login-feedback" role="alert">{{ error() }}</p> }
+    @else if (auth.notice()) { <p class="login-feedback" role="status">{{ auth.notice() }}</p> }
   </section>
   <footer class="footer">Authorized repair shop personnel only</footer>
 </main>

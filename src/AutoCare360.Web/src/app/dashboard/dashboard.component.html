@@ -1,101 +1,41 @@
+@if (auth.employee(); as employee) {
 <header class="topbar">
   <a class="brand" routerLink="/dashboard" aria-label="AutoCare360 dashboard">
     <svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M5 29.5 9.3 16a4.5 4.5 0 0 1 4.3-3.1h20.8a4.5 4.5 0 0 1 4.3 3.1L43 29.5v9h-4v-4H9v4H5v-9Z" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"/><path d="M10 24h28M13 31.5h.1m21.8 0h.1M17 8l4 4 9-9" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <span>AutoCare360</span>
   </a>
   <div class="user-area">
-    <div class="user-copy"><strong>{{ previewUser }}</strong><small>Dashboard preview</small></div>
-    <span class="avatar" aria-hidden="true">{{ previewUser.slice(0, 2).toUpperCase() }}</span>
-    <button class="logout" type="button" (click)="logout()">Log out</button>
+    <div class="user-copy"><strong>{{ employee.displayName }}</strong><small>{{ employee.roles.join(', ') }}</small></div>
+    <span class="avatar" aria-hidden="true">{{ employee.displayName.slice(0, 2).toUpperCase() }}</span>
+    <button class="logout" type="button" (click)="auth.logout()">Log out</button>
   </div>
 </header>
-
 <section class="info-strip" aria-label="Garage information">
-  <div class="info-left"><span>Garage / Tenant: <strong>{{ previewTenant }}</strong></span><span>Location: <strong>Central Workshop</strong></span><span>Business date: <strong>{{ today | date:'EEE, d MMM y' }}</strong></span></div>
-  <div class="info-right"><span>Open today: <strong>8:00 AM – 6:00 PM</strong></span><span class="preview-tag">PREVIEW WORKSPACE</span></div>
+  <div class="info-left"><span>Garage / Tenant: <strong>{{ employee.tenantCode }}</strong></span><span>Business date: <strong>{{ today | date:'EEE, d MMM y' }}</strong></span></div>
 </section>
-
 <nav class="nav" aria-label="Main navigation">
-  @for (module of modules; track module) {
-    <button type="button" [class.active]="activeModule === module" (click)="selectModule(module)">{{ module }}</button>
+  @for (module of modules(); track module.path) {
+    <button type="button" [class.active]="activeModule === module.label" (click)="selectModule(module.path)">{{ module.label }}</button>
   }
 </nav>
-
 <main class="page">
-  @if (activeModule === 'Customers') {
-    <app-customers />
-  } @else if (activeModule === 'Vehicles') {
-    <app-vehicles />
-  } @else {
-  <div class="page-head">
-    <div class="title-block"><h1>{{ activeModule }}</h1><p>{{ isDashboard ? "Today's service activity and workshop overview" : activeModule + ' for this garage' }}</p></div>
-    <div class="actions">
-      @if (isDashboard) { <button class="btn" type="button" (click)="openCustomerDialog()">＋ Add Customer</button> }
-      @if (isDashboard) {
-        <button class="btn" type="button" (click)="openVehicleDialog()">＋ Register Vehicle</button>
-        <button class="btn primary" type="button" (click)="runUnavailableAction('request')">＋ Create Service Request</button>
-        <button class="btn" type="button" (click)="runUnavailableAction('repair')">＋ Create Repair Order</button>
-      }
-    </div>
-  </div>
-
-  @if (isDashboard) {
-    <div class="sample-banner"><span class="dot"></span><span><strong>Sample preview data</strong> — dashboard counts and repair records below are illustrative and are not connected to database records.</span></div>
-
-    <section class="metrics" aria-label="Operational summary">
-      <article class="metric"><div class="metric-top"><span class="metric-label">Total Customers</span><span class="metric-icon">♙</span></div><strong class="metric-value">1,284</strong><div class="metric-foot">Sample workspace count</div></article>
-      <article class="metric"><div class="metric-top"><span class="metric-label">Registered Vehicles</span><span class="metric-icon">▣</span></div><strong class="metric-value">1,916</strong><div class="metric-foot">Sample workspace count</div></article>
-      <article class="metric"><div class="metric-top"><span class="metric-label">Open Service Requests</span><span class="metric-icon">⌕</span></div><strong class="metric-value">18</strong><div class="metric-foot">Sample workspace count</div></article>
-      <article class="metric"><div class="metric-top"><span class="metric-label">Active Repair Orders</span><span class="metric-icon">⚙</span></div><strong class="metric-value">12</strong><div class="metric-foot">Sample workspace count</div></article>
-      <article class="metric"><div class="metric-top"><span class="metric-label">Pending Estimates</span><span class="metric-icon">▤</span></div><strong class="metric-value">7</strong><div class="metric-foot">Sample workspace count</div></article>
-      <article class="metric"><div class="metric-top"><span class="metric-label">Open Claims</span><span class="metric-icon">◈</span></div><strong class="metric-value">5</strong><div class="metric-foot">Sample workspace count</div></article>
-    </section>
-
-    <section class="panel search-panel">
-      <button class="panel-toggle" type="button" [attr.aria-expanded]="searchExpanded" (click)="searchExpanded = !searchExpanded">
-        <span class="toggle-title"><span class="toggle-mark">⌕</span>Search Options</span><span class="chevron" [class.open]="searchExpanded">⌃</span>
-      </button>
-      @if (searchExpanded) {
-        <form class="search-body" (ngSubmit)="applyFilters()">
-          <div class="search-grid">
-            <div class="search-field"><label for="filter-customer">Customer name</label><input id="filter-customer" name="customer" type="search" placeholder="Search customer" [(ngModel)]="filters.customer"></div>
-            <div class="search-field"><label for="filter-phone">Phone number</label><input id="filter-phone" name="phone" type="search" placeholder="Search phone" [(ngModel)]="filters.phone"></div>
-            <div class="search-field"><label for="filter-ro">Repair Order number</label><input id="filter-ro" name="repairOrder" type="search" placeholder="e.g. RO-24018" [(ngModel)]="filters.repairOrder"></div>
-            <div class="search-field"><label for="filter-registration">Vehicle registration number</label><input id="filter-registration" name="registration" type="search" placeholder="e.g. KA 03 MN 4821" [(ngModel)]="filters.registration"></div>
-            <div class="search-field"><label for="filter-claim">Claim number</label><input id="filter-claim" name="claim" type="search" placeholder="Search claim" [(ngModel)]="filters.claim"></div>
-            <div class="search-field"><label for="filter-status">Service status</label><select id="filter-status" name="status" [(ngModel)]="filters.status"><option value="">All statuses</option><option>Estimate</option><option>In Progress</option><option>Waiting for Parts</option><option>Ready for Pickup</option></select></div>
-            <div class="search-field"><label for="filter-insurance">Insurance company</label><input id="filter-insurance" name="insurance" type="search" placeholder="Search insurer" [(ngModel)]="filters.insurance"></div>
-            <div class="search-field"><label for="filter-location">Service location</label><input id="filter-location" name="location" type="search" placeholder="Search location" [(ngModel)]="filters.location"></div>
-            <div class="search-field"><label for="filter-from">Date received from</label><input id="filter-from" name="from" type="date" [(ngModel)]="filters.from"></div>
-            <div class="search-field"><label for="filter-to">Date received to</label><input id="filter-to" name="to" type="date" [(ngModel)]="filters.to"></div>
-          </div>
-          <div class="search-actions"><button class="btn" type="button" (click)="resetFilters()">Reset</button><button class="btn primary" type="submit">Apply filters</button></div>
-        </form>
-      }
-    </section>
-
-    <section class="panel table-panel">
-      <div class="table-head"><h2>Recent Service &amp; Repair Activity <span class="result-count">({{ filteredRecords.length }} sample records)</span></h2><div class="table-tools"><label for="page-size">Rows</label><select id="page-size" [value]="pageSize" (change)="setPageSize($any($event.target).value)"><option value="5">5</option><option value="10">10</option><option value="25">25</option></select></div></div>
-      <div class="table-scroll"><table>
-        <thead><tr>
-          <th><button type="button" (click)="sortBy('customer')">Customer ↕</button></th><th><button type="button" (click)="sortBy('vehicle')">Vehicle ↕</button></th><th><button type="button" (click)="sortBy('registration')">Registration ↕</button></th><th><button type="button" (click)="sortBy('repairOrder')">Repair Order ↕</button></th><th><button type="button" (click)="sortBy('status')">Status ↕</button></th><th><button type="button" (click)="sortBy('location')">Service Location ↕</button></th><th><button type="button" (click)="sortBy('estimate')">Estimate Amount ↕</button></th><th><button type="button" (click)="sortBy('received')">Date Received ↕</button></th><th><button type="button" (click)="sortBy('completion')">Expected Completion ↕</button></th>
-        </tr></thead>
-        <tbody>
-          @for (record of pagedRecords; track record.repairOrder) {
-            <tr><td class="customer-name">{{ record.customer }}</td><td>{{ record.vehicle }}</td><td>{{ record.registration }}</td><td>{{ record.repairOrder }}</td><td><span class="status-pill" [ngClass]="statusClass(record.status)">{{ record.status }}</span></td><td>{{ record.location }}</td><td>{{ record.estimate | currency:'INR':'symbol':'1.0-0' }}</td><td>{{ record.received | date:'dd MMM yyyy' }}</td><td>{{ record.completion | date:'dd MMM yyyy' }}</td></tr>
-          } @empty {
-            <tr><td class="table-empty" colspan="9">No sample records match these filters.</td></tr>
+  @switch (activeModule) {
+    @case ('Customers') { @if (auth.can('customers.read')) { <app-customers /> } }
+    @case ('Vehicles') { @if (auth.can('vehicles.read')) { <app-vehicles /> } }
+    @case ('Account') { @if (auth.can('account.self')) { <app-account /> } }
+    @default {
+      <div class="page-head">
+        <div class="title-block"><h1>Dashboard</h1><p>Workshop workspace</p></div>
+        <div class="actions">
+          @if (auth.can('customers.read') && auth.can('customers.write')) {
+            <a class="btn" routerLink="/customers" [queryParams]="{add: 1}">＋ Add Customer</a>
           }
-        </tbody>
-      </table></div>
-      <div class="table-foot"><span>Showing {{ pageStart }}–{{ pageEnd }} of {{ filteredRecords.length }} sample records</span><div class="pagination"><button type="button" aria-label="Previous page" [disabled]="page <= 1" (click)="changePage(-1)">‹</button><span>{{ page }} / {{ pageCount }}</span><button type="button" aria-label="Next page" [disabled]="page >= pageCount" (click)="changePage(1)">›</button></div></div>
-    </section>
-  } @else {
-    <section class="panel module-placeholder">
-      <div class="placeholder-box"><div class="placeholder-icon">{{ moduleDetails[activeModule].icon }}</div><h2>{{ moduleDetails[activeModule].title }}</h2><p>{{ moduleDetails[activeModule].description }}</p></div>
-    </section>
-  }
+          @if (auth.can('vehicles.read') && auth.can('vehicles.write') && auth.can('customers.read')) {
+            <a class="btn" routerLink="/vehicles" [queryParams]="{add: 1}">＋ Register Vehicle</a>
+          }
+        </div>
+      </div>
+    }
   }
 </main>
-
-@if (toastMessage) { <div class="module-toast" role="status" aria-live="polite">{{ toastMessage }}</div> }
+}
