@@ -1,13 +1,25 @@
 import { test as base } from './repair-order-api.fixture';
 import type { Estimate, EstimateDraft, EstimateRevision } from '../src/app/estimates/estimate.models';
 
-interface Estimates { rows: Estimate[]; calls: { path: string; key: string; body: unknown }[] }
+interface Estimates {
+  rows: Estimate[]; calls: { path: string; key: string; body: unknown }[];
+  failNext(status: number): void;
+  holdNext(): { started: Promise<void>; release: () => void };
+}
 export const test = base.extend<{ estimates: Estimates }>({
   estimates: [async ({ context, baseURL, auth, orders }, use) => {
     if (auth.employee) auth.employee = { ...auth.employee, permissions: [...auth.employee.permissions,
       'estimates.read', 'estimates.draft', 'estimates.submit', 'estimates.decide'] };
     const origin = new URL(baseURL!).origin;
-    const estimates: Estimates = { rows: [], calls: [] };
+    const faults: number[] = [];
+    const holds: { start: () => void; wait: Promise<void> }[] = [];
+    const releases: (() => void)[] = [];
+    const estimates: Estimates = { rows: [], calls: [], failNext: status => faults.push(status),
+      holdNext: () => {
+        let start!: () => void, release!: () => void;
+        const started = new Promise<void>(r => start = r), wait = new Promise<void>(r => release = r);
+        holds.push({ start, wait }); releases.push(release); return { started, release };
+      } };
     const unexpected: string[] = [];
     const problem = (status: number) => ({ status, contentType: 'application/problem+json', json: { status, title: 'Synthetic problem' } });
     const price = (draft: EstimateDraft): EstimateRevision['pricing'] => {
@@ -36,6 +48,8 @@ export const test = base.extend<{ estimates: Estimates }>({
       if (!expected || method !== expected) { unexpected.push(method + ' ' + path); return route.abort('blockedbyclient'); }
       const permission = !action ? 'estimates.read' : action === 'submit' ? 'estimates.submit' : ['approve', 'decline'].includes(action) ? 'estimates.decide' : 'estimates.draft';
       if (!auth.employee?.permissions.includes(permission)) return route.fulfill(problem(403));
+      if (holds.length) { const hold = holds.shift()!; hold.start(); await hold.wait; }
+      if (faults.length) { const status = faults.shift()!; return status === 0 ? route.abort('failed') : route.fulfill(problem(status)); }
       if (!action) {
         if (!match) {
           const pageNumber = Number(url.searchParams.get('pageNumber') ?? 1), pageSize = Number(url.searchParams.get('pageSize') ?? 10);
@@ -71,7 +85,8 @@ export const test = base.extend<{ estimates: Estimates }>({
         row.status = 'Draft'; row.currentRevision = { id: '00000000-0000-4007-8000-000000000002',
           sequence: row.currentRevision.sequence + 1, pricing: price(body.draft), submittedAtUtc: null, expiresAtUtc: null };
         row.revisions.push(row.currentRevision);
-      } else if (['approve', 'decline'].includes(action) && row.status === 'Submitted' && body.revisionId === row.currentRevision.id && body.evidence) {
+      } else if (['approve', 'decline'].includes(action) && row.status === 'Submitted' && body.revisionId === row.currentRevision.id &&
+          body.evidence && (action !== 'decline' || body.reason?.trim())) {
         row.status = action === 'approve' ? 'Approved' : 'Declined';
       } else return route.fulfill(problem(409));
       row.revisions[row.revisions.length - 1] = row.currentRevision;
@@ -81,7 +96,7 @@ export const test = base.extend<{ estimates: Estimates }>({
     };
     await context.route('**/api/v1/estimates**', handler);
     await context.route('**/api/v1/repair-orders/*/estimates', handler);
-    await use(estimates);
+    try { await use(estimates); } finally { for (const release of releases) release(); }
     if (unexpected.length) throw new Error('Unexpected estimate requests: ' + unexpected.join(', '));
   }, { auto: true }],
 });
