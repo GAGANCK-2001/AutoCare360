@@ -35,6 +35,7 @@ public sealed class AutoCare360DbContext : DbContext
         modelBuilder.Entity<Customer>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
         modelBuilder.Entity<Vehicle>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
         modelBuilder.Entity<ServiceRequest>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
+        modelBuilder.Entity<RepairOrder>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
         base.OnModelCreating(modelBuilder);
     }
 

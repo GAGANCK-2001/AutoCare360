@@ -19,7 +19,8 @@ internal sealed class SqlAuthenticationDatabase : DbConnectionInterceptor
         catch (ArgumentException) { throw InvalidConfiguration(); }
 
         if (serviceRequestValidation && operationalEnabled && !angularEnabled)
-            databaseName = "AutoCare360_AC005B_Integration";
+            databaseName = IsRepairOrderValidationCatalog(source.InitialCatalog)
+                ? source.InitialCatalog : "AutoCare360_AC005B_Integration";
         else if (angularEnabled && IsSecurityValidationCatalog(source.InitialCatalog))
             databaseName = source.InitialCatalog;
 
@@ -66,6 +67,13 @@ internal sealed class SqlAuthenticationDatabase : DbConnectionInterceptor
         if (connection.Database != databaseName || value is not string actual ||
             !actual.Equals($"{Environment.MachineName}|SQLEXPRESS|{databaseName}", StringComparison.OrdinalIgnoreCase))
             throw new Application.Users.AuthenticationUnavailableException();
+    }
+
+    private static bool IsRepairOrderValidationCatalog(string catalog)
+    {
+        const string prefix = "AutoCare360_AC006B_Integration_";
+        return catalog.StartsWith(prefix, StringComparison.Ordinal) &&
+            Guid.TryParseExact(catalog.AsSpan(prefix.Length), "N", out _);
     }
 
     private static bool IsSecurityValidationCatalog(string catalog)
