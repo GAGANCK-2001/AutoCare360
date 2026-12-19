@@ -124,3 +124,22 @@ Review requires a manager different from the submitter, including when roles ove
 | inventory.history | No | Yes | No | No | No | Yes | No |
 
 Workshop Managers may read, reserve and independently approve adjustments. Inventory Managers request corrections and post ordinary movements. Adjustments and write-offs require a different approver, including when roles overlap. Monetary thresholds, location scope and emergency coverage remain owner decisions before enabling those actions. Transfer and procurement permissions are deferred. Technician part requests require an assignment model and minimum-field policy; no stock access is proposed. No customer, insurer or claims access is implied. See the [requirements](INVENTORY_MANAGEMENT_REQUIREMENTS.md) and [architecture](INVENTORY_MANAGEMENT_ARCHITECTURE.md).
+
+## AC-010A proposed Work Execution permissions
+
+**All grants and transitions are proposals pending owner approval.** These names are not registered or enabled. Require an active tenant session and resource-level assignment checks in addition to named permissions. No implicit Administrator, Claims, customer or insurer access.
+
+| Proposed permission | Administrator | Workshop Manager | Service Advisor | Technician | Claims Officer | Inventory Manager | Accountant |
+|---|---|---|---|---|---|---|---|
+| work-execution.read | No | Yes | No | Assigned only | No | No | No |
+| work-execution.assign | No | Yes | No | No | No | No | No |
+| work-execution.authorize | No | Yes | No | No | No | No | No |
+| work-execution.progress | No | Yes | No | Assigned only | No | No | No |
+| work-execution.record | No | Yes | No | Assigned only | No | No | No |
+| work-execution.issue | No | Yes | No | No | No | No | No |
+| work-execution.return | No | Yes | No | No | No | No | No |
+| work-execution.inspect | No | Yes | No | No | No | No | No |
+| work-execution.close | No | Yes | No | No | No | No | No |
+| work-execution.cancel | No | Yes | No | No | No | No | No |
+
+Progress permits start, pause, resume and completion request subject to assignment and authorization. Inspection requires a manager different from the completing technician and any actor whose work they inspect. Closure and cancellation require a reason and reconciliation. Decide whether managers may record on behalf of technicians and how attribution is preserved before implementation. Existing inventory.reserve does not grant issue or return. Deny unlisted permissions and recheck grants and assignment inside the protected write transaction. See the [requirements](WORK_EXECUTION_REQUIREMENTS.md) and [architecture](WORK_EXECUTION_ARCHITECTURE.md).

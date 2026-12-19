@@ -226,3 +226,7 @@ See the [AC-009C Inventory guide](docs/INVENTORY_IMPLEMENTATION.md#ac-009c-angul
 
 
 Inventory regression coverage and commands are in the [AC-009D guide](docs/INVENTORY_REGRESSION.md).
+
+### Workshop Work Execution design
+
+See the [AC-010A requirements](docs/WORK_EXECUTION_REQUIREMENTS.md) and [architecture](docs/WORK_EXECUTION_ARCHITECTURE.md). The proposed workflow and permissions await owner approval.
