@@ -197,3 +197,7 @@ See [AC-004E Angular authentication](docs/ANGULAR_AUTHENTICATION.md) for session
 ### Service Request workspace
 
 See [AC-005C Angular Service Request workspace](docs/SERVICE_REQUEST_ANGULAR.md) for workflows, screenshots, validation and limitations.
+
+## Estimate management design
+
+See the [AC-007A requirements](docs/ESTIMATE_MANAGEMENT_REQUIREMENTS.md) and [architecture](docs/ESTIMATE_MANAGEMENT_ARCHITECTURE.md) for proposed workflows, decisions and delivery scope. Estimate functionality is not implemented.

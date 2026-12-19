@@ -73,3 +73,17 @@ Technician access requires an assignment model and field-level review. Order del
 ## AC-006B implementation
 
 The API now enforces repair-orders.read and repair-orders.convert for Administrator, Workshop Manager and Service Advisor. Other roles are denied. repair-orders.write remains a proposal and is not registered because editable fields and update semantics await approval. No standalone create or delete permission is enabled.
+
+## AC-007A proposed estimate permissions
+
+These are unapproved proposals. No policies or grants are registered by this design story. The roles below apply only within the active tenant and require an active session. Unknown permissions are denied.
+
+| Proposed permission | Administrator | Workshop Manager | Service Advisor | Technician | Claims Officer | Inventory Manager | Accountant |
+|---|---|---|---|---|---|---|---|
+| estimates.read | Yes | Yes | Yes | No | No | No | No |
+| estimates.draft | Yes | Yes | Yes | No | No | No | No |
+| estimates.submit | Yes | Yes | Yes | No | No | No | No |
+| estimates.decide | Yes | Yes | No | No | No | No | No |
+| estimates.cancel | Yes | Yes | No | No | No | No | No |
+
+Draft includes revision creation. Decide covers recording verified approval or decline, subject to owner approval of evidence, monetary limits and separation of duties. Cancel authority and treatment of approved revisions remain open. Technicians need an assignment and field-access policy, customers need an authenticated consent channel, and insurers need a separate data-sharing model. No grants are proposed for those channels in the first release. See [requirements](ESTIMATE_MANAGEMENT_REQUIREMENTS.md) and [architecture](ESTIMATE_MANAGEMENT_ARCHITECTURE.md).
