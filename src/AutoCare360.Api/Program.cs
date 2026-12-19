@@ -6,6 +6,7 @@ using AutoCare360.Infrastructure.Security;
 using Microsoft.AspNetCore.Routing.Constraints;
 using AutoCare360.Application.Customers;
 using AutoCare360.Application.ServiceRequests;
+using AutoCare360.Application.RepairOrders;
 using AutoCare360.Application.Vehicles;
 using AutoCare360.Infrastructure.Persistence;
 using AutoCare360.Infrastructure.Persistence.Repositories;
@@ -41,6 +42,8 @@ builder.Services.AddScoped<IVehicleRepository, VehicleRepository>();
 builder.Services.AddScoped<IVehicleService, VehicleService>();
 builder.Services.AddScoped<IServiceRequestRepository, ServiceRequestRepository>();
 builder.Services.AddScoped<ServiceRequestService>();
+builder.Services.AddScoped<IRepairOrderRepository, RepairOrderRepository>();
+builder.Services.AddScoped<RepairOrderService>();
 builder.Services.AddScoped<ICurrentActor, SessionActor>();
 
 builder.Services.AddScoped<IAccountStore, AccountStore>();

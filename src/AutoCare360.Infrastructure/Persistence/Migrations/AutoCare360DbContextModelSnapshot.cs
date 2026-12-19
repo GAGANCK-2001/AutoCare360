@@ -82,6 +82,121 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
                     b.ToTable("Customers", (string)null);
                 });
 
+            modelBuilder.Entity("AutoCare360.Domain.Service.RepairOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<long>("Number")
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("Odometer")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("OdometerUnit")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ReportedConcerns")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("SourceRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("SourceRequestNumber")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "CreatedById");
+
+                    b.HasIndex("TenantId", "Number")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "SourceRequestId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "SourceRequestId", "CustomerId", "VehicleId");
+
+                    b.ToTable("RepairOrders", (string)null);
+                });
+
+            modelBuilder.Entity("AutoCare360.Domain.Service.RepairOrderItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "OrderId", "Position")
+                        .IsUnique();
+
+                    b.ToTable("RepairOrderItems", (string)null);
+                });
+
             modelBuilder.Entity("AutoCare360.Domain.Service.RequestHistory", b =>
                 {
                     b.Property<Guid>("Id")
@@ -714,6 +829,43 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
                     b.ToTable("tblUser", (string)null);
                 });
 
+            modelBuilder.Entity("AutoCare360.Infrastructure.Persistence.ConversionReplay", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Response")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("TenantId", "ActorId", "Key");
+
+                    b.HasIndex("ExpiresAtUtc");
+
+                    b.HasIndex("TenantId", "OrderId");
+
+                    b.ToTable("RepairOrderConversionReplays", (string)null);
+                });
+
             modelBuilder.Entity("AutoCare360.Infrastructure.Persistence.CreateReplay", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -751,6 +903,19 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
                     b.ToTable("ServiceRequestReplays", (string)null);
                 });
 
+            modelBuilder.Entity("AutoCare360.Infrastructure.Persistence.RepairOrderCounter", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("NextNumber")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("TenantId");
+
+                    b.ToTable("RepairOrderCounters", (string)null);
+                });
+
             modelBuilder.Entity("AutoCare360.Infrastructure.Persistence.RequestCounter", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -770,6 +935,33 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("AutoCare360.Domain.Service.RepairOrder", b =>
+                {
+                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CreatedById")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AutoCare360.Domain.Service.ServiceRequest", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SourceRequestId", "CustomerId", "VehicleId")
+                        .HasPrincipalKey("TenantId", "Id", "CustomerId", "VehicleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AutoCare360.Domain.Service.RepairOrderItem", b =>
+                {
+                    b.HasOne("AutoCare360.Domain.Service.RepairOrder", null)
+                        .WithMany("Items")
+                        .HasForeignKey("TenantId", "OrderId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("AutoCare360.Domain.Service.RequestHistory", b =>
@@ -890,6 +1082,23 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("AutoCare360.Infrastructure.Persistence.ConversionReplay", b =>
+                {
+                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ActorId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AutoCare360.Domain.Service.RepairOrder", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "OrderId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AutoCare360.Infrastructure.Persistence.CreateReplay", b =>
                 {
                     b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
@@ -907,6 +1116,15 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("AutoCare360.Infrastructure.Persistence.RepairOrderCounter", b =>
+                {
+                    b.HasOne("AutoCare360.Domain.Users.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AutoCare360.Infrastructure.Persistence.RequestCounter", b =>
                 {
                     b.HasOne("AutoCare360.Domain.Users.Tenant", null)
@@ -914,6 +1132,11 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("AutoCare360.Domain.Service.RepairOrder", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("AutoCare360.Domain.Service.ServiceRequest", b =>

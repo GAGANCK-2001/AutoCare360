@@ -69,3 +69,7 @@ These grants are proposals for owner approval. No policy or endpoint is enabled 
 | repair-orders.write | Yes | Yes | Yes | No | No | No | No |
 
 Technician access requires an assignment model and field-level review. Order deletion, execution transitions and approval permissions remain deferred. Conversion also requires the source to be in the active tenant and CheckedIn.
+
+## AC-006B implementation
+
+The API now enforces repair-orders.read and repair-orders.convert for Administrator, Workshop Manager and Service Advisor. Other roles are denied. repair-orders.write remains a proposal and is not registered because editable fields and update semantics await approval. No standalone create or delete permission is enabled.

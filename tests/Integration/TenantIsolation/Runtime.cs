@@ -105,7 +105,7 @@ sealed class ApiHost(string root,TestCertificate certificate,int port,string env
         start.Environment["ASPNETCORE_URLS"]=$"https://localhost:{port}";
         start.Environment["Kestrel__Certificates__Default__Path"]=certificate.Pfx;
         start.Environment["Kestrel__Certificates__Default__Password"]=certificate.PfxPassword;
-        if(database=="AutoCare360_AC005B_Integration") start.Environment["AuthenticationTesting__ServiceRequestValidation"]="true";
+        if(database=="AutoCare360_AC005B_Integration" || database.StartsWith("AutoCare360_AC006B_Integration_",StringComparison.Ordinal)) start.Environment["AuthenticationTesting__ServiceRequestValidation"]="true";
         if(enabled) start.Environment["AuthenticationTesting__Enabled"]="true";
         start.Environment["AuthenticationTesting__EnableOperations"]="true";
         if(serveAngular) start.Environment["AuthenticationTesting__ServeAngular"]="true";

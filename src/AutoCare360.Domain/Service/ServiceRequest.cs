@@ -3,7 +3,7 @@ using AutoCare360.Domain.Common;
 namespace AutoCare360.Domain.Service;
 
 [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ServiceRequestStatus>))]
-public enum ServiceRequestStatus { New, Scheduled, CheckedIn, Cancelled }
+public enum ServiceRequestStatus { New, Scheduled, CheckedIn, Cancelled, Converted }
 [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<RequestType>))]
 public enum RequestType { Maintenance, MechanicalRepair, AccidentRepair, Diagnostic }
 [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<RequestSource>))]
@@ -64,7 +64,7 @@ public sealed class ServiceRequest : Entity, ITenantOwned
 
     public void Update(IntakeDetails details, Guid actor, DateTime now)
     {
-        if (Status == ServiceRequestStatus.Cancelled) throw new ServiceRequestStateException();
+        if (Status is ServiceRequestStatus.Cancelled or ServiceRequestStatus.Converted) throw new ServiceRequestStateException();
         if (Status == ServiceRequestStatus.CheckedIn && (details.Type != Type || details.Source != Source ||
             details.Priority != Priority || details.ReportedConcerns?.Trim() != ReportedConcerns ||
             !(details.Items ?? []).Select(x => x?.Trim()).SequenceEqual(_items.OrderBy(x => x.Position).Select(x => x.Description))))
@@ -90,9 +90,17 @@ public sealed class ServiceRequest : Entity, ITenantOwned
         Record(previous, actor, now, "CheckedIn");
     }
 
+    public void MarkConverted(Guid actor, DateTime now)
+    {
+        if (Status != ServiceRequestStatus.CheckedIn || actor == Guid.Empty) throw new ServiceRequestStateException();
+        var previous = Status;
+        Status = ServiceRequestStatus.Converted;
+        Record(previous, actor, now, "Converted");
+    }
+
     public void Cancel(string? reason, Guid actor, DateTime now)
     {
-        if (Status == ServiceRequestStatus.Cancelled) throw new ServiceRequestStateException();
+        if (Status is ServiceRequestStatus.Cancelled or ServiceRequestStatus.Converted) throw new ServiceRequestStateException();
         var text = reason?.Trim();
         if (string.IsNullOrEmpty(text) || text.Length > 500)
             throw new ServiceRequestValidationException(new Dictionary<string, string[]> { ["reason"] = ["A reason of at most 500 characters is required."] });
