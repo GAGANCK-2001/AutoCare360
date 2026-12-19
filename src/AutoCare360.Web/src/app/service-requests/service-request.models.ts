@@ -1,4 +1,4 @@
-export const statuses = ['New', 'Scheduled', 'CheckedIn', 'Cancelled'] as const;
+export const statuses = ['New', 'Scheduled', 'CheckedIn', 'Cancelled', 'Converted'] as const;
 export const types = ['Maintenance', 'MechanicalRepair', 'AccidentRepair', 'Diagnostic'] as const;
 export const sources = ['WalkIn', 'Telephone', 'Appointment'] as const;
 export const priorities = ['Normal', 'High', 'Urgent'] as const;

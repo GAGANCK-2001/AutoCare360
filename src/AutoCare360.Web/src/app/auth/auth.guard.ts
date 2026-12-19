@@ -4,7 +4,7 @@ import { defaultIfEmpty, map } from 'rxjs';
 import { AuthService } from './auth.service';
 
 export function safeReturnUrl(url: string | null): string {
-  return url && /^\/(dashboard|customers|vehicles|service-requests|account)(?:\?[^#\\\s]*)?$/.test(url) ? url : '/dashboard';
+  return url && /^\/(dashboard|customers|vehicles|service-requests|repair-orders|account)(?:\?[^#\\\s]*)?$/.test(url) ? url : '/dashboard';
 }
 
 export const requirePermission = (permission: string): CanActivateFn => (_route, target) => {

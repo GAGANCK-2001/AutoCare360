@@ -72,7 +72,7 @@ export class ServiceRequestsComponent {
   });
   readonly page = signal<ServiceRequestPage | null>(null);
   readonly loading = signal(true); readonly listError = signal(''); readonly notice = signal('');
-  readonly mode = signal<'create' | 'edit' | 'details' | 'schedule' | 'check-in' | 'cancel'>('create');
+  readonly mode = signal<'create' | 'edit' | 'details' | 'schedule' | 'check-in' | 'cancel' | 'convert'>('create');
   readonly current = signal<ServiceRequest | null>(null);
   readonly saving = signal(false); readonly ready = signal(false); readonly error = signal('');
   readonly vehiclePage = signal<VehiclePage | null>(null);
@@ -80,10 +80,15 @@ export class ServiceRequestsComponent {
   readonly vehicleSearch = signal(''); readonly vehiclePageNumber = signal(1);
   readonly ownerName = signal(''); readonly vehicleName = signal('');
   readonly selectedVehicle = signal('');
+  readonly conversionConflict = signal(false);
+  private readonly customerConfirmed = signal(false);
+  private readonly vehicleConfirmed = signal(false);
+  readonly conversionContextReady = computed(() => this.customerConfirmed() && this.vehicleConfirmed());
   readonly checkedIn = computed(() => this.current()?.status === 'CheckedIn');
   readonly first = computed(() => { const p = this.page(); return p?.items.length ? (p.pageNumber - 1) * p.pageSize + 1 : 0; });
   private key = '';
   private fingerprint = '';
+  private readonly conversionKeys = new Map<string, string>();
 
   constructor() {
     this.requests.pipe(switchMap(({ query, delay }) => {
@@ -156,9 +161,12 @@ export class ServiceRequestsComponent {
   vehiclePageMove(page: number): void { this.vehiclePageNumber.set(page); this.loadVehicles(); }
   chooseVehicle(id: string, label: string): void { this.form.controls.vehicleId.setValue(id); this.selectedVehicle.set(id); this.vehicleName.set(label); }
   clearVehicle(): void { this.form.controls.vehicleId.setValue(''); this.selectedVehicle.set(''); this.vehicleName.set(''); }
-  open(mode: 'create' | 'edit' | 'details' | 'schedule' | 'check-in' | 'cancel', row?: ServiceRequest): void {
-    const permission = mode === 'create' || mode === 'edit' ? 'write' : mode;
-    if (!this.auth.can('service-requests.' + (mode === 'details' ? 'read' : permission))) return;
+  open(mode: 'create' | 'edit' | 'details' | 'schedule' | 'check-in' | 'cancel' | 'convert', row?: ServiceRequest): void {
+    const permission = mode === 'convert' ? '' : mode === 'create' || mode === 'edit' ? 'write' : mode;
+    if (mode === 'convert' && (!this.auth.can('repair-orders.convert') || row?.status !== 'CheckedIn')) return;
+    if (mode !== 'convert' && !this.auth.can('service-requests.' + (mode === 'details' ? 'read' : permission))) return;
+
+    this.conversionConflict.set(false);
     this.close.next(); this.mode.set(mode); this.current.set(row ?? null); this.error.set('');
     this.ready.set(mode === 'create'); this.ownerName.set(''); this.vehicleName.set('');
     this.key = crypto.randomUUID(); this.fingerprint = '';
@@ -172,9 +180,14 @@ export class ServiceRequestsComponent {
     this.api.get(row.id).pipe(takeUntil(this.close), takeUntilDestroyed(this.destroy)).subscribe({
       next: current => {
         this.current.set(current);
-        if (mode !== 'details' && mode !== 'create' && !this.allowed(mode, current.status)) {
+        if (mode === 'convert' && current.status !== 'CheckedIn') {
+          this.conversionConflict.set(true);
+          this.error.set('This request is no longer eligible for conversion. Close and reload the workspace.'); return;
+        }
+        if (mode !== 'details' && mode !== 'create' && mode !== 'convert' && !this.allowed(mode, current.status)) {
           this.error.set('This action is no longer available. Close and reload the request.'); return;
         }
+        if (mode === 'convert') this.key = this.conversionKey(current);
         this.ready.set(true);
         this.form.reset({ ...current.details, customerId: current.customerId, vehicleId: current.vehicleId,
           items: current.details.items.join('\n'), notes: current.details.notes ?? '' }, { emitEvent: false });
@@ -190,14 +203,15 @@ export class ServiceRequestsComponent {
     });
   }
   private resolveNames(row: ServiceRequest): void {
+    this.customerConfirmed.set(false); this.vehicleConfirmed.set(false);
     this.ownerName.set('Loading customer…'); this.vehicleName.set('Loading vehicle…');
-    if (!this.auth.can('customers.read')) this.ownerName.set('Customer reference');
+    if (!this.auth.can('customers.read')) { this.ownerName.set(row.customerId); this.customerConfirmed.set(true); }
     else this.customers.get(row.customerId).pipe(takeUntil(this.close), takeUntilDestroyed(this.destroy)).subscribe({
-      next: c => this.ownerName.set(c.firstName + ' ' + c.lastName), error: () => this.ownerName.set('Customer unavailable'),
+      next: c => { this.ownerName.set(c.firstName + ' ' + c.lastName); this.customerConfirmed.set(true); }, error: () => this.ownerName.set('Customer unavailable'),
     });
-    if (!this.auth.can('vehicles.read')) this.vehicleName.set('Vehicle reference');
+    if (!this.auth.can('vehicles.read')) { this.vehicleName.set(row.vehicleId); this.vehicleConfirmed.set(true); }
     else this.vehicles.get(row.vehicleId).pipe(takeUntil(this.close), takeUntilDestroyed(this.destroy)).subscribe({
-      next: v => this.vehicleName.set(v.registrationNumber + ' · ' + v.make + ' ' + v.model),
+      next: v => { this.vehicleName.set(v.registrationNumber + ' · ' + v.make + ' ' + v.model); this.vehicleConfirmed.set(true); },
       error: () => this.vehicleName.set('Vehicle unavailable'),
     });
   }
@@ -236,6 +250,10 @@ export class ServiceRequestsComponent {
     else if (mode === 'schedule') operation = this.api.schedule(row.id, row.version, this.command.controls.localAppointment.value);
     else if (mode === 'check-in') operation = this.api.checkIn(row.id, row.version);
     else if (mode === 'cancel') operation = this.api.cancel(row.id, row.version, this.command.controls.reason.value.trim());
+    else if (mode === 'convert') {
+      if (!this.conversionContextReady() || this.conversionConflict() || row.status !== 'CheckedIn' || !this.auth.can('repair-orders.convert')) return;
+      this.convert(row); return;
+    }
     else return;
     this.saving.set(true); this.error.set('');
     operation.pipe(takeUntilDestroyed(this.destroy), finalize(() => this.saving.set(false))).subscribe({
@@ -255,9 +273,59 @@ export class ServiceRequestsComponent {
       },
     });
   }
+  private conversionKey(row: ServiceRequest): string {
+    const fingerprint = row.id + ':' + row.version;
+    let key = this.conversionKeys.get(fingerprint);
+    if (!key) { key = crypto.randomUUID(); this.conversionKeys.set(fingerprint, key); }
+    return key;
+  }
+  private convert(row: ServiceRequest): void {
+    this.saving.set(true); this.error.set('');
+    this.api.convert(row.id, row.version, this.key).pipe(takeUntil(this.close), takeUntilDestroyed(this.destroy),
+      finalize(() => this.saving.set(false))).subscribe({
+      next: order => {
+        this.conversionKeys.delete(row.id + ':' + row.version);
+        this.close.next(); this.dialog().nativeElement.close();
+        this.notice.set('Repair order ' + order.orderNumber + ' created.');
+        this.load(undefined, false, true);
+        if (this.auth.can('repair-orders.read')) void this.router.navigate(['/repair-orders'], { queryParams: { orderId: order.id } });
+      },
+      error: e => {
+        const status = e instanceof HttpErrorResponse ? e.status : -1;
+        if (status === 409 || status === 404) {
+          this.conversionConflict.set(true);
+          this.error.set(status === 409 ? 'The request changed or was already converted. Refresh its state before taking further action.'
+            : 'This request is no longer available in this workspace.');
+        } else if (status === 400) {
+          this.conversionConflict.set(true);
+          this.error.set('Conversion could not be validated. Refresh the request before retrying.');
+        }
+        else if (status === 403) this.error.set('You do not have permission to convert this request.');
+        else this.error.set('The outcome could not be confirmed. Retry this same conversion safely with the same key.');
+      },
+    });
+  }
+  refreshConversion(): void {
+    const row = this.current();
+    if (!row || this.saving()) return;
+    this.saving.set(true);
+    this.api.get(row.id).pipe(takeUntil(this.close), takeUntilDestroyed(this.destroy), finalize(() => this.saving.set(false))).subscribe({
+      next: current => {
+        this.current.set(current);
+        if (current.status === 'CheckedIn') {
+          this.key = this.conversionKey(current); this.conversionConflict.set(false);
+          this.error.set('The request was refreshed. Review it before confirming conversion.');
+        } else {
+          this.conversionConflict.set(true);
+          this.error.set('This request is now ' + current.status + '. No new conversion can be submitted.');
+        }
+      },
+      error: e => this.error.set(this.message(e)),
+    });
+  }
   allowed(mode: 'edit' | 'schedule' | 'check-in' | 'cancel', status: RequestStatus): boolean {
     if (!this.auth.can('service-requests.' + (mode === 'edit' ? 'write' : mode))) return false;
-    if (status === 'Cancelled') return false;
+    if (status === 'Cancelled' || status === 'Converted') return false;
     return mode === 'schedule' || mode === 'check-in' ? status === 'New' || status === 'Scheduled' : true;
   }
   private localInput(utc: string, zone: string): string {
