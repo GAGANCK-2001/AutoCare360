@@ -31,6 +31,19 @@ Future module policies are proposals only. They confer no access until their end
 | Inventory | Inventory Manager manages stock. Technician can request parts for assigned work. | Location, approval thresholds, stock adjustments and segregation of duties. |
 | Accounting | Accountant handles invoices and payments. Manager reads approved summaries. | Approvals, refunds, exports, sensitive fields and audit retention. |
 
+## AC-004B catalog coverage and deferred policies
+
+AC-004B includes all seven role codes. Its Customer, Vehicle and User grants match the corresponding rows above. Administrator has all of those grants. Workshop Manager and Service Advisor have Customer and Vehicle read and write grants. The other four roles have no grants in the AC-004B catalog. Unknown roles and permissions are denied. The account use cases enforce their grants internally, with pending account activation requiring a valid challenge and credential setup.
+
+| Policy or capability | Planned story |
+|---|---|
+| `account.self` | AC-004C defines authenticated self-service for current-user information, password change and logout. The internal password-change use case is already present in AC-004B. |
+| `workspace.read` | AC-004D applies the named policy at the tenant workspace boundary. AC-004C supplies the validated session. |
+| `audit.read` | AC-004D defines tenant-scoped read authorization if audit viewing is approved. AC-004B only records audit events. |
+| `customers.*`, `vehicles.*` and `users.*` | AC-004D applies the catalog grants and tenant isolation at the API boundary for any approved endpoints. Employee administration endpoints require separate approval. |
+
+The future module policies above still require module-specific authorization decisions.
+
 ## Enforcement and review
 
 - Require the named policy for every API operation, including list, search, export, and by-ID requests. Angular can hide actions using effective permissions returned by the API. It cannot enforce a permission against a direct request.

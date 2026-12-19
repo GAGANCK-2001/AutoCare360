@@ -168,3 +168,7 @@ Test generic failure equivalence, 401/403/404, antiforgery across identity chang
 | Middleware and policies | Middleware establishes and validates identity for the pipeline. Policies express endpoint-specific access rules. Repositories and database constraints add tenant and ownership safeguards. |
 | Multi-tenancy | Shared tables carry tenant keys. A composite foreign key guarantees that a vehicle and its customer belong to the same tenant even under concurrent writes. |
 | Angular guards and backend security | Guards improve navigation and avoid presenting unavailable actions. Direct HTTP calls bypass browser routing, so the server is the enforcement point. |
+
+## AC-004B implementation notes
+
+The [account foundation](ACCOUNT_FOUNDATION.md) documents the implemented internal use cases and additive schema. New mapped accounts use EmployeeAccounts to keep legacy tblUser identifiers, roles and credentials untouched pending an explicit migration.

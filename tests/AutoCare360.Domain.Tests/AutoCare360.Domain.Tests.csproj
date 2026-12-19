@@ -12,6 +12,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\AutoCare360.Application\AutoCare360.Application.csproj" />
+    <ProjectReference Include="..\..\src\AutoCare360.Infrastructure\AutoCare360.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\AutoCare360.Domain\AutoCare360.Domain.csproj" />
   </ItemGroup>
 </Project>

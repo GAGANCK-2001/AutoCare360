@@ -1,0 +1,54 @@
+namespace AutoCare360.Domain.Users;
+
+public sealed class Role
+{
+    private Role() { }
+
+    internal Role(string code, string name) => (Code, Name) = (code, name);
+
+    public string Code { get; private set; } = string.Empty;
+    public string Name { get; private set; } = string.Empty;
+}
+
+public static class RoleCatalog
+{
+    public const string Administrator = "administrator";
+    public const string WorkshopManager = "workshop-manager";
+    public const string ServiceAdvisor = "service-advisor";
+
+    public static IReadOnlyList<Role> All { get; } = Array.AsReadOnly(new Role[]
+    {
+        new(Administrator, "Administrator"), new(WorkshopManager, "Workshop Manager"),
+        new(ServiceAdvisor, "Service Advisor"), new("technician", "Technician"),
+        new("claims-officer", "Claims Officer"), new("inventory-manager", "Inventory Manager"),
+        new("accountant", "Accountant")
+    });
+
+    public static void RequireKnown(string roleCode)
+    {
+        if (!All.Any(role => role.Code == roleCode))
+            throw new ArgumentException("Unknown role.");
+    }
+
+    public static bool Grants(string role, string permission) => role switch
+    {
+        Administrator => permission is "customers.read" or "customers.write" or "customers.delete"
+            or "vehicles.read" or "vehicles.write" or "vehicles.delete"
+            or "users.read" or "users.manage" or "users.assign_role" or "users.recover",
+        WorkshopManager or ServiceAdvisor => permission is "customers.read" or "customers.write"
+            or "vehicles.read" or "vehicles.write",
+        _ => false
+    };
+}
+
+public sealed class UserRole
+{
+    private UserRole() { }
+
+    internal UserRole(Guid tenantId, Guid userId, string roleCode) =>
+        (TenantId, UserId, RoleCode) = (tenantId, userId, roleCode);
+
+    public Guid TenantId { get; private set; }
+    public Guid UserId { get; private set; }
+    public string RoleCode { get; private set; } = string.Empty;
+}
