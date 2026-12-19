@@ -204,4 +204,4 @@ See the [AC-007A requirements](docs/ESTIMATE_MANAGEMENT_REQUIREMENTS.md) and [ar
 
 ### Insurance Claims design
 
-See the [Claims requirements](docs/CLAIMS_MANAGEMENT_REQUIREMENTS.md), [architecture](docs/CLAIMS_MANAGEMENT_ARCHITECTURE.md) and [proposed permissions](docs/AUTHORIZATION_MATRIX.md#ac-008a-proposed-claims-permissions). These are pending owner approval.
+See the [Claims requirements](docs/CLAIMS_MANAGEMENT_REQUIREMENTS.md), [architecture](docs/CLAIMS_MANAGEMENT_ARCHITECTURE.md) and [proposed permissions](docs/AUTHORIZATION_MATRIX.md#ac-008a-proposed-claims-permissions). See the [Claims decision brief](docs/CLAIMS_DECISION_BRIEF.md). These are pending owner approval.
