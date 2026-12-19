@@ -30,6 +30,15 @@ public static class RoleCatalog
             throw new ArgumentException("Unknown role.");
     }
 
+    private static readonly string[] Permissions =
+    [
+        "customers.read", "customers.write", "customers.delete", "vehicles.read", "vehicles.write",
+        "vehicles.delete", "users.read", "users.manage", "users.assign_role", "users.recover"
+    ];
+
+    public static IReadOnlyList<string> PermissionsFor(IReadOnlyCollection<string> roles) =>
+        Permissions.Where(permission => roles.Any(role => Grants(role, permission))).ToArray();
+
     public static bool Grants(string role, string permission) => role switch
     {
         Administrator => permission is "customers.read" or "customers.write" or "customers.delete"

@@ -172,3 +172,6 @@ Test generic failure equivalence, 401/403/404, antiforgery across identity chang
 ## AC-004B implementation notes
 
 The [account foundation](ACCOUNT_FOUNDATION.md) documents the implemented internal use cases and additive schema. New mapped accounts use EmployeeAccounts to keep legacy tblUser identifiers, roles and credentials untouched pending an explicit migration.
+
+
+The [AC-004C session implementation](AUTHENTICATION_SESSIONS.md) records the actual authentication endpoints, SQL ticket lifecycle, and fail-closed synthetic test mode. Production employee access remains gated on the authorization, tenant isolation, frontend integration and security release stories.

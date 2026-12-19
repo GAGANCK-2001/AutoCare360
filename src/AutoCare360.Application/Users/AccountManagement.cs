@@ -101,12 +101,13 @@ public sealed class AccountManagement(
         catch (AccountWriteConflictException) { return false; }
     }
 
-    public Task<bool> ChangePasswordAsync(Guid tenantId, Guid employeeId, string current, string replacement, CancellationToken ct) =>
+    public Task<bool> ChangePasswordAsync(Guid tenantId, Guid employeeId, string current, string replacement, CancellationToken ct, long? expectedVersion = null) =>
         store.ExecuteAsync(async token =>
         {
             var tenant = await store.FindTenantAsync(tenantId, token);
             var account = await store.FindAccountAsync(tenantId, employeeId, token);
             if (tenant?.IsActive != true || account?.State != AccountState.Active ||
+                (expectedVersion.HasValue && account.SecurityVersion != expectedVersion.Value) ||
                 !CanVerify(current) || account.IsLocked(Now) || account.PasswordHash is not { } hash ||
                 passwords.Verify(account, hash, current) == PasswordCheck.Failed) return false;
             account.ChangeCredential(await NewHash(account, replacement, token));
@@ -211,7 +212,7 @@ public sealed class AccountManagement(
     {
         if (!CanVerify(password) || password.EnumerateRunes().Count() < 15 ||
             await blocklist.ContainsAsync(password, ct))
-            throw new ArgumentException("Password does not meet the approved password policy.");
+            throw new PasswordPolicyException();
         return passwords.Hash(account, password);
     }
 

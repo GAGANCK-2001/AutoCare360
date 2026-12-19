@@ -1,4 +1,5 @@
 using AutoCare360.Application.Customers;
+using AutoCare360.Application.Users;
 using AutoCare360.Domain.Customers;
 using AutoCare360.Application.Vehicles;
 using AutoCare360.Domain.Vehicles;
@@ -37,6 +38,8 @@ internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) :
                 statusCode: StatusCodes.Status409Conflict,
                 title: "Vehicle registration conflict",
                 detail: conflict.Message),
+            AuthenticationRejectedException => Results.Problem(statusCode: 401, title: "Authentication could not be completed."),
+            AuthenticationUnavailableException => Results.Problem(statusCode: 503, title: "Authentication is temporarily unavailable."),
             _ => Unexpected(context, exception)
         };
 
