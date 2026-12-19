@@ -5,7 +5,9 @@ const require = createRequire(path.join(process.cwd(), 'package.json'));
 const { chromium, expect } = require('@playwright/test');
 const { AC004E_SYNTHETIC_PASSWORD: password, AC004E_SYNTHETIC_REPLACEMENT: replacement } = process.env;
 if (!password || !replacement) throw new Error('Run via the isolated validation harness.');
-const browser = await chromium.launch();
+const security = process.env.AC004F_VALIDATE === 'true';
+const demo = process.env.AC004F_DEMO === 'true';
+const browser = await chromium.launch({ headless: !demo });
 const screenshots = path.resolve('dist/ac004e-screenshots');
 await mkdir(screenshots, { recursive: true });
 const origin = 'https://localhost:55643';
@@ -23,12 +25,34 @@ try {
     await page.getByLabel('Password:', { exact: true }).fill(secret);
     await page.getByRole('button', { name: 'Log In' }).click();
   };
+  if (security) {
+    phase = 'response security and missing login antiforgery';
+    const document = await context.request.get(origin + '/');
+    if (document.status() !== 200 || !document.headers()['content-security-policy']?.includes("frame-ancestors 'none'") ||
+        document.headers()['cache-control'] !== 'no-store') throw new Error('Unexpected shell headers');
+    const missing = await context.request.post(origin + '/api/v1/auth/login', { data: { tenantCode: 'NORTH', userLogin: 'admin', password } });
+    if (missing.status() !== 400 || missing.headers()['cache-control'] !== 'no-store') throw new Error('Expected antiforgery rejection');
+  }
   await page.goto('/customers');
   await expect(page.getByRole('heading', { name: 'Login Details' })).toBeVisible();
   await page.screenshot({ path: path.join(screenshots, 'login.png') });
   phase = 'administrator sign-in and customer registration';
   await signIn('admin', 'NORTH', password);
   await expect(page.getByRole('heading', { name: 'Customers', exact: true })).toBeVisible();
+  if (demo) {
+    console.log('Synthetic browser signed in. Use the open window for the demo and close it to stop the host.');
+    await new Promise(resolve => browser.once('disconnected', resolve));
+    process.exit(0);
+  }
+  if (security) {
+    phase = 'authenticated mutation antiforgery and storage';
+    const denied = await context.request.post(origin + '/api/v1/customers', { data: {
+      firstName: 'Synthetic', lastName: 'Rejected', email: 'rejected@example.test', phoneNumber: '555-0101',
+    } });
+    if (denied.status() !== 400) throw new Error('Expected authenticated antiforgery rejection');
+    const storage = await page.evaluate(() => ({ local: localStorage.length, session: sessionStorage.length }));
+    if (storage.local !== 0 || storage.session !== 0) throw new Error('Unexpected browser storage');
+  }
   const email = 'north-' + Date.now() + '@example.test';
   await page.getByRole('button', { name: /Add Customer/ }).click();
   const editor = page.getByRole('dialog');
@@ -39,6 +63,16 @@ try {
   await page.reload();
   await expect(page.getByText(email)).toBeVisible();
   await page.screenshot({ path: path.join(screenshots, 'customers.png') });
+  if (security) {
+    phase = 'synthetic markup rendered as text';
+    await page.getByRole('button', { name: /Add Customer/ }).click();
+    for (const [name, value] of [['First name', '<strong>Literal</strong>'], ['Last name', 'Markup'],
+      ['Email', 'literal@example.test'], ['Phone number', '555-0105']]) await editor.getByRole('textbox', { name }).fill(value);
+    await editor.getByRole('button', { name: 'Save customer' }).click();
+    const markup = page.getByRole('row').filter({ hasText: 'literal@example.test' });
+    await expect(markup.getByText('<strong>Literal</strong>', { exact: true })).toBeVisible();
+    await expect(markup.locator('strong')).toHaveCount(0);
+  }
   phase = 'open real vehicle editor';
   await nav('Vehicles');
   await page.getByRole('button', { name: 'Register Vehicle' }).click();

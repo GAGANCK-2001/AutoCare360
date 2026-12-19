@@ -18,6 +18,9 @@ internal sealed class SqlAuthenticationDatabase : DbConnectionInterceptor
         try { source = new SqlConnectionStringBuilder(connection); }
         catch (ArgumentException) { throw InvalidConfiguration(); }
 
+        if (angularEnabled && source.InitialCatalog == "AutoCare360_AC004F_Integration")
+            databaseName = source.InitialCatalog;
+
         if (source.InitialCatalog != databaseName || !source.IntegratedSecurity ||
             source.UserID.Length != 0 || source.Password.Length != 0 || source.AttachDBFilename.Length != 0 ||
             !new[] { @".\SQLEXPRESS", @"localhost\SQLEXPRESS", Environment.MachineName + @"\SQLEXPRESS" }

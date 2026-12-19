@@ -399,6 +399,30 @@ public sealed class AuthenticationHttpTests
         await AssertProblem(response, HttpStatusCode.NotFound);
     }
 
+    [Fact]
+    public async Task SensitiveApiResponsesCarryNoStoreAndDefensiveHeadersEvenOnFailure()
+    {
+        using var host = new Host(operational: true);
+        using var browser = host.Browser();
+        using var missing = await browser.GetRawAsync("/api/v1/customers");
+        await AssertProblem(missing, HttpStatusCode.Unauthorized);
+        AssertHeaders(missing);
+
+        await browser.LoginAsync(host);
+        host.Data.Unavailable = true;
+        using var unavailable = await browser.GetAsync("me");
+        await AssertProblem(unavailable, HttpStatusCode.ServiceUnavailable);
+        AssertHeaders(unavailable);
+
+        static void AssertHeaders(HttpResponseMessage response)
+        {
+            Assert.True(response.Headers.CacheControl?.NoStore);
+            Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
+            Assert.Equal("DENY", Assert.Single(response.Headers.GetValues("X-Frame-Options")));
+            Assert.Equal("no-referrer", Assert.Single(response.Headers.GetValues("Referrer-Policy")));
+        }
+    }
+
     private static void AssertCookie(HttpResponseMessage response, string name, bool httpOnly, string sameSite)
     {
         var header = Assert.Single(response.Headers.GetValues("Set-Cookie"),
