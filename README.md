@@ -200,4 +200,4 @@ See [AC-005C Angular Service Request workspace](docs/SERVICE_REQUEST_ANGULAR.md)
 
 ## Estimate management design
 
-See the [AC-007A requirements](docs/ESTIMATE_MANAGEMENT_REQUIREMENTS.md) and [architecture](docs/ESTIMATE_MANAGEMENT_ARCHITECTURE.md) for proposed workflows, decisions and delivery scope. See the [Estimate API implementation and validation guide](docs/ESTIMATE_IMPLEMENTATION.md).
+See the [AC-007A requirements](docs/ESTIMATE_MANAGEMENT_REQUIREMENTS.md) and [architecture](docs/ESTIMATE_MANAGEMENT_ARCHITECTURE.md) for proposed workflows, decisions and delivery scope. See the [Estimate API and Angular workspace guide](docs/ESTIMATE_IMPLEMENTATION.md).

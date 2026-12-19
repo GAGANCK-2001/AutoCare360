@@ -46,6 +46,7 @@
         <dt>Notes</dt><dd>{{ row.intake.notes || 'None' }}</dd>
         <dt>Odometer</dt><dd>{{ row.intake.odometer ?? 'Not provided' }} {{ row.intake.odometerUnit }}</dd>
         <dt>Created (UTC)</dt><dd>{{ row.createdAtUtc }}</dd></dl>
+      @if (auth.can('estimates.read')) { <a routerLink="/estimates" [queryParams]="{orderId: row.id}">View order estimates</a> }
       <p class="hint">Order history is not exposed by the current API.</p>
     }
   </div>
