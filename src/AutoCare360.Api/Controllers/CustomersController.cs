@@ -1,9 +1,13 @@
 using AutoCare360.Application.Customers;
 using Microsoft.AspNetCore.Mvc;
+using AutoCare360.Api.Security;
+using Microsoft.AspNetCore.Authorization;
 
 namespace AutoCare360.Api.Controllers;
 
 [ApiController]
+[ProducesResponseType<ProblemDetails>(401)]
+[ProducesResponseType<ProblemDetails>(403)]
 [Route("api/v1/customers")]
 [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
 public sealed class CustomersController : ControllerBase
@@ -15,6 +19,7 @@ public sealed class CustomersController : ControllerBase
         _customerService = customerService;
     }
 
+    [Authorize(Policy = "customers.read")]
     [HttpGet]
     [ProducesResponseType(typeof(CustomerPage), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
@@ -35,6 +40,7 @@ public sealed class CustomersController : ControllerBase
         return Ok(await _customerService.ListAsync(query, cancellationToken));
     }
 
+    [OperationalWrite("customers.write")]
     [HttpPost]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
@@ -53,6 +59,7 @@ public sealed class CustomersController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = customer.Id }, customer);
     }
 
+    [Authorize(Policy = "customers.read")]
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(CustomerDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -65,6 +72,7 @@ public sealed class CustomersController : ControllerBase
         return Ok(customer);
     }
 
+    [OperationalWrite("customers.delete")]
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -75,6 +83,7 @@ public sealed class CustomersController : ControllerBase
         return NoContent();
     }
 
+    [OperationalWrite("customers.write")]
     [HttpPut("{id:guid}")]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]

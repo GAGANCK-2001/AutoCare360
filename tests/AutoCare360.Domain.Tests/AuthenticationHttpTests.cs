@@ -362,6 +362,43 @@ public sealed class AuthenticationHttpTests
         await AssertProblem(me, HttpStatusCode.Unauthorized);
     }
 
+    [Fact]
+    public async Task SecuredOperationsRequireSessionAndServerSidePermission()
+    {
+        using var host = new Host(operational: true, role: "technician");
+        using var browser = host.Browser();
+        using var anonymous = await browser.GetRawAsync("/api/v1/customers");
+        await AssertProblem(anonymous, HttpStatusCode.Unauthorized);
+        await browser.LoginAsync(host);
+        using var read = await browser.GetRawAsync("/api/v1/customers");
+        await AssertProblem(read, HttpStatusCode.Forbidden);
+        using var health = await browser.GetRawAsync("/api/v1/health");
+        Assert.Equal(HttpStatusCode.OK, health.StatusCode);
+        host.Data.ChangeState("role");
+        using var stale = await browser.GetRawAsync("/api/v1/customers");
+        await AssertProblem(stale, HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task SecuredMutationRequiresAntiforgeryBeforeOpeningSql()
+    {
+        using var host = new Host(operational: true);
+        using var browser = host.Browser();
+        await browser.LoginAsync(host);
+        using var response = await browser.PostRawAsync("/api/v1/customers",
+            new { firstName = "Synthetic", lastName = "Test", email = "test@example.test", phoneNumber = "555-0101" }, "");
+        await AssertProblem(response, HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task DevelopmentPreviewDoesNotExposeUnprotectedOperationalEndpoints()
+    {
+        using var host = new Host("Development", false);
+        using var browser = host.Browser();
+        using var response = await browser.GetRawAsync("/api/v1/vehicles");
+        await AssertProblem(response, HttpStatusCode.NotFound);
+    }
+
     private static void AssertCookie(HttpResponseMessage response, string name, bool httpOnly, string sameSite)
     {
         var header = Assert.Single(response.Headers.GetValues("Set-Cookie"),
@@ -395,6 +432,7 @@ public sealed class AuthenticationHttpTests
         private readonly int sourceLimit;
         private readonly int globalLimit;
         private readonly string database;
+        private readonly bool operational;
         private readonly string root = Directory.CreateTempSubdirectory("autocare360-auth-tests-").FullName;
         public string Password { get; } = Guid.NewGuid().ToString("N");
         public string Blocked { get; } = Guid.NewGuid().ToString("N");
@@ -403,14 +441,15 @@ public sealed class AuthenticationHttpTests
         public CapturingLogger Logs { get; } = new();
         public TestStorage Data { get; }
 
-        public Host(string environment = "Test", bool enabled = true, int sourceLimit = 1000, int globalLimit = 1000, string database = "AutoCare360_AC004C_Integration")
+        public Host(string environment = "Test", bool enabled = true, int sourceLimit = 1000, int globalLimit = 1000, string? database = null, bool operational = false, string role = "service-advisor")
         {
             this.environment = environment;
             this.enabled = enabled;
             this.sourceLimit = sourceLimit;
             this.globalLimit = globalLimit;
-            this.database = database;
-            Data = new TestStorage(Clock, Password);
+            this.operational = operational;
+            this.database = database ?? (operational ? "AutoCare360_AC004D_Integration" : "AutoCare360_AC004C_Integration");
+            Data = new TestStorage(Clock, Password, role);
             File.WriteAllText(Path.Combine(root, "blocklist.txt"), Blocked);
         }
 
@@ -423,6 +462,7 @@ public sealed class AuthenticationHttpTests
             foreach (var (key, value) in new Dictionary<string, string?>
             {
                 ["AuthenticationTesting:Enabled"] = enabled.ToString(),
+                ["AuthenticationTesting:EnableOperations"] = operational.ToString(),
                 ["AuthenticationTesting:KeyDirectory"] = root,
                 ["AuthenticationTesting:PasswordBlocklist"] = Path.Combine(root, "blocklist.txt"),
                 ["AuthenticationTesting:RequestsPerSourcePerMinute"] = sourceLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -483,9 +523,12 @@ public sealed class AuthenticationHttpTests
             Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         }
 
-        public Task<HttpResponseMessage> PostAsync(string path, object? body = null, string? token = null, string? origin = null)
+        public Task<HttpResponseMessage> PostAsync(string path, object? body = null, string? token = null, string? origin = null) =>
+            PostRawAsync(Prefix + path, body, token, origin);
+
+        public Task<HttpResponseMessage> PostRawAsync(string path, object? body, string? token, string? origin = null)
         {
-            var request = new HttpRequestMessage(HttpMethod.Post, Prefix + path);
+            var request = new HttpRequestMessage(HttpMethod.Post, path);
             if (body is not null) request.Content = JsonContent.Create(body);
             var xsrf = token ?? this[RequestCookie];
             if (xsrf.Length > 0) request.Headers.Add("X-XSRF-TOKEN", xsrf);
@@ -541,6 +584,7 @@ public sealed class AuthenticationHttpTests
     private sealed class TestStorage : IAccountStore, IEmployeeSessionStore, IAccountPasswords
     {
         private readonly TestClock clock;
+        private readonly string role;
         private readonly SemaphoreSlim transaction = new(1);
         private readonly object sessionsLock = new();
         private readonly Dictionary<string, EmployeeSession> sessions = new(StringComparer.Ordinal);
@@ -551,9 +595,10 @@ public sealed class AuthenticationHttpTests
         public Action? BeforeCreate { get; set; }
         public EmployeeSession? LastSession { get; private set; }
 
-        public TestStorage(TestClock clock, string password)
+        public TestStorage(TestClock clock, string password, string role)
         {
             this.clock = clock;
+            this.role = role;
             Employee = NewEmployee();
             Employee.Activate(Hash(password));
         }
@@ -615,7 +660,7 @@ public sealed class AuthenticationHttpTests
         private UserAccount NewEmployee()
         {
             var employee = new UserAccount(tenant.Id, Login, "Synthetic Employee");
-            employee.AssignRole(tenant.Id, RoleCatalog.ServiceAdvisor);
+            employee.AssignRole(tenant.Id, role);
             return employee;
         }
 

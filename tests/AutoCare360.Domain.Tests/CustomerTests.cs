@@ -8,7 +8,7 @@ public sealed class CustomerTests
     [Fact]
     public void Constructor_ShouldCreateValidCustomer()
     {
-        var customer = new Customer("Gagan", "K", "gagan@example.com", "9999999999");
+        var customer = new Customer(TestTenant.Id, "Gagan", "K", "gagan@example.com", "9999999999");
 
         Assert.NotEqual(Guid.Empty, customer.Id);
         Assert.Equal("Gagan", customer.FirstName);
@@ -22,7 +22,7 @@ public sealed class CustomerTests
     public void ConstructorRejectsInvalidEmail(string email)
     {
         var error = Assert.Throws<CustomerValidationException>(() =>
-            new Customer("Asha", "Test", email, "555-0100"));
+            new Customer(TestTenant.Id, "Asha", "Test", email, "555-0100"));
 
         Assert.Contains(nameof(Customer.Email), error.Errors.Keys);
     }
@@ -43,7 +43,7 @@ public sealed class CustomerTests
         };
         names[field] = new string('x', maxLength + 1);
 
-        var error = Assert.Throws<CustomerValidationException>(() => new Customer(
+        var error = Assert.Throws<CustomerValidationException>(() => new Customer(TestTenant.Id,
             names[nameof(Customer.FirstName)],
             names[nameof(Customer.LastName)],
             names[nameof(Customer.Email)],
@@ -55,10 +55,10 @@ public sealed class CustomerTests
     [Fact]
     public void ContactDetailsGatherBlankErrorsAndNormalizeValidInput()
     {
-        var error = Assert.Throws<CustomerValidationException>(() => new Customer(" ", "", " ", ""));
+        var error = Assert.Throws<CustomerValidationException>(() => new Customer(TestTenant.Id, " ", "", " ", ""));
         Assert.Equal(4, error.Errors.Count);
 
-        var customer = new Customer($" {new string('A', Customer.FirstNameMaxLength)} ", " Test ", " asha@example.test ", " 555-0100 ");
+        var customer = new Customer(TestTenant.Id, $" {new string('A', Customer.FirstNameMaxLength)} ", " Test ", " asha@example.test ", " 555-0100 ");
 
         Assert.Equal(Customer.FirstNameMaxLength, customer.FirstName.Length);
         Assert.Equal("Test", customer.LastName);
@@ -70,6 +70,6 @@ public sealed class CustomerTests
     public void Constructor_ShouldRejectMissingEmail()
     {
         Assert.Throws<CustomerValidationException>(() =>
-            new Customer("Gagan", "K", "", "9999999999"));
+            new Customer(TestTenant.Id, "Gagan", "K", "", "9999999999"));
     }
 }

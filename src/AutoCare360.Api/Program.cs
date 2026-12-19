@@ -1,6 +1,7 @@
 using AutoCare360.Api.Errors;
 using AutoCare360.Api.Security;
 using AutoCare360.Application.Users;
+using AutoCare360.Application.Tenancy;
 using AutoCare360.Infrastructure.Security;
 using Microsoft.AspNetCore.Routing.Constraints;
 using AutoCare360.Application.Customers;
@@ -19,14 +20,18 @@ builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
 var authRequested = builder.Configuration.GetValue("AuthenticationTesting:Enabled", false);
 var authEnabled = authRequested && (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Test"));
+var operationalEnabled = authEnabled && builder.Configuration.GetValue("AuthenticationTesting:EnableOperations", false);
 var authDatabase = authEnabled
-    ? new SqlAuthenticationDatabase(builder.Configuration.GetConnectionString("AuthenticationTesting"))
+    ? new SqlAuthenticationDatabase(builder.Configuration.GetConnectionString("AuthenticationTesting"), operationalEnabled)
     : null;
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentTenant, SessionTenant>();
+builder.Services.AddScoped<IOperationalWriteBoundary, OperationalWriteBoundary>();
 builder.Services.AddDbContextFactory<AutoCare360DbContext>(options =>
 {
     options.UseSqlServer(authDatabase?.ConnectionString ?? builder.Configuration.GetConnectionString("AutoCare360"));
     if (authDatabase is not null) options.AddInterceptors(authDatabase);
-});
+}, ServiceLifetime.Scoped);
 
 builder.Services.AddScoped<ICustomerRepository, CustomerRepository>();
 builder.Services.AddScoped<ICustomerService, CustomerService>();
@@ -51,7 +56,7 @@ app.UseWhen(
             .ExecuteAsync(status.HttpContext);
     }));
 
-app.UseEmployeeAuthentication(authRequested, authEnabled);
+app.UseEmployeeAuthentication(authRequested, authEnabled, operationalEnabled);
 
 if (app.Environment.IsDevelopment())
 {

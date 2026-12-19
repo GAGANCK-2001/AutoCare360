@@ -57,8 +57,8 @@ internal static class AuthenticationSetup
         builder.Services.AddSingleton<IPasswordBlocklist>(new LocalPasswordBlocklist(config["PasswordBlocklist"] ?? ""));
         builder.Services.AddScoped<AccountManagement>();
         builder.Services.AddScoped<EmployeeAuthentication>();
-        builder.Services.AddSingleton<IEmployeeSessionStore, EmployeeSessionStore>();
-        builder.Services.AddSingleton<EmployeeTicketStore>();
+        builder.Services.AddScoped<IEmployeeSessionStore, EmployeeSessionStore>();
+        builder.Services.AddScoped<EmployeeTicketStore>();
         var keys = builder.Services.AddDataProtection()
             .PersistKeysToFileSystem(keyDirectory)
             .SetApplicationName($"AutoCare360.AuthenticationTesting.{builder.Environment.EnvironmentName}");
@@ -76,9 +76,9 @@ internal static class AuthenticationSetup
         foreach (var scheme in new[] { SessionScheme, IssuanceScheme })
         {
             builder.Services.AddOptions<CookieAuthenticationOptions>(scheme)
-                .Configure<EmployeeTicketStore, IDataProtectionProvider, TimeProvider>((options, store, provider, clock) =>
+                .Configure<IDataProtectionProvider, TimeProvider>((options, provider, clock) =>
                 {
-                    options.SessionStore = store;
+                    options.SessionStore = new RequestTicketStore();
                     options.TimeProvider = clock;
                     options.ExpireTimeSpan = absolute;
                     options.TicketDataFormat = new TicketDataFormat(
@@ -86,7 +86,7 @@ internal static class AuthenticationSetup
                 });
         }
 
-        builder.Services.AddAuthorization();
+        builder.Services.AddAuthorization(OperationalAuthorization.AddPolicies);
         builder.Services.AddAntiforgery(options =>
         {
             options.Cookie.Name = "__Host-AutoCare360-Antiforgery";
@@ -119,13 +119,15 @@ internal static class AuthenticationSetup
         });
     }
 
-    internal static void UseEmployeeAuthentication(this WebApplication app, bool requested, bool enabled)
+    internal static void UseEmployeeAuthentication(this WebApplication app, bool requested, bool enabled, bool operationalEnabled)
     {
         var preview = !requested && app.Environment.IsDevelopment();
         app.Use(async (context, next) =>
         {
             var authPath = IsAuthPath(context);
-            if (authPath && (!enabled || !context.Request.IsHttps || !IsLoopback(context) || !IsLocalHost(context.Request.Host.Host)))
+            var operational = context.Request.Path.StartsWithSegments("/api") && !authPath;
+            var secured = authPath || (operational && operationalEnabled);
+            if (secured && (!enabled || !context.Request.IsHttps || !IsLoopback(context) || !IsLocalHost(context.Request.Host.Host)))
             {
                 await Results.Problem(statusCode: enabled ? 403 : 404).ExecuteAsync(context);
                 return;
@@ -135,15 +137,14 @@ internal static class AuthenticationSetup
             var localSwagger = context.Request.Path.StartsWithSegments("/swagger") &&
                 app.Environment.IsDevelopment() && context.Request.IsHttps && IsLoopback(context) &&
                 IsLocalHost(context.Request.Host.Host);
-            // Keep established development-only SQL scripts and the Angular preview available on loopback.
-            if (!authPath && !localSwagger && !(preview && IsLoopback(context) && IsLocalHost(context.Request.Host.Host)))
+            if (!secured && !localSwagger &&
+                !(preview && !operational && IsLoopback(context) && IsLocalHost(context.Request.Host.Host)))
             {
-                // The isolated auth host has only auth routes. Preview APIs and SPA are local development only.
                 await Results.Problem(statusCode: 404).ExecuteAsync(context);
                 return;
             }
 
-            if (authPath)
+            if (secured)
             {
                 context.Response.Headers.CacheControl = "no-store";
                 if (!HttpMethods.IsGet(context.Request.Method) && context.Request.Headers.TryGetValue("Origin", out var origin) &&

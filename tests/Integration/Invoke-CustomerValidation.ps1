@@ -1,8 +1,23 @@
-# Run with PowerShell 7 after building Release. Uses only the existing AC-001B test database.
-param([int]$Port = 52568, [switch]$ShowSql, [switch]$IncludeVehicles)
+# The historical AC-001B harness is kept for its original revision. On AC-004D use the secured suite.
+param([int]$Port = 52568, [switch]$ShowSql, [switch]$IncludeVehicles, [switch]$CreateTenantIsolationDatabase)
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path "$PSScriptRoot\..\..").Path
+
+if (Test-Path -LiteralPath (Join-Path $repo 'tests/Integration/TenantIsolation/TenantIsolation.Validation.csproj')) {
+    if (-not $CreateTenantIsolationDatabase) {
+        throw 'AC-004D requires the secured Customer and Vehicle harness. Use -CreateTenantIsolationDatabase to explicitly opt in to a fresh isolated catalog.'
+    }
+
+    Push-Location -LiteralPath $repo
+    try {
+        dotnet run --project tests/Integration/TenantIsolation/TenantIsolation.Validation.csproj --configuration Release -- --create-fresh
+        if ($LASTEXITCODE -ne 0) { throw 'The secured Customer and Vehicle validation failed.' }
+    } finally {
+        Pop-Location
+    }
+    return
+}
 $apiDir = Join-Path $repo 'src\AutoCare360.Api'
 $dll = Join-Path $apiDir 'bin\Release\net10.0\AutoCare360.Api.dll'
 $target = 'AutoCare360_AC001B_Integration'
