@@ -5,6 +5,7 @@ import { AccountComponent } from '../auth/account.component';
 import { AuthService } from '../auth/auth.service';
 import { CustomersComponent } from '../customers/customers.component';
 import { ServiceRequestsComponent } from '../service-requests/service-requests.component';
+import { RepairOrdersComponent } from '../repair-orders/repair-orders.component';
 import { VehiclesComponent } from '../vehicles/vehicles.component';
 
 const modules = [
@@ -12,12 +13,13 @@ const modules = [
   { label: 'Customers', path: '/customers', permission: 'customers.read' },
   { label: 'Vehicles', path: '/vehicles', permission: 'vehicles.read' },
   { label: 'Service requests', path: '/service-requests', permission: 'service-requests.read' },
+  { label: 'Repair orders', path: '/repair-orders', permission: 'repair-orders.read' },
   { label: 'Account', path: '/account', permission: 'account.self' },
 ];
 
 @Component({
   selector: 'app-dashboard',
-  imports: [DatePipe, RouterLink, AccountComponent, CustomersComponent, VehiclesComponent, ServiceRequestsComponent],
+  imports: [DatePipe, RouterLink, AccountComponent, CustomersComponent, VehiclesComponent, ServiceRequestsComponent, RepairOrdersComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
 })

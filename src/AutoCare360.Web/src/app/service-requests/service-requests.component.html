@@ -58,6 +58,7 @@
                   <td><span [class.urgent]="row.details.priority === 'Urgent'">{{ row.details.priority }}</span></td>
                   <td>{{ appointmentLabel(row.appointmentUtc, row.appointmentTimeZone) }}</td>
                   <td class="row-actions">
+                    @if (row.status === 'CheckedIn' && auth.can('repair-orders.convert')) { <button type="button" (click)="open('convert', row)">Convert</button> }
                     @if (allowed('edit', row.status)) { <button type="button" (click)="open('edit', row)">Edit</button> }
                     @if (allowed('schedule', row.status)) { <button type="button" (click)="open('schedule', row)">{{ row.status === 'Scheduled' ? 'Reschedule' : 'Schedule' }}</button> }
                     @if (allowed('check-in', row.status)) { <button type="button" (click)="open('check-in', row)">Check in</button> }
@@ -89,6 +90,7 @@
         @case ('schedule') { Schedule appointment }
         @case ('check-in') { Check in vehicle }
         @case ('cancel') { Cancel service request }
+        @case ('convert') { Convert to repair order }
       }
     </h2></header>
     <div class="dialog-content">
@@ -168,6 +170,9 @@
             } @else if (mode() === 'cancel') {
               <p>Cancel this request? The record and its history will be retained.</p>
               <label>Cancellation reason * <textarea rows="3" maxlength="500" formControlName="reason" required></textarea></label>
+            } @else if (mode() === 'convert') {
+              <p>Confirm the request, customer and vehicle above. This creates one repair order and makes the request read-only.</p>
+              @if (conversionConflict()) { <button type="button" (click)="refreshConversion()" [disabled]="saving()">Refresh request</button> }
             } @else { <p>Check in this vehicle now?</p> }
           </div>
         }
@@ -175,8 +180,8 @@
     </div>
     <footer><button type="button" autofocus [disabled]="saving()" (click)="dismiss()">{{ mode() === 'details' ? 'Close' : 'Dismiss' }}</button>
       @if (mode() !== 'details') {
-        <button type="submit" class="primary" [disabled]="!ready() || saving()">
-          {{ saving() ? 'Saving…' : mode() === 'create' ? 'Create request' : mode() === 'edit' ? 'Update request' : mode() === 'schedule' ? 'Save appointment' : mode() === 'cancel' ? 'Confirm cancellation' : 'Confirm check-in' }}
+        <button type="submit" class="primary" [disabled]="!ready() || saving() || (mode() === 'convert' && (conversionConflict() || !conversionContextReady()))">
+          {{ saving() ? 'Saving…' : mode() === 'create' ? 'Create request' : mode() === 'edit' ? 'Update request' : mode() === 'schedule' ? 'Save appointment' : mode() === 'cancel' ? 'Confirm cancellation' : mode() === 'convert' ? 'Confirm conversion' : 'Confirm check-in' }}
         </button>
       }
     </footer>

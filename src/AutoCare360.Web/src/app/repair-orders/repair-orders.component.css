@@ -1,0 +1,6 @@
+.order-link { color: #176b53; text-decoration: underline; border: 0; padding: 2px; }
+.pill { background: #e9f4ee; color: #225b42; padding: 4px 8px; border-radius: 12px; font-weight: 600; }
+dialog { width: min(580px, calc(100% - 24px)); }
+dt { font-weight: 650; margin-top: 8px; } dd { margin: 2px 0; overflow-wrap: anywhere; }
+.hint { color: #576860; font-size: 12px; }
+@media (max-width: 740px) { table { min-width: 700px; } }

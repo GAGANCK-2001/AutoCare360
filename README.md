@@ -12,6 +12,8 @@ See the [backend implementation and guarded SQL validation](docs/SERVICE_REQUEST
 
 ## Repair Order conversion design
 
+See the [Angular Repair Order workspace guide](docs/REPAIR_ORDER_ANGULAR.md).
+
 See the [conversion implementation and SQL validation guide](docs/REPAIR_ORDER_CONVERSION_IMPLEMENTATION.md).
 
 See the [proposed requirements](docs/REPAIR_ORDER_CONVERSION_REQUIREMENTS.md) and [architecture](docs/REPAIR_ORDER_CONVERSION_ARCHITECTURE.md).

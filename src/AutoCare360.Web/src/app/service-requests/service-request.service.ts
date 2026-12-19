@@ -25,6 +25,10 @@ export class ServiceRequestService {
   create(body: CreateRequest, key: string) {
     return this.protectedWrite(() => this.http.post<ServiceRequest>(this.url, body, { headers: { 'Idempotency-Key': key } }));
   }
+  convert(id: string, version: string, key: string) {
+    return this.protectedWrite(() => this.http.post<import('../repair-orders/repair-order.models').RepairOrder>(
+      this.path(id) + '/convert', { version }, { headers: { 'Idempotency-Key': key } }));
+  }
   update(id: string, body: UpdateRequest) { return this.protectedWrite(() => this.http.put<ServiceRequest>(this.path(id), body)); }
   schedule(id: string, version: string, localAppointment: string) {
     return this.protectedWrite(() => this.http.post<ServiceRequest>(this.path(id) + '/schedule', { version, localAppointment }));

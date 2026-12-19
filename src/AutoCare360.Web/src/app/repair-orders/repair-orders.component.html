@@ -1,0 +1,53 @@
+<section aria-labelledby="orders-title">
+  <div class="heading"><div><h1 id="orders-title">Repair orders</h1><p>Review orders converted from checked-in service requests.</p></div></div>
+  <section class="panel" aria-labelledby="order-records">
+    <div class="table-heading"><div><h2 id="order-records">Order records</h2>
+      @if (page(); as p) { <span class="count">{{ p.totalCount }} {{ p.totalCount === 1 ? 'result' : 'results' }}</span> }
+    </div><label class="page-size">Rows per page <select [formControl]="size">
+      @for (n of [5, 10, 25, 50, 100]; track n) { <option [ngValue]="n">{{ n }}</option> }
+    </select></label></div>
+    @if (loading()) { <p class="state" role="status">Loading repair orders…</p> }
+    @else if (error()) { <div class="state"><p role="alert">{{ error() }}</p><button type="button" (click)="load()">Try again</button></div> }
+    @else if (page(); as p) {
+      @if (!p.items.length) { <p class="state" role="status">No repair orders found.</p> }
+      @else {
+        <div class="scroll" tabindex="0" role="region" aria-label="Repair order table"><table>
+          <thead><tr><th scope="col">Order</th><th scope="col">Source request</th><th scope="col">Status</th>
+            <th scope="col">Priority</th><th scope="col">Concerns</th><th scope="col">Created (UTC)</th></tr></thead>
+          <tbody>@for (row of p.items; track row.id) {
+            <tr><td><button class="order-link" type="button" (click)="open(row.id)">{{ row.orderNumber }}</button></td>
+              <td>{{ row.sourceRequestNumber }}</td><td><span class="pill">{{ row.status }}</span></td>
+              <td>{{ row.intake.priority }}</td><td>{{ row.intake.reportedConcerns }}</td><td>{{ row.createdAtUtc }}</td></tr>
+          }</tbody>
+        </table></div>
+      }
+      @if (p.totalPages > 0) {
+        <div class="pager"><span role="status">Page {{ p.pageNumber }} of {{ p.totalPages }} · {{ p.totalCount }} total</span>
+          <div><button type="button" [disabled]="!p.hasPreviousPage" (click)="load(p.pageNumber - 1)">Previous</button>
+            <button type="button" [disabled]="!p.hasNextPage" (click)="load(p.pageNumber + 1)">Next</button></div></div>
+      }
+    }
+  </section>
+</section>
+<dialog #dialog aria-labelledby="order-title" (cancel)="$event.preventDefault(); dismiss()">
+  <header><h2 id="order-title">Repair order details</h2></header>
+  <div class="dialog-content">
+    @if (detailLoading()) { <p role="status">Loading order…</p> }
+    @else if (detailError()) { <p role="alert" class="error">{{ detailError() }}</p><button type="button" (click)="retryDetail()">Try again</button> }
+    @else if (selected(); as row) {
+      <h3>{{ row.orderNumber }} <span class="pill">{{ row.status }}</span></h3>
+      <dl><dt>Source service request</dt><dd>{{ row.sourceRequestNumber }}</dd>
+        <dt>Customer</dt><dd>{{ customer() || row.customerId }}</dd>
+        <dt>Vehicle</dt><dd>{{ vehicle() || row.vehicleId }}</dd>
+        <dt>Type / source</dt><dd>{{ row.intake.type }} / {{ row.intake.source }}</dd>
+        <dt>Priority</dt><dd>{{ row.intake.priority }}</dd>
+        <dt>Reported concerns</dt><dd>{{ row.intake.reportedConcerns }}</dd>
+        <dt>Requested items</dt><dd>{{ row.intake.items.join(', ') || 'None' }}</dd>
+        <dt>Notes</dt><dd>{{ row.intake.notes || 'None' }}</dd>
+        <dt>Odometer</dt><dd>{{ row.intake.odometer ?? 'Not provided' }} {{ row.intake.odometerUnit }}</dd>
+        <dt>Created (UTC)</dt><dd>{{ row.createdAtUtc }}</dd></dl>
+      <p class="hint">Order history is not exposed by the current API.</p>
+    }
+  </div>
+  <footer><button type="button" autofocus (click)="dismiss()">Close</button></footer>
+</dialog>
