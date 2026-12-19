@@ -1,6 +1,6 @@
 # AC-008A follow-up — Claims decision brief
 
-**All recommendations are pending owner approval.** These are proposed project workflow defaults. They do not establish legal authority, insurer obligations or regulatory compliance. AC-008B remains blocked on approval of the baseline and the necessary security and privacy decisions. See the [requirements](CLAIMS_MANAGEMENT_REQUIREMENTS.md), [architecture](CLAIMS_MANAGEMENT_ARCHITECTURE.md) and [permission matrix](AUTHORIZATION_MATRIX.md#ac-008a-proposed-claims-permissions).
+**First-release project workflow baseline approved for AC-008B.** This approval does not establish legal authority, insurer obligations or regulatory compliance. Operational and legal release gates remain open. See the [requirements](CLAIMS_MANAGEMENT_REQUIREMENTS.md), [architecture](CLAIMS_MANAGEMENT_ARCHITECTURE.md) and [permission matrix](AUTHORIZATION_MATRIX.md#ac-008a-proposed-claims-permissions).
 
 | Decision | Recommended first-release default | Rationale and API/data impact | Risk and remaining decision |
 |---|---|---|---|
@@ -15,4 +15,4 @@
 | Retention | No user deletion or automatic expiry of claims, submissions, decisions or audit history. Minimize personal data and references. | Restricted relationships preserve history; use an approved operator-led retention/erasure process outside these APIs, with legal hold checks and audit of disposition. | No legal retention period is assumed. Owner and legal/privacy advisers must establish jurisdiction, legal holds, access rights, deletion of external evidence, backups and lawful erasure or anonymization. No compliance claim. |
 | Integration | Staff record verified insurer responses manually; show status in the workspace only. | No insurer credentials, external transport, notifications, portals or payment integration. Capture controlled response evidence and server actor/time. | Insurer contracts, exchange standards, identity, consent withdrawal, notification channels and delivery proof require separate review. |
 
-No recommendation is approved by this brief. Resolve the open questions before enabling real employee access or starting implementation.
+The owner approved the first-release workflow for AC-008B. Resolve the remaining legal, privacy and operational questions before enabling real employee access.

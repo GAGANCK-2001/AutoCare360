@@ -1,3 +1,4 @@
+using AutoCare360.Domain.Claims;
 using AutoCare360.Domain.Estimates;
 using AutoCare360.Domain.Customers;
 using AutoCare360.Domain.Service;
@@ -37,6 +38,7 @@ public sealed class AutoCare360DbContext : DbContext
         modelBuilder.Entity<Vehicle>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
         modelBuilder.Entity<ServiceRequest>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
         modelBuilder.Entity<RepairOrder>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
+        modelBuilder.Entity<InsuranceClaim>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
         modelBuilder.Entity<Estimate>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
         base.OnModelCreating(modelBuilder);
     }

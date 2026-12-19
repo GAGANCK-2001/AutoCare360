@@ -62,7 +62,7 @@ The future module policies above still require module-specific authorization dec
 
 These grants are proposals for owner approval. No policy or endpoint is enabled by this document. All grants require an active tenant session and tenant-scoped resource access.
 
-| Permission | Administrator | Workshop Manager | Service Advisor | Technician | Claims Officer | Inventory Manager | Accountant |
+| Proposed permission | Administrator | Workshop Manager | Service Advisor | Technician | Claims Officer | Inventory Manager | Accountant |
 |---|---|---|---|---|---|---|---|
 | repair-orders.read | Yes | Yes | Yes | No | No | No | No |
 | repair-orders.convert | Yes | Yes | Yes | No | No | No | No |
@@ -91,9 +91,9 @@ Draft includes revision creation and replacement supplements. Submit freezes the
 
 ## AC-008A proposed Claims permissions
 
-**Recommended, pending owner approval.** These grants are not registered and do not enable access. See the [decision brief](CLAIMS_DECISION_BRIEF.md). Require an active tenant session and resource-scoped authorization. Claims staff do not receive general order or estimate access.
+**Approved project grants, registered in AC-008B.** See the [decision brief](CLAIMS_DECISION_BRIEF.md). Require an active tenant session and resource-scoped authorization. Claims staff do not receive general order or estimate access.
 
-| Proposed permission | Administrator | Workshop Manager | Service Advisor | Technician | Claims Officer | Inventory Manager | Accountant |
+| Permission | Administrator | Workshop Manager | Service Advisor | Technician | Claims Officer | Inventory Manager | Accountant |
 |---|---|---|---|---|---|---|---|
 | claims.read | No | Yes | No | No | Yes | No | No |
 | claims.create | No | Yes | No | No | Yes | No | No |

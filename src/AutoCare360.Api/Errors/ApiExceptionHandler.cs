@@ -1,3 +1,4 @@
+using AutoCare360.Domain.Claims;
 using AutoCare360.Domain.Estimates;
 using AutoCare360.Application.Estimates;
 using AutoCare360.Application.ServiceRequests;
@@ -21,6 +22,9 @@ internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) :
     {
         var result = exception switch
         {
+            ClaimValidationException validation => Results.ValidationProblem(new Dictionary<string, string[]> { [validation.Field] = [validation.Message] }),
+            ClaimNotFoundException => Results.Problem(statusCode: 404, title: "Claim or reference not found."),
+            ClaimConflictException conflict => Results.Problem(statusCode: 409, title: "Claim conflict", detail: conflict.Message),
             EstimateValidationException validation => Results.ValidationProblem(new Dictionary<string, string[]> { [validation.Field] = [validation.Message] }),
             EstimateNotFoundException => Results.Problem(statusCode: 404, title: "Estimate or reference not found."),
             EstimateConflictException conflict => Results.Problem(statusCode: 409, title: "Estimate conflict", detail: conflict.Message),
