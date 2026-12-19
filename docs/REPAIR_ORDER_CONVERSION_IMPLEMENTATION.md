@@ -44,3 +44,23 @@ It creates a uniquely named local SQLEXPRESS catalog, verifies the instance and 
 ## Open decisions
 
 Split orders, remote conversion, correction and retention policy, technician assignment and field access, lifecycle transitions beyond Open, and editable order fields remain unapproved. Future UI and dedicated regression work belong to later stories. No estimates, labor, parts or billing are included.
+
+## AC-006D regression coverage
+
+From `src/AutoCare360.Web`, run:
+
+```powershell
+npm run test:ci
+npm run test:e2e -- repair-order-workflows.spec.ts
+npm run test:e2e
+```
+
+The Repair Order service tests verify relative routes, pagination parameters, CSRF bootstrap, version body and idempotency header, error propagation and identity-change cancellation. Component tests cover detail links, stale responses, pagination, safe errors and conversion eligibility, retry and navigation. Playwright uses intercepted synthetic responses and blocks unexpected requests. Its Chromium-only runs do not establish SQL persistence.
+
+The opt-in SQL suite is run from the repository root after the Release build:
+
+```powershell
+dotnet run --project tests/Integration/RepairOrders/RepairOrders.Validation.csproj -c Release -- --create-fresh
+```
+
+The harness creates and retains a new GUID-suffixed `AutoCare360_AC006B_Integration_` catalog on local SQLEXPRESS. It verifies the instance, catalog and live API SQL session before migrations and fixtures. It checks authorization, ineligible states, replay, concurrent conversion, rollback, duplicate source constraints, scoped reads, snapshots and history. Normal CI does not connect to SQL Server. Existing databases are never reset or cleaned.
