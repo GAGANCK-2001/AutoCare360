@@ -12,11 +12,11 @@ public sealed class TenantAuthorizationTests
 {
     [Theory]
     [InlineData("administrator", "workspace.read,account.self,customers.read,customers.write,customers.delete,vehicles.read,vehicles.write,vehicles.delete,users.read,users.manage,users.assign_role,users.recover,service-requests.read,service-requests.write,service-requests.schedule,service-requests.check-in,service-requests.cancel,repair-orders.read,repair-orders.convert,estimates.read,estimates.draft,estimates.submit,estimates.decide,estimates.cancel")]
-    [InlineData("workshop-manager", "workspace.read,account.self,customers.read,customers.write,vehicles.read,vehicles.write,service-requests.read,service-requests.write,service-requests.schedule,service-requests.check-in,service-requests.cancel,repair-orders.read,repair-orders.convert,estimates.read,estimates.draft,estimates.submit,estimates.decide,estimates.cancel,claims.read,claims.create,claims.write,claims.submit,claims.amend,claims.review,claims.decide,claims.close")]
+    [InlineData("workshop-manager", "workspace.read,account.self,customers.read,customers.write,vehicles.read,vehicles.write,service-requests.read,service-requests.write,service-requests.schedule,service-requests.check-in,service-requests.cancel,repair-orders.read,repair-orders.convert,estimates.read,estimates.draft,estimates.submit,estimates.decide,estimates.cancel,claims.read,claims.create,claims.write,claims.submit,claims.amend,claims.review,claims.decide,claims.close,inventory.read,inventory.history,inventory.reserve,inventory.adjust-approve")]
     [InlineData("service-advisor", "workspace.read,account.self,customers.read,customers.write,vehicles.read,vehicles.write,service-requests.read,service-requests.write,service-requests.schedule,service-requests.check-in,service-requests.cancel,repair-orders.read,repair-orders.convert,estimates.read,estimates.draft,estimates.submit")]
     [InlineData("technician", "workspace.read,account.self")]
     [InlineData("claims-officer", "workspace.read,account.self,claims.read,claims.create,claims.write,claims.submit,claims.amend,claims.decide")]
-    [InlineData("inventory-manager", "workspace.read,account.self")]
+    [InlineData("inventory-manager", "workspace.read,account.self,inventory.read,inventory.history,inventory.catalog,inventory.receive,inventory.reserve,inventory.adjust")]
     [InlineData("accountant", "workspace.read,account.self")]
     [InlineData("unknown", "")]
     public void ApprovedMatrixDeniesAllUnlistedGrants(string role, string expected)

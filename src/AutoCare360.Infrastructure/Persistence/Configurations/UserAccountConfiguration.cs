@@ -40,6 +40,7 @@ public sealed class WorkshopConfiguration : IEntityTypeConfiguration<Workshop>
     public void Configure(EntityTypeBuilder<Workshop> builder)
     {
         builder.ToTable("Workshops");
+        builder.HasAlternateKey(workshop => new { workshop.TenantId, workshop.Id });
         builder.Property(workshop => workshop.Code).HasMaxLength(64).UseCollation("Latin1_General_100_BIN2");
         builder.Property(workshop => workshop.Name).HasMaxLength(150);
         builder.Property(workshop => workshop.TimeZoneId).HasMaxLength(100);

@@ -1,4 +1,5 @@
 using AutoCare360.Domain.Claims;
+using AutoCare360.Domain.Inventory;
 using AutoCare360.Domain.Estimates;
 using AutoCare360.Domain.Customers;
 using AutoCare360.Domain.Service;
@@ -40,6 +41,13 @@ public sealed class AutoCare360DbContext : DbContext
         modelBuilder.Entity<RepairOrder>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
         modelBuilder.Entity<InsuranceClaim>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
         modelBuilder.Entity<Estimate>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
+        modelBuilder.Entity<StockPart>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
+        modelBuilder.Entity<StockLocation>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
+        modelBuilder.Entity<StockBalance>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
+        modelBuilder.Entity<StockReservation>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
+        modelBuilder.Entity<StockAdjustment>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
+        modelBuilder.Entity<StockMovement>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
+        modelBuilder.Entity<StockReplay>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
         base.OnModelCreating(modelBuilder);
     }
 
@@ -57,6 +65,8 @@ public sealed class AutoCare360DbContext : DbContext
 
     private void VerifyOperationalWrites()
     {
+        if (ChangeTracker.Entries<StockMovement>().Any(e => e.State is EntityState.Modified or EntityState.Deleted))
+            throw new InvalidOperationException("Posted stock movements are immutable.");
         foreach (var entry in ChangeTracker.Entries<ITenantOwned>()
                      .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
         {
