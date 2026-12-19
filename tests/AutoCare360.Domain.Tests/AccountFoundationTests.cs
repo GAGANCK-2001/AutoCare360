@@ -111,6 +111,23 @@ public sealed class AccountFoundationTests
     }
 
     [Fact]
+    public void PendingAccountDeactivationPreservesActivation()
+    {
+        var account = new UserAccount(Guid.NewGuid(), "employee", "Employee");
+        account.AssignRole(account.TenantId, RoleCatalog.ServiceAdvisor);
+        var version = account.SecurityVersion;
+        var now = DateTime.UtcNow;
+        var challenge = new AccountChallenge(account, ChallengePurpose.Activation, new byte[32], now.AddMinutes(1));
+
+        Assert.Throws<InvalidOperationException>(account.Deactivate);
+        Assert.Equal(AccountState.PendingActivation, account.State);
+        Assert.Equal(version, account.SecurityVersion);
+        Assert.Null(account.PasswordHash);
+        Assert.Throws<InvalidOperationException>(account.Reactivate);
+        Assert.True(challenge.CanConsume(account, ChallengePurpose.Activation, now));
+    }
+
+    [Fact]
     public void FailureCounterIsBoundedAndExpires()
     {
         var account = new UserAccount(Guid.NewGuid(), "employee", "Employee");

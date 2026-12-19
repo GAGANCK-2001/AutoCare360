@@ -57,6 +57,35 @@ public sealed class AccountUseCaseTests
     }
 
     [Fact]
+    public async Task RejectingPendingEmployeeDeactivationLeavesOriginalActivationUsable()
+    {
+        var owner = await Provision();
+        await Activate(owner.Activation);
+        var employee = await Accounts.CreateAsync(owner.TenantId, owner.AccountId, "worker", "Employee",
+            [RoleCatalog.ServiceAdvisor], default);
+        var account = store.Users.Single(user => user.Id == employee.Account.Id);
+        var foreignOwner = await Provision("other-garage");
+        await Activate(foreignOwner.Activation);
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            Accounts.SetActiveAsync(foreignOwner.TenantId, foreignOwner.AccountId, account.Id, false, default));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Accounts.SetActiveAsync(owner.TenantId, owner.AccountId, account.Id, false, default));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Accounts.SetActiveAsync(owner.TenantId, owner.AccountId, account.Id, true, default));
+        Assert.Equal(AccountState.PendingActivation, account.State);
+        Assert.Equal(employee.Account.SecurityVersion, account.SecurityVersion);
+        Assert.Null(account.PasswordHash);
+        Assert.DoesNotContain(store.Audits, audit => audit.EventCode is "employee.deactivated" or "employee.reactivated");
+
+        var password = NewPassword();
+        await Activate(employee.Activation, password);
+        Assert.Equal(AccountState.Active, account.State);
+        Assert.Equal(employee.Account.SecurityVersion + 1, account.SecurityVersion);
+        Assert.NotNull(await Accounts.VerifyCredentialsAsync("garage", "worker", password, default));
+    }
+
+    [Fact]
     public async Task LastActiveAdministratorSurvivesRoleRemovalAndDeactivation()
     {
         var (tenant, _, admin, activation) = await Provision();
@@ -68,7 +97,12 @@ public sealed class AccountUseCaseTests
         var other = await Accounts.CreateAsync(tenant, admin, "second", "Second", [RoleCatalog.Administrator], default);
         await Activate(other.Activation);
         await Accounts.SetActiveAsync(tenant, admin, admin, false, default);
-        Assert.Equal(AccountState.Inactive, store.Users.Single(account => account.Id == admin).State);
+        var inactiveAdmin = store.Users.Single(account => account.Id == admin);
+        Assert.Equal(AccountState.Inactive, inactiveAdmin.State);
+        var inactiveVersion = inactiveAdmin.SecurityVersion;
+        await Accounts.SetActiveAsync(tenant, other.Account.Id, admin, true, default);
+        Assert.Equal(AccountState.Active, inactiveAdmin.State);
+        Assert.Equal(inactiveVersion + 1, inactiveAdmin.SecurityVersion);
     }
 
     [Fact]

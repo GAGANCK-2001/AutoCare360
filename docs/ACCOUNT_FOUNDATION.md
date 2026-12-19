@@ -2,7 +2,7 @@
 
 ## Scope and lifecycle
 
-AC-004B adds an internal Application service for tenant-scoped employee management and a trusted operator provisioning use case. Neither is exposed by HTTP or a runnable provisioning command. The API composition root registers the persistence and framework adapters. Register the use cases only when an approved local password blocklist and vetted operator and delivery adapters are available. The existing preview login remains unchanged. Accounts created by these use cases are pending until a valid activation challenge is consumed.
+AC-004B adds an internal Application service for tenant-scoped employee management and a trusted operator provisioning use case. Neither is exposed by HTTP or a runnable provisioning command. The API composition root registers the persistence and framework adapters. Register the use cases only when an approved local password blocklist and vetted operator and delivery adapters are available. The existing preview login remains unchanged. Accounts created by these use cases remain pending until a valid activation challenge is consumed and a password is set. A pending account cannot be deactivated or reactivated directly. A rejected deactivation leaves the account and its outstanding activation challenge usable. An inactive employee account with an existing credential can be reactivated. Last-active-administrator protection continues to apply to active administrators. A future cancellation workflow requires a separate design.
 
 ```mermaid
 erDiagram

@@ -52,6 +52,8 @@ public sealed class UserAccount : Entity
 
     public void Deactivate()
     {
+        if (State == AccountState.PendingActivation)
+            throw new InvalidOperationException("A pending account cannot be deactivated.");
         if (State == AccountState.Inactive) return;
         State = AccountState.Inactive;
         AdvanceSecurityVersion();
