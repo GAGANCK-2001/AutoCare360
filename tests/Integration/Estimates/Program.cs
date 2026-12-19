@@ -140,11 +140,23 @@ try
     var revisionId = frozen.GetProperty("currentRevision").GetProperty("id").GetGuid();
     var version = frozen.GetProperty("version").GetString();
     var evidence = new { reference = "synthetic-ref", method = "Phone", verifiedAtUtc = DateTime.UtcNow };
+    // Stale versions, foreign revisions and invalid consent must leave the submitted revision unchanged.
+    await Expect(await a.OperateAsync(HttpMethod.Post, "/api/v1/estimates/" + id + "/approve",
+        new { version, revisionId = Guid.NewGuid(), evidence }), 409);
+    await Expect(await a.OperateAsync(HttpMethod.Post, "/api/v1/estimates/" + id + "/decline",
+        new { version, revisionId, evidence, reason = " " }), 400);
+    await Expect(await a.OperateAsync(HttpMethod.Post, "/api/v1/estimates/" + id + "/approve",
+        new { version, revisionId, evidence = new { reference = "bad/reference", method = "Phone", verifiedAtUtc = DateTime.UtcNow } }), 400);
+    await Expect(await b.Raw("/api/v1/estimates/" + id), 404);
+    await Expect(await a.Raw("/api/v1/estimates?pageNumber=0&pageSize=10"), 400);
+    var list = await a.Raw("/api/v1/estimates?pageNumber=1&pageSize=1");
+    await Expect(list, 200); Check((await Read(list)).GetProperty("totalCount").GetInt32() == 1, "tenant list");
     var decisions = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => a.OperateAsync(HttpMethod.Post,
         "/api/v1/estimates/" + id + "/approve", new { version, revisionId, evidence })));
     Check(decisions.Count(x => (int)x.StatusCode == 200) == 1 && decisions.Count(x => (int)x.StatusCode == 409) == 1, "decision race");
     var approved = await Read(decisions.Single(x => (int)x.StatusCode == 200));
     var approvedVersion = approved.GetProperty("version").GetString();
+    await Expect(await a.OperateAsync(HttpMethod.Post, "/api/v1/estimates/" + id + "/submit", new { version }), 409);
     var reviseKey = Guid.NewGuid().ToString("N");
     async Task<HttpResponseMessage> Revise(object payload)
     {
@@ -166,6 +178,11 @@ try
 
     await using (var db = new AutoCare360DbContext(options, new TenantScope(north.Id)))
     {
+        var audit = await db.Set<EstimateEvent>().SingleAsync(x => x.TenantId == north.Id && x.Action == "approve");
+        Check(audit.ActorId == admin.Account.Id && audit.RevisionId == revisionId &&
+            audit.CreatedAtUtc.Kind != DateTimeKind.Local && audit.VerifiedAtUtc.HasValue &&
+            audit.EvidenceMethod == "Phone" && audit.EvidenceReference == "synthetic-ref", "decision audit");
+        Check(await db.Set<EstimateCounter>().Where(x => x.TenantId == north.Id).Select(x => x.NextNumber).SingleAsync() == 2, "number allocation");
         Check(await db.Set<Estimate>().CountAsync() == 1, "single estimate");
         Check(await db.Set<EstimateRevision>().CountAsync(x => x.TenantId == north.Id) == 2, "two revisions");
         Check(await db.Set<EstimateEvent>().CountAsync(x => x.TenantId == north.Id && x.Action == "approve") == 1, "single approval");

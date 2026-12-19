@@ -447,6 +447,51 @@ public sealed class AuthenticationHttpTests
         }
     }
 
+    [Theory]
+    [InlineData("GET", "/api/v1/estimates", false)]
+    [InlineData("GET", "/api/v1/estimates/00000000-0000-4000-8000-000000000001", false)]
+    [InlineData("POST", "/api/v1/repair-orders/00000000-0000-4000-8000-000000000001/estimates", true)]
+    [InlineData("PUT", "/api/v1/estimates/00000000-0000-4000-8000-000000000001/draft", true)]
+    [InlineData("POST", "/api/v1/estimates/00000000-0000-4000-8000-000000000001/revise", true)]
+    [InlineData("POST", "/api/v1/estimates/00000000-0000-4000-8000-000000000001/submit", true)]
+    [InlineData("POST", "/api/v1/estimates/00000000-0000-4000-8000-000000000001/approve", true)]
+    [InlineData("POST", "/api/v1/estimates/00000000-0000-4000-8000-000000000001/decline", true)]
+    [InlineData("POST", "/api/v1/estimates/00000000-0000-4000-8000-000000000001/cancel", true)]
+    public async Task EstimateRoutesDenyUnassignedRoles(string method, string path, bool write)
+    {
+        using var host = new Host(operational: true, role: "technician");
+        using var browser = host.Browser();
+        await browser.LoginAsync(host);
+        using var response = write ? await browser.PostRawAsync(path, new { }, null, method: new HttpMethod(method)) : await browser.GetRawAsync(path);
+        await AssertProblem(response, HttpStatusCode.Forbidden);
+    }
+
+    [Theory]
+    [InlineData("/api/v1/estimates/00000000-0000-4000-8000-000000000001/submit")]
+    [InlineData("/api/v1/estimates/00000000-0000-4000-8000-000000000001/approve")]
+    [InlineData("/api/v1/estimates/00000000-0000-4000-8000-000000000001/decline")]
+    public async Task EstimateWritesRequireAntiforgery(string path)
+    {
+        using var host = new Host(operational: true, role: "administrator");
+        using var browser = host.Browser();
+        await browser.LoginAsync(host);
+        using var response = await browser.PostRawAsync(path, new { }, "");
+        await AssertProblem(response, HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task AdvisorCannotRecordCustomerDecisions()
+    {
+        using var host = new Host(operational: true, role: "service-advisor");
+        using var browser = host.Browser();
+        await browser.LoginAsync(host);
+        foreach (var action in new[] { "approve", "decline", "cancel" })
+        {
+            using var response = await browser.PostRawAsync("/api/v1/estimates/00000000-0000-4000-8000-000000000001/" + action, new { }, null);
+            await AssertProblem(response, HttpStatusCode.Forbidden);
+        }
+    }
+
     private static void AssertCookie(HttpResponseMessage response, string name, bool httpOnly, string sameSite)
     {
         var header = Assert.Single(response.Headers.GetValues("Set-Cookie"),
@@ -574,9 +619,9 @@ public sealed class AuthenticationHttpTests
         public Task<HttpResponseMessage> PostAsync(string path, object? body = null, string? token = null, string? origin = null) =>
             PostRawAsync(Prefix + path, body, token, origin);
 
-        public Task<HttpResponseMessage> PostRawAsync(string path, object? body, string? token, string? origin = null)
+        public Task<HttpResponseMessage> PostRawAsync(string path, object? body, string? token, string? origin = null, HttpMethod? method = null)
         {
-            var request = new HttpRequestMessage(HttpMethod.Post, path);
+            var request = new HttpRequestMessage(method ?? HttpMethod.Post, path);
             if (body is not null) request.Content = JsonContent.Create(body);
             var xsrf = token ?? this[RequestCookie];
             if (xsrf.Length > 0) request.Headers.Add("X-XSRF-TOKEN", xsrf);

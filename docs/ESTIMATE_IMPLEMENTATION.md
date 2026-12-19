@@ -76,3 +76,22 @@ Synthetic browser workflow screenshots
 Run the focused browser smoke test from `src/AutoCare360.Web` with `npm run test:e2e -- e2e/estimate-workspace.spec.ts`. It intercepts synthetic responses and does not contact SQL Server. Set `AC007C_SCREENSHOTS=1` to regenerate screenshots locally. Dedicated Estimate regression expansion remains a separate story.
 
 Interview note — The service sends the API's row version with each state change. The idempotency key protects a retry of the same create or revision request, while the version prevents overwriting a newer state. Permission checks in the UI improve usability; the API and protected write transaction remain authoritative.
+
+## AC-007D — Regression testing
+
+The database-independent suite covers decimal rounding and limits, tenant policy validation, lifecycle and expiry boundaries, consent validation, permission and CSRF enforcement, and Angular HTTP and workspace behavior. Synthetic Chromium fixtures exercise draft editing, submission, revisions, decisions, retries, permission restrictions and tenant changes. Browser responses are simulated; SQL persistence and concurrency require the separate opt-in suite.
+
+From the repository root:
+
+```powershell
+dotnet test src/AutoCare360.sln -c Release --filter "FullyQualifiedName~Estimate"
+dotnet build src/AutoCare360.sln -c Release
+# Opt-in only: creates and retains a new GUID-named local SQL Express catalog
+dotnet run --project tests/Integration/Estimates/Estimates.Validation.csproj -c Release -- --create-fresh
+Set-Location src/AutoCare360.Web
+npm run test:ci
+npm run test:e2e -- e2e/estimate-regression.spec.ts
+npm run test:e2e -- e2e/estimate-workspace.spec.ts
+```
+
+The SQL harness checks the local SQLEXPRESS instance, verifies the new catalog is absent before creation, and checks the live API process's SQL session before migrations and fixtures. It retains the database. It verifies replay and concurrent decisions, foreign-key rejection, rollback, audit attribution and number allocation. Do not point it at a development or retained catalog. CI never runs SQL integration tests. The browser suite uses Chromium and synthetic responses; it does not prove real browser-to-SQL behavior or legal compliance.
