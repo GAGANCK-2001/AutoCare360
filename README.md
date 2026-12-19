@@ -6,6 +6,10 @@ AutoCare360 is an enterprise-style Vehicle Service & Claims Management Platform 
 
 Customer → Vehicle → Service Request → Inspection → Estimate → Approval → Repair → Invoice → Payment → Notification → Claim
 
+## Service Requests
+
+See the [backend implementation and guarded SQL validation](docs/SERVICE_REQUEST_IMPLEMENTATION.md) and [project assumptions](docs/SERVICE_REQUEST_REQUIREMENTS.md).
+
 ## Architecture
 
 The project starts as a modular monolith so the core domain and engineering fundamentals can be developed first. Distributed components will be introduced incrementally where they provide a real architectural benefit.

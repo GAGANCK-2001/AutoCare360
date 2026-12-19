@@ -5,6 +5,7 @@ using AutoCare360.Application.Tenancy;
 using AutoCare360.Infrastructure.Security;
 using Microsoft.AspNetCore.Routing.Constraints;
 using AutoCare360.Application.Customers;
+using AutoCare360.Application.ServiceRequests;
 using AutoCare360.Application.Vehicles;
 using AutoCare360.Infrastructure.Persistence;
 using AutoCare360.Infrastructure.Persistence.Repositories;
@@ -23,7 +24,7 @@ var authEnabled = authRequested && (builder.Environment.IsDevelopment() || build
 var operationalEnabled = authEnabled && builder.Configuration.GetValue("AuthenticationTesting:EnableOperations", false);
 var angularEnabled = operationalEnabled && builder.Configuration.GetValue("AuthenticationTesting:ServeAngular", false);
 var authDatabase = authEnabled
-    ? new SqlAuthenticationDatabase(builder.Configuration.GetConnectionString("AuthenticationTesting"), operationalEnabled, angularEnabled)
+    ? new SqlAuthenticationDatabase(builder.Configuration.GetConnectionString("AuthenticationTesting"), operationalEnabled, angularEnabled, builder.Environment.IsEnvironment("Test") && builder.Configuration.GetValue("AuthenticationTesting:ServiceRequestValidation", false))
     : null;
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentTenant, SessionTenant>();
@@ -38,6 +39,9 @@ builder.Services.AddScoped<ICustomerRepository, CustomerRepository>();
 builder.Services.AddScoped<ICustomerService, CustomerService>();
 builder.Services.AddScoped<IVehicleRepository, VehicleRepository>();
 builder.Services.AddScoped<IVehicleService, VehicleService>();
+builder.Services.AddScoped<IServiceRequestRepository, ServiceRequestRepository>();
+builder.Services.AddScoped<ServiceRequestService>();
+builder.Services.AddScoped<ICurrentActor, SessionActor>();
 
 builder.Services.AddScoped<IAccountStore, AccountStore>();
 builder.Services.AddSingleton<IAccountPasswords, FrameworkAccountPasswords>();
@@ -46,6 +50,18 @@ builder.Services.AddSingleton(TimeProvider.System);
 if (authEnabled) builder.AddEmployeeAuthentication();
 
 var app = builder.Build();
+
+// The opt-in SQL harness verifies the live API process before sending mutations.
+if (app.Environment.IsEnvironment("Test") &&
+    app.Configuration.GetValue<bool>("AuthenticationTesting:ServiceRequestValidation"))
+{
+    if (!operationalEnabled || authDatabase is null)
+        throw new InvalidOperationException("Service request validation requires the guarded operational host.");
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<AutoCare360DbContext>();
+    await db.Database.OpenConnectionAsync();
+    await db.Database.CloseConnectionAsync();
+}
 
 app.UseExceptionHandler();
 app.UseRouting();

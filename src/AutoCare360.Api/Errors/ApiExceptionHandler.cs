@@ -1,3 +1,5 @@
+using AutoCare360.Application.ServiceRequests;
+using AutoCare360.Domain.Service;
 using AutoCare360.Application.Customers;
 using AutoCare360.Application.Users;
 using AutoCare360.Application.Tenancy;
@@ -17,6 +19,10 @@ internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) :
     {
         var result = exception switch
         {
+            ServiceRequestValidationException validation => Results.ValidationProblem(validation.Errors.ToDictionary()),
+            ServiceRequestNotFoundException => Results.Problem(statusCode: 404, title: "Service request or reference not found."),
+            ServiceRequestStateException => Results.Problem(statusCode: 409, title: "Invalid service request state."),
+            ServiceRequestConflictException conflict => Results.Problem(statusCode: 409, title: "Service request conflict", detail: conflict.Message),
             CustomerValidationException validation => Results.ValidationProblem(validation.Errors.ToDictionary()),
             CustomerListQueryException query => Results.ValidationProblem(query.Errors.ToDictionary()),
             CustomerNotFoundException notFound => Results.Problem(

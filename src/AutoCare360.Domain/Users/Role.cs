@@ -34,7 +34,7 @@ public static class RoleCatalog
     [
         "customers.read", "customers.write", "customers.delete", "vehicles.read", "vehicles.write",
         "vehicles.delete", "users.read", "users.manage", "users.assign_role", "users.recover",
-        "workspace.read", "account.self"
+        "workspace.read", "account.self", "service-requests.read", "service-requests.write", "service-requests.schedule", "service-requests.check-in", "service-requests.cancel"
     ];
 
     public static IReadOnlyList<string> PermissionsFor(IReadOnlyCollection<string> roles) =>
@@ -51,9 +51,11 @@ public static class RoleCatalog
     {
         Administrator => permission is "customers.read" or "customers.write" or "customers.delete"
             or "vehicles.read" or "vehicles.write" or "vehicles.delete"
-            or "users.read" or "users.manage" or "users.assign_role" or "users.recover",
+            or "users.read" or "users.manage" or "users.assign_role" or "users.recover"
+            or "service-requests.read" or "service-requests.write" or "service-requests.schedule" or "service-requests.check-in" or "service-requests.cancel",
         WorkshopManager or ServiceAdvisor => permission is "customers.read" or "customers.write"
-            or "vehicles.read" or "vehicles.write",
+            or "vehicles.read" or "vehicles.write"
+            or "service-requests.read" or "service-requests.write" or "service-requests.schedule" or "service-requests.check-in" or "service-requests.cancel",
         _ => false
     };
 }

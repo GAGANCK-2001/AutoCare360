@@ -121,6 +121,9 @@ public sealed class CustomerRepository : ICustomerRepository
             error.Number is 2601 or 2627 &&
             error.Message.Contains($"'{CustomerConfiguration.EmailIndexName}'", StringComparison.Ordinal));
 
+    private static bool errorIsServiceRequest(SqlException exception) =>
+        exception.Errors.Cast<SqlError>().Any(error => error.Number == 547 &&
+            error.Message.Contains("\"FK_ServiceRequests_Customers_TenantId_CustomerId\"", StringComparison.Ordinal));
     private const string CustomerVehicleForeignKey = "FK_Vehicles_Customers_CustomerId";
 
     public async Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
@@ -136,9 +139,12 @@ public sealed class CustomerRepository : ICustomerRepository
         }
         catch (SqlException exception) when (exception.Errors.Cast<SqlError>().Any(error =>
             error.Number == 547 &&
-            (error.Message.Contains($"\"{CustomerVehicleForeignKey}\"", StringComparison.Ordinal) ||
+            (error.Message.Contains("\"FK_ServiceRequests_Customers_TenantId_CustomerId\"", StringComparison.Ordinal) ||
+             error.Message.Contains($"\"{CustomerVehicleForeignKey}\"", StringComparison.Ordinal) ||
              error.Message.Contains($"\"{VehicleConfiguration.TenantCustomerForeignKey}\"", StringComparison.Ordinal))))
         {
+            if (errorIsServiceRequest(exception))
+                throw new CustomerDeletionConflictException("The customer is referenced by a service request.");
             throw new CustomerDeletionConflictException();
         }
     }
