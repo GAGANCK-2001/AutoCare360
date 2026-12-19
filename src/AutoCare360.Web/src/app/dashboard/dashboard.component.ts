@@ -4,18 +4,20 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AccountComponent } from '../auth/account.component';
 import { AuthService } from '../auth/auth.service';
 import { CustomersComponent } from '../customers/customers.component';
+import { ServiceRequestsComponent } from '../service-requests/service-requests.component';
 import { VehiclesComponent } from '../vehicles/vehicles.component';
 
 const modules = [
   { label: 'Dashboard', path: '/dashboard', permission: 'workspace.read' },
   { label: 'Customers', path: '/customers', permission: 'customers.read' },
   { label: 'Vehicles', path: '/vehicles', permission: 'vehicles.read' },
+  { label: 'Service requests', path: '/service-requests', permission: 'service-requests.read' },
   { label: 'Account', path: '/account', permission: 'account.self' },
 ];
 
 @Component({
   selector: 'app-dashboard',
-  imports: [DatePipe, RouterLink, AccountComponent, CustomersComponent, VehiclesComponent],
+  imports: [DatePipe, RouterLink, AccountComponent, CustomersComponent, VehiclesComponent, ServiceRequestsComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
 })

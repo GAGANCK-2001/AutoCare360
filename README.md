@@ -185,3 +185,7 @@ See [AC-004D authorization and tenant isolation](docs/AUTHORIZATION_AND_TENANT_I
 
 
 See [AC-004E Angular authentication](docs/ANGULAR_AUTHENTICATION.md) for session restoration, app permissions and the isolated HTTPS browser procedure.
+
+### Service Request workspace
+
+See [AC-005C Angular Service Request workspace](docs/SERVICE_REQUEST_ANGULAR.md) for workflows, screenshots, validation and limitations.
