@@ -176,3 +176,6 @@ leaves the other fixtures for inspection. Run it separately from GitHub Actions.
 ### Tenant and employee account foundation
 
 See the [AC-004B account foundation](docs/ACCOUNT_FOUNDATION.md) for account lifecycle, secure provisioning, offline migration review, and test instructions.
+
+
+See [AC-004C authentication and sessions](docs/AUTHENTICATION_SESSIONS.md) for the local-only authentication API, release gates, and database-independent HTTP tests.

@@ -49,7 +49,7 @@ public sealed class AccountUseCaseTests
         var receipt = provisioned.Activation;
         Assert.False(await Accounts.ConsumeChallengeAsync(receipt.Id, NewPassword(), ChallengePurpose.Activation, NewPassword(), default));
         blocklist.Blocked = true;
-        await Assert.ThrowsAsync<ArgumentException>(() =>
+        await Assert.ThrowsAsync<PasswordPolicyException>(() =>
             Accounts.ConsumeChallengeAsync(receipt.Id, receipt.Secret, ChallengePurpose.Activation, NewPassword(), default));
         clock.Now = clock.Now.AddMinutes(30);
         Assert.False(await Accounts.ConsumeChallengeAsync(receipt.Id, receipt.Secret, ChallengePurpose.Activation, NewPassword(), default));
@@ -168,6 +168,22 @@ public sealed class AccountUseCaseTests
             ChallengePurpose.Activation, NewPassword(), default));
         await Activate(replacement);
         Assert.Equal(AccountState.Active, store.Users.Single().State);
+    }
+
+    [Fact]
+    public async Task StaleCredentialStageIdentityCannotChangePassword()
+    {
+        var (tenant, _, admin, activation) = await Provision();
+        var password = NewPassword();
+        await Activate(activation, password);
+        var authentication = new EmployeeAuthentication(Accounts);
+        var verified = await authentication.VerifyAsync("garage", "operator", password, default);
+        Assert.NotNull(verified);
+        await Accounts.SetRoleAsync(tenant, admin, admin, RoleCatalog.ServiceAdvisor, true, default);
+
+        Assert.False(await authentication.ChangePasswordAsync(verified.Employee, password, NewPassword(), default));
+        Assert.NotNull(await authentication.VerifyAsync("garage", "operator", password, default));
+        Assert.DoesNotContain(store.Audits, audit => audit.EventCode == "employee.password.changed");
     }
 
     private Task<(Guid TenantId, Guid WorkshopId, Guid AccountId, AccountChallengeReceipt Activation)> Provision(

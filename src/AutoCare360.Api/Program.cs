@@ -1,4 +1,5 @@
 using AutoCare360.Api.Errors;
+using AutoCare360.Api.Security;
 using AutoCare360.Application.Users;
 using AutoCare360.Infrastructure.Security;
 using Microsoft.AspNetCore.Routing.Constraints;
@@ -16,8 +17,16 @@ builder.Services.AddSwaggerGen();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
+var authRequested = builder.Configuration.GetValue("AuthenticationTesting:Enabled", false);
+var authEnabled = authRequested && (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Test"));
+var authDatabase = authEnabled
+    ? new SqlAuthenticationDatabase(builder.Configuration.GetConnectionString("AuthenticationTesting"))
+    : null;
 builder.Services.AddDbContextFactory<AutoCare360DbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("AutoCare360")));
+{
+    options.UseSqlServer(authDatabase?.ConnectionString ?? builder.Configuration.GetConnectionString("AutoCare360"));
+    if (authDatabase is not null) options.AddInterceptors(authDatabase);
+});
 
 builder.Services.AddScoped<ICustomerRepository, CustomerRepository>();
 builder.Services.AddScoped<ICustomerService, CustomerService>();
@@ -28,8 +37,7 @@ builder.Services.AddScoped<IAccountStore, AccountStore>();
 builder.Services.AddSingleton<IAccountPasswords, FrameworkAccountPasswords>();
 builder.Services.AddSingleton<IChallengeSecrets, ChallengeSecrets>();
 builder.Services.AddSingleton(TimeProvider.System);
-// AccountManagement and provisioning require an approved local password blocklist
-// before registration. This story exposes no account entry points.
+if (authEnabled) builder.AddEmployeeAuthentication();
 
 var app = builder.Build();
 
@@ -43,6 +51,8 @@ app.UseWhen(
             .ExecuteAsync(status.HttpContext);
     }));
 
+app.UseEmployeeAuthentication(authRequested, authEnabled);
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -51,7 +61,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseDefaultFiles();
 app.UseStaticFiles();
-app.UseHttpsRedirection();
+if (!authEnabled) app.UseHttpsRedirection();
 app.MapControllers();
 var nonFileRoute = new NonFileNameRouteConstraint();
 app.UseWhen(
@@ -79,3 +89,5 @@ app.UseWhen(
     });
 
 app.Run();
+
+public partial class Program;
