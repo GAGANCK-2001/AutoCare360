@@ -1,6 +1,6 @@
 # AC-009A — Inventory management requirements
 
-**Design proposal only, pending owner approval.** Every new rule and permission below is a recommendation for review. No inventory APIs, stock records, permissions or UI are enabled by this document. See the [architecture](INVENTORY_MANAGEMENT_ARCHITECTURE.md) and [proposed grants](AUTHORIZATION_MATRIX.md#ac-009a-proposed-inventory-permissions).
+**Design proposal only, pending owner approval.** Every new rule and permission below is a recommendation for review. No inventory APIs, stock records, permissions or UI are enabled by this document. See the [decision brief](INVENTORY_DECISION_BRIEF.md) for recommended defaults, impacts and risks, and the [architecture](INVENTORY_MANAGEMENT_ARCHITECTURE.md) and [proposed grants](AUTHORIZATION_MATRIX.md#ac-009a-proposed-inventory-permissions).
 
 ## Existing boundary
 
@@ -15,9 +15,9 @@ The [Repair Order](REPAIR_ORDER_CONVERSION_IMPLEMENTATION.md) supports conversio
 | Receiving | Record a receipt against a part/location with quantity, reference and reason. Only posted receipts increase stock. | Purchase orders and supplier integrations are deferred; decide how to verify deliveries. |
 | Reservations | Reserve available quantities against an Open same-tenant Repair Order. Display held quantity and release unused holds explicitly. Approval alone never reserves stock. | Confirm who requests and authorizes holds and whether expiry is needed. |
 | Issue and return | Issue against an existing reservation to the order, reducing on-hand and reserved together. Return unused issued stock with a reference to the issue. | Order execution is not implemented. Define the operational trigger and authorization before enabling issue. |
-| Adjustments | Record signed corrections with reason and actor; use compensating entries, never rewrite posted history. Separate adjustment from ordinary receipt rights. | Define approval thresholds, stock counts, write-offs and damaged-stock disposition. |
+| Adjustments | Record signed corrections with reason and actor; use compensating entries, never rewrite posted history. Require independent Workshop Manager approval before posting adjustments or write-offs. | Define approval thresholds, stock counts, write-offs and damaged-stock disposition. |
 | Transfers | No implicit cross-workshop movement. Propose an atomic source/destination transfer in one tenant, with paired ledger entries. | Defer multi-workshop transfers until custody, in-transit and receiving rules are approved. |
-| Procurement | Track optional supplier reference on receipts. Show low-stock suggestions from an explicitly configured location threshold. | Supplier master, purchase orders, approvals, incoming commitments and integrations are separate stories. |
+| Procurement | Track an optional bounded internal delivery reference on receipts. Show low-stock suggestions from an explicitly configured location threshold. | Supplier master, purchase orders, approvals, incoming commitments and integrations are separate stories. |
 | Valuation | Quantities and movement history first. Do not infer accounting value from estimate rates or receipt prices. | Choose valuation, currency, tax, financial posting and reporting rules with accounting owners. |
 | Access | Restrict stock operations to named tenant grants. No automatic customer, insurer or claims access. | Technician assignment and limited part-request workflow need a separate policy. |
 
@@ -29,7 +29,7 @@ The [Repair Order](REPAIR_ORDER_CONVERSION_IMPLEMENTATION.md) supports conversio
 - **Available** = on hand minus damaged minus reserved. Reject operations that make any balance negative or reserved plus damaged exceed on hand.
 - **On order** represents outstanding supplier commitments only after a future purchasing model exists. Do not include it in available stock or display a fabricated value.
 
-Confirm these definitions before implementation, especially whether allocation differs from reservation. Base units use bounded decimal quantities; a unit change after posting requires a separate conversion design. Reject duplicate normalized SKUs per tenant; manufacturer numbers alone are not unique. Alternates require explicit compatibility approval. Lot and serial tracking, expiry and recall handling are deferred until identification and traceability requirements are defined.
+The decision brief recommends quantity-only tracking, one default location initially, independent adjustment approval and no purchase-order workflow. Issue remains gated on an approved work-execution trigger. Confirm these definitions before implementation, especially whether allocation differs from reservation. Base units use bounded decimal quantities; a unit change after posting requires a separate conversion design. Reject duplicate normalized SKUs per tenant; manufacturer numbers alone are not unique. Alternates require explicit compatibility approval. Lot and serial tracking, expiry and recall handling are deferred until identification and traceability requirements are defined.
 
 ## Proposed workflow and acceptance criteria
 
@@ -41,7 +41,7 @@ Confirm these definitions before implementation, especially whether allocation d
 
 ## Open decisions and release gates
 
-Owner review is required for location scope, SKU normalization, units and conversion, alternates, lot/serial needs, stock-count and negative-stock exceptions, reservation expiry, issue trigger, returns and transfer custody. Supplier onboarding, purchase approval limits, currency, taxes, costing method, financial valuation, retention and reporting are unresolved. Decide whether part details may be disclosed to customers or insurers and under what consent; Claims must not inherit inventory access. Define assignment and field-level restrictions before granting technicians access. Legal retention, privacy, disposal and audit access need independent review. These proposals establish no legal, tax or accounting compliance.
+All recommendations remain pending owner approval. Owner review is required for location scope, SKU normalization, units and conversion, alternates, lot/serial needs, stock-count and negative-stock exceptions, reservation expiry, issue trigger, returns and transfer custody. Supplier onboarding, purchase approval limits, currency, taxes, costing method, financial valuation, retention and reporting are unresolved. Decide whether part details may be disclosed to customers or insurers and under what consent; Claims must not inherit inventory access. Define assignment and field-level restrictions before granting technicians access. Legal retention, privacy, disposal and audit access need independent review. These proposals establish no legal, tax or accounting compliance.
 
 ## Incremental delivery
 
