@@ -46,6 +46,7 @@ export class ServiceRequestsComponent {
   readonly customerFilter = signal('');
   readonly vehicleFilter = signal('');
   readonly filters = this.fb.group({ ...defaults,
+    search: this.fb.control<string>(''),
     status: this.fb.control<ServiceRequestQuery['status']>(''),
     type: this.fb.control<ServiceRequestQuery['type']>(''),
     source: this.fb.control<ServiceRequestQuery['source']>(''),
@@ -164,6 +165,7 @@ export class ServiceRequestsComponent {
     this.command.reset();
     this.form.reset({ customerId: this.customerFilter(), vehicleId: '', type: 'Diagnostic', source: 'WalkIn',
       priority: 'Normal', reportedConcerns: '', items: '', notes: '', odometer: null, odometerUnit: null }, { emitEvent: false });
+    for (const control of [this.form.controls.type, this.form.controls.source, this.form.controls.priority]) control.enable({ emitEvent: false });
     this.selectedVehicle.set(''); this.vehicleSearch.set(''); this.vehiclePageNumber.set(1);
     this.dialog().nativeElement.showModal();
     if (!row) { this.loadVehicles(); return; }
@@ -176,6 +178,10 @@ export class ServiceRequestsComponent {
         this.ready.set(true);
         this.form.reset({ ...current.details, customerId: current.customerId, vehicleId: current.vehicleId,
           items: current.details.items.join('\n'), notes: current.details.notes ?? '' }, { emitEvent: false });
+        for (const control of [this.form.controls.type, this.form.controls.source, this.form.controls.priority]) {
+          if (current.status === 'CheckedIn' && mode === 'edit') control.disable({ emitEvent: false });
+          else control.enable({ emitEvent: false });
+        }
         this.resolveNames(current);
         if (mode === 'schedule' && current.appointmentUtc && current.appointmentTimeZone)
           this.command.controls.localAppointment.setValue(this.localInput(current.appointmentUtc, current.appointmentTimeZone));

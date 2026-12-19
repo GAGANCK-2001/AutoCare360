@@ -27,3 +27,20 @@ The local synthetic browser smoke check exercised listing, create, scheduling, c
 ## Interview notes
 
 `ServiceRequestService.create` sends an idempotency key so an uncertain network outcome can be retried safely with the same payload. `ServiceRequestsComponent` uses RxJS `switchMap` to cancel stale searches and vehicle lookups. The version supplied to `update` and lifecycle commands lets the server reject stale writes with 409. A disabled control improves usability while server-side authorization and ownership checks remain authoritative. The API accepts local appointment input and resolves the workshop zone on the server, avoiding dependence on the browser's own time zone.
+
+### AC-005D Service Request regression tests
+
+From `src/AutoCare360.Web` run
+
+```powershell
+npm run test:ci
+npm run test:ci -- --include='**/service-request*.spec.ts'
+npm run test:e2e
+npm run test:e2e -- service-request-workflows.spec.ts
+```
+
+The Vitest HTTP tests verify relative routes, query parameters, CSRF bootstrap, version and idempotency headers and error propagation. Component tests cover debouncing, cancellation, filters, pagination, ownership, lifecycle actions, validation and conflict recovery. Chromium uses per-test synthetic API state and the existing catch-all blocks unexpected API and off-origin traffic. Browser tests cover navigation, refresh, lifecycle, ownership, retries, permissions, cross-tab logout, tenant switching, keyboard and mobile behavior. Normal CI remains database-independent.
+
+The browser suite exposed a checked-in edit defect: binding the disabled attribute on a reactive select did not reliably disable the control. The component now uses the Angular form control's disable/enable methods and retains disabled values with getRawValue(). The search control type was widened for compile-time testability without a runtime change.
+
+The opt-in SQL harness also checks that two updates using the same version produce one success and one conflict, with only one added history entry. Its existing fresh-database guard refuses the retained AC-005B database. Run only under the isolated procedure in [the backend guide](SERVICE_REQUEST_IMPLEMENTATION.md); do not reuse or reset a retained database. SQL tests are excluded from normal CI. Browser tests simulate responses and do not establish SQL persistence. The backend guide records earlier SQL evidence.
