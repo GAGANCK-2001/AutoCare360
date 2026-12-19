@@ -56,3 +56,16 @@ The future module policies above still require module-specific authorization dec
 - Prevent removal or demotion of the last active tenant admin in a concurrency-safe transaction. Require recent reauthentication and, for external production, MFA for privileged grants and administrator-assisted recovery. Recovery of a privileged account uses an independently approved process. Decide whether appointing another administrator requires a second approver. If needed, use a dedicated grant policy narrower than `users.assign_role`.
 - Default unknown roles and permissions to deny. Revoke affected sessions when role assignments or critical permissions change. Invalidate all affected account versions if a role's grants change. Audit each grant and recovery operation. The business owner approves role changes and nominates reviewers for periodic audit.
 - Verify each allow and deny decision with table-driven policy tests. Use two tenants to verify that even a tenant administrator with the correct permission cannot query or change another tenant's records. [Microsoft policy authorization](https://learn.microsoft.com/en-us/aspnet/core/security/authorization/policies?view=aspnetcore-10.0) · [OWASP Authorization](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html)
+
+
+## AC-006A proposed Repair Order permissions
+
+These grants are proposals for owner approval. No policy or endpoint is enabled by this document. All grants require an active tenant session and tenant-scoped resource access.
+
+| Permission | Administrator | Workshop Manager | Service Advisor | Technician | Claims Officer | Inventory Manager | Accountant |
+|---|---|---|---|---|---|---|---|
+| repair-orders.read | Yes | Yes | Yes | No | No | No | No |
+| repair-orders.convert | Yes | Yes | Yes | No | No | No | No |
+| repair-orders.write | Yes | Yes | Yes | No | No | No | No |
+
+Technician access requires an assignment model and field-level review. Order deletion, execution transitions and approval permissions remain deferred. Conversion also requires the source to be in the active tenant and CheckedIn.
