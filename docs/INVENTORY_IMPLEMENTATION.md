@@ -1,6 +1,6 @@
 # AC-009B — Inventory API and persistence
 
-The first-release project baseline is implemented as a quantity-only foundation. See the [requirements](INVENTORY_MANAGEMENT_REQUIREMENTS.md), [architecture](INVENTORY_MANAGEMENT_ARCHITECTURE.md) and [decision brief](INVENTORY_DECISION_BRIEF.md). No inventory UI, purchasing, transfers, issue, return, valuation or accounting posting is provided.
+The first-release project baseline is implemented as a quantity-only foundation. See the [requirements](INVENTORY_MANAGEMENT_REQUIREMENTS.md), [architecture](INVENTORY_MANAGEMENT_ARCHITECTURE.md) and [decision brief](INVENTORY_DECISION_BRIEF.md). The authenticated workspace is described below. Purchasing, transfers, issue, return, valuation and accounting posting remain deferred.
 
 ## Access and scope
 
@@ -14,6 +14,8 @@ All writes require the authenticated session, named permission, CSRF header and 
 |---|---|---|
 | GET | /parts | inventory.read; pageNumber, pageSize, search |
 | GET | /location | inventory.read; default location |
+| GET | /orders | inventory.reserve; paginated minimal Open order lookup |
+| GET | /reservations | inventory.reserve; paginated location reservations |
 | GET | /balances | inventory.read; pageNumber, pageSize |
 | GET | /movements | inventory.history; pageNumber, pageSize |
 | GET | /adjustments | inventory.history; pageNumber, pageSize |
@@ -53,3 +55,18 @@ The application contract avoids EF types. The repository scopes queries by tenan
 ## Remaining decisions
 
 Issue and return await an authorized work-execution trigger. Location custody, emergency approval coverage, thresholds, SKU/unit policy, retention, disclosure, legal/privacy review, tax and valuation remain open. No legal, tax or accounting compliance is asserted. Production employee access remains gated by the existing release process.
+
+## AC-009C Angular workspace
+
+Open Inventory with `inventory.read`. Inventory Managers can register parts, record receipts and request corrections. Both inventory and workshop managers can reserve and release stock. A Workshop Manager with `inventory.adjust-approve` can approve a different employee's request. The server rechecks permissions and versions. Catalog editing is unavailable because the API only supports registration.
+
+The workspace uses the default location and displays server-provided quantities. The minimal order and reservation lookups require `inventory.reserve` and expose only same-tenant Open orders or location reservations. No general Repair Order permissions are granted. Receipt references are limited to 100 characters. Corrections require a reason and balance version. Failed submissions retain input and identical retries retain their idempotency key. Refresh after a conflict to obtain a current version.
+
+The screenshots use synthetic intercepted responses.
+
+![Inventory parts](screenshots/ac-009c/parts.png)
+![Inventory adjustments](screenshots/ac-009c/adjustments.png)
+
+Run `npm run test:ci`, `npm run test:e2e` and `npm run build` from `src/AutoCare360.Web`. Browser tests are simulated and do not establish SQL persistence. The existing guarded SQL harness remains opt-in. Dedicated Inventory regression expansion is deferred to AC-009D.
+
+The typed service bootstraps CSRF before mutations. RxJS switchMap cancels obsolete reads and identity changes clear the workspace. Row versions protect against stale writes; idempotency keys protect uncertain retries. Authorization remains authoritative on the server.

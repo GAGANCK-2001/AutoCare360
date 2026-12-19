@@ -1,0 +1,109 @@
+<section aria-labelledby="stock-title">
+  <div class="heading"><div><h1 id="stock-title">Inventory</h1><p>Parts, stock balances and movement approvals</p></div>
+    <button type="button" (click)="refresh()" [disabled]="busy()">Refresh</button></div>
+  @if (location(); as l) { <p class="muted">Default location · {{ l.id }} · Workshop {{ l.workshopId }}</p> }
+  @else { <p class="muted">The default location is created with the first part.</p> }
+  <nav class="tabs" aria-label="Inventory views">
+    <button type="button" [attr.aria-pressed]="tab() === 'parts'" (click)="select('parts')">Parts</button>
+    <button type="button" [attr.aria-pressed]="tab() === 'balances'" (click)="select('balances')">Balances</button>
+    @if (can('reserve')) { <button type="button" [attr.aria-pressed]="tab() === 'reservations'" (click)="select('reservations')">Reservations</button> }
+    @if (can('history')) {
+      <button type="button" [attr.aria-pressed]="tab() === 'adjustments'" (click)="select('adjustments')">Adjustments</button>
+      <button type="button" [attr.aria-pressed]="tab() === 'movements'" (click)="select('movements')">Movement history</button>
+    }
+  </nav>
+  @if (notice()) { <p class="success" role="status">{{ notice() }}</p> }
+  @if (mode(); as m) {
+    <section class="panel workspace-body editor" aria-labelledby="stock-form-title">
+      <h2 id="stock-form-title">{{ m === 'part' ? 'Register part' : m === 'receipt' ? 'Record receipt' : m === 'reserve' ? 'Reserve stock' : m === 'release' ? 'Release reservation' : m === 'adjust' ? 'Request adjustment' : 'Approve adjustment' }}</h2>
+      <form [formGroup]="form" (ngSubmit)="save()">
+        <div class="field-grid">
+          @if (m === 'part') {
+            <label>SKU * <input formControlName="sku" maxlength="64" required></label>
+            <label>Description * <input formControlName="description" maxlength="200" required></label>
+            <label>Base unit * <input formControlName="unit" maxlength="32" required></label>
+          }
+          @if (m === 'receipt') {
+            <label>Part * <select formControlName="partId" required><option value="">Select part</option>
+              @for (p of partChoices(); track p.id) { <option [value]="p.id">{{ p.sku }} · {{ p.description }} ({{ p.unit }})</option> }
+            </select></label>
+            <button type="button" [disabled]="partPage() <= 1" (click)="loadParts(partPage()-1)">Previous parts</button>
+            <button type="button" [disabled]="partChoices().length < 10" (click)="loadParts(partPage()+1)">Next parts</button>
+            <label>Internal delivery reference * <input formControlName="reference" maxlength="100" required></label>
+          }
+          @if (m === 'reserve') {
+            <label>Open repair order * <select formControlName="orderId" required><option value="">Select order</option>
+              @for (o of orders(); track o.id) { <option [value]="o.id">{{ o.orderNumber }}</option> }
+            </select></label>
+            <button type="button" [disabled]="orderPage() <= 1" (click)="loadOrders(orderPage()-1)">Previous orders</button>
+            <button type="button" [disabled]="orders().length < 10" (click)="loadOrders(orderPage()+1)">Next orders</button>
+          }
+          @if (m === 'receipt' || m === 'reserve' || m === 'adjust') {
+            <label>Quantity * <input type="number" step="0.0001" formControlName="quantity" required></label>
+          }
+          @if (m === 'adjust') {
+            <label>Reason * <textarea formControlName="reason" maxlength="500" required></textarea></label>
+            <label><input type="checkbox" formControlName="damaged"> Adjust damaged stock</label>
+            <p class="muted">Use a negative quantity for a write-off. A different manager must approve the request.</p>
+          }
+          @if (m === 'release' || m === 'approve') { <p>Confirm this action for {{ target()?.id }}.</p> }
+        </div>
+        @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+        <div class="toolbar"><button class="primary" type="submit" [disabled]="busy() || (!location() && m !== 'part')">Confirm</button>
+          <button type="button" [disabled]="busy()" (click)="cancel()">Cancel</button></div>
+      </form>
+    </section>
+  }
+  <section class="panel workspace-body">
+    <div class="toolbar">
+      @if (tab() === 'parts' && can('catalog')) { <button class="primary" type="button" (click)="start('part')">Register part</button> }
+      @if ((tab() === 'parts' || tab() === 'balances') && can('receive') && location()) { <button type="button" (click)="start('receipt')">Record receipt</button> }
+    </div>
+    @if (tab() === 'parts') {
+      <form class="toolbar" (ngSubmit)="applySearch()"><label>Search parts <input [formControl]="search" maxlength="200"></label><button type="submit">Search</button>
+        <button type="button" (click)="clearSearch()">Reset</button></form>
+    }
+    @if (loading()) { <p role="status">Loading inventory…</p> }
+    @else if (error()) { <p class="error" role="alert">{{ error() }} <button type="button" (click)="refresh()">Retry</button></p> }
+    @else if (!total()) { <p role="status">No inventory records found.</p> }
+    @else {
+      <div class="scroll" tabindex="0" role="region" aria-label="Inventory records">
+        <table>
+          @switch (tab()) {
+            @case ('parts') {
+              <thead><tr><th>SKU</th><th>Description</th><th>Unit</th></tr></thead>
+              <tbody>@for (p of parts(); track p.id) { <tr><td>{{ p.sku }}</td><td>{{ p.description }}</td><td>{{ p.unit }}</td></tr> }</tbody>
+            }
+            @case ('balances') {
+              <thead><tr><th>Part ID</th><th>On hand</th><th>Reserved</th><th>Damaged</th><th>Available</th><th>Actions</th></tr></thead>
+              <tbody>@for (b of balances(); track b.id) { <tr><td>{{ b.partId }}</td><td>{{ b.onHand | number:'1.0-4' }}</td>
+                <td>{{ b.reserved | number:'1.0-4' }}</td><td>{{ b.damaged | number:'1.0-4' }}</td><td>{{ b.available | number:'1.0-4' }}</td>
+                <td class="toolbar">@if (can('reserve') && b.available > 0) { <button type="button" (click)="start('reserve',b)">Reserve</button> }
+                  @if (can('adjust')) { <button type="button" (click)="start('adjust',b)">Request adjustment</button> }</td></tr> }</tbody>
+            }
+            @case ('reservations') {
+              <thead><tr><th>Order</th><th>Balance</th><th>Quantity</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody>@for (r of reservations(); track r.id) { <tr><td>{{ r.orderId }}</td><td>{{ r.balanceId }}</td><td>{{ r.quantity | number:'1.0-4' }}</td>
+                <td>{{ r.released ? 'Released' : 'Reserved' }}</td><td>@if (!r.released) { <button type="button" (click)="start('release',r)">Release</button> }</td></tr> }</tbody>
+            }
+            @case ('adjustments') {
+              <thead><tr><th>Balance</th><th>Quantity</th><th>Reason</th><th>Requested</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody>@for (a of adjustments(); track a.id) { <tr><td>{{ a.balanceId }}</td><td>{{ a.delta | number:'1.0-4' }} {{ a.damaged ? '(damaged)' : '' }}</td>
+                <td>{{ a.reason }}</td><td>{{ a.requestedAtUtc | date:'short':'UTC' }} UTC</td><td>{{ a.approvedBy ? 'Approved' : 'Pending' }}</td>
+                <td>@if (!a.approvedBy && can('adjust-approve') && a.requestedBy !== auth.employee()?.userId) {
+                  <button type="button" (click)="start('approve',a)">Approve</button>
+                } @else if (!a.approvedBy && a.requestedBy === auth.employee()?.userId) { Different approver required }</td></tr> }</tbody>
+            }
+            @case ('movements') {
+              <thead><tr><th>Balance</th><th>Type</th><th>Quantity</th><th>Time</th><th>Reference</th></tr></thead>
+              <tbody>@for (m of movements(); track m.id) { <tr><td>{{ m.balanceId }}</td><td>{{ m.kind }}</td><td>{{ m.quantity | number:'1.0-4' }}</td>
+                <td>{{ m.atUtc | date:'short':'UTC' }} UTC</td><td>{{ m.reference || '—' }}</td></tr> }</tbody>
+            }
+          }
+        </table>
+      </div>
+    }
+    <div class="toolbar"><button type="button" [disabled]="page() <= 1 || loading()" (click)="load(page()-1)">Previous</button>
+      <span>Page {{ page() }} · {{ total() }} records</span><button type="button" [disabled]="page()*10 >= total() || loading()" (click)="load(page()+1)">Next</button></div>
+  </section>
+</section>

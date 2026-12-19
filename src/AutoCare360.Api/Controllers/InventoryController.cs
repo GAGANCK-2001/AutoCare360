@@ -40,6 +40,14 @@ public sealed class InventoryController(StockService service, IStockRepository r
     public async Task<ActionResult<StockPage<StockAdjustmentDto>>> Adjustments(int pageNumber=1, int pageSize=10, CancellationToken ct=default)
     { StockService.Page(pageNumber,pageSize); return Ok(await repository.AdjustmentsAsync(pageNumber,pageSize,ct)); }
 
+    [Authorize(Policy="inventory.reserve")]
+    [HttpGet("orders")]
+    public async Task<ActionResult<StockPage<StockOrderDto>>> Orders(int pageNumber=1, int pageSize=10, CancellationToken ct=default)
+    { StockService.Page(pageNumber,pageSize); return Ok(await repository.OrdersAsync(pageNumber,pageSize,ct)); }
+    [Authorize(Policy="inventory.reserve")]
+    [HttpGet("reservations")]
+    public async Task<ActionResult<StockPage<StockReservationDto>>> Reservations(int pageNumber=1, int pageSize=10, CancellationToken ct=default)
+    { StockService.Page(pageNumber,pageSize); return Ok(await repository.ReservationsAsync(pageNumber,pageSize,ct)); }
     private async Task<ActionResult<StockResult>> Execute(StockCommand command, CancellationToken ct) =>
         Ok(await service.ExecuteAsync(command,ct));
     [OperationalWrite("inventory.catalog")]

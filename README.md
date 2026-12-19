@@ -219,3 +219,7 @@ See the [AC-009A requirements](docs/INVENTORY_MANAGEMENT_REQUIREMENTS.md), [arch
 ### Inventory backend
 
 See the [AC-009B implementation guide](docs/INVENTORY_IMPLEMENTATION.md) for the quantity-only API, permissions, migration risks and guarded SQL tests.
+
+### Inventory workspace
+
+See the [AC-009C Inventory guide](docs/INVENTORY_IMPLEMENTATION.md#ac-009c-angular-workspace) for workflows, synthetic screenshots and limitations.
