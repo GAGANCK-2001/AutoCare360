@@ -10,6 +10,10 @@ Customer → Vehicle → Service Request → Inspection → Estimate → Approva
 
 See the [backend implementation and guarded SQL validation](docs/SERVICE_REQUEST_IMPLEMENTATION.md) and [project assumptions](docs/SERVICE_REQUEST_REQUIREMENTS.md).
 
+## Repair Order conversion design
+
+See the [proposed requirements](docs/REPAIR_ORDER_CONVERSION_REQUIREMENTS.md) and [architecture](docs/REPAIR_ORDER_CONVERSION_ARCHITECTURE.md).
+
 ## Architecture
 
 The project starts as a modular monolith so the core domain and engineering fundamentals can be developed first. Distributed components will be introduced incrementally where they provide a real architectural benefit.
