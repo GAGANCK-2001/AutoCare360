@@ -1,14 +1,14 @@
 # AC-008A — Insurance Claims Management requirements
 
-**Recommended, pending owner approval.** All Claims rules, permissions, routes and models remain proposals. See the [decision brief](CLAIMS_DECISION_BRIEF.md), [architecture](CLAIMS_MANAGEMENT_ARCHITECTURE.md) and [permission matrix](AUTHORIZATION_MATRIX.md#ac-008a-proposed-claims-permissions). AC-008B is pending owner approval of the baseline.
+**First-release project workflow approved for AC-008B.** Legal and operational decisions remain open. See the [decision brief](CLAIMS_DECISION_BRIEF.md), [architecture](CLAIMS_MANAGEMENT_ARCHITECTURE.md) and [permission matrix](AUTHORIZATION_MATRIX.md#ac-008a-proposed-claims-permissions). See the [implementation](CLAIMS_IMPLEMENTATION.md) for delivered scope.
 
 ## Current boundary
 
-`Domain/Claims/Claim.cs` is a minimal class with customer ID, vehicle ID, positive claimed amount and a Submitted default. It has no tenant ownership, order or estimate reference, currency, insurer, evidence, transitions or concurrency protection. No Claims controller, repository, EF mapping or Angular workspace was found. Its enum is not an approved lifecycle. Review its evolution and inventory any legacy data before persistence.
+`Domain/Claims/Claim.cs` is a minimal class with customer ID, vehicle ID, positive claimed amount and a Submitted default. It has no tenant ownership, order or estimate reference, currency, insurer, evidence, transitions or concurrency protection. The legacy class remains unmapped. AC-008B adds a separate Claims controller, repository and EF mapping. Angular Claims remains deferred. Its enum is not an approved lifecycle. Review its evolution and inventory any legacy data before persistence.
 
 Service Requests convert from CheckedIn to Converted into an Open Repair Order. Orders currently support conversion and reads only. Estimates are tenant-scoped per order, with sequential revisions, server pricing and recorded customer decisions. Customer approval is not insurer approval, permission to repair, payment or an invoice. Operational authentication remains gated for production.
 
-## Recommended workflow
+## First-release workflow
 
 1. A Claims Officer or Workshop Manager manually creates one draft for an Open same-tenant order and its current Approved estimate revision. Derive customer and vehicle from the order. Capture a factual incident summary and date, insurer reference and only necessary policy information.
 2. Staff independently verify customer disclosure consent outside the app. Record recipient, scope, method, verified UTC time and controlled evidence reference for the exact revision. Submit records the disclosure event; the app sends nothing.
@@ -18,7 +18,7 @@ Service Requests convert from CheckedIn to Converted into an Open Repair Order. 
 
 ## Decision register
 
-| Topic | Recommended, pending owner approval | Unresolved |
+| Topic | Approved project default | Unresolved |
 |---|---|---|
 | Eligibility and multiplicity | One claim per Open order, including closed claims; require current Approved estimate revision. | Unpriced incidents, multiple insurers and split claims. |
 | Roles | Claims Officer and Workshop Manager manage drafts and submissions; manager independently reviews and closes; both record verified responses. | Assignment limits, independent review and monetary limits. |
@@ -29,7 +29,7 @@ Service Requests convert from CheckedIn to Converted into an Open Repair Order. 
 | Retention | No user hard delete. Restricted history and operator-led disposition after approved review. | Legal periods, holds, erasure, backups and external evidence disposal. |
 | Communications | Manual external communication; in-app status only. | Insurer contracts, portals, notifications and delivery evidence. |
 
-The [brief](CLAIMS_DECISION_BRIEF.md) explains rationale, design impact and risks for each decision. These proposals do not establish legal or insurer requirements.
+The [brief](CLAIMS_DECISION_BRIEF.md) explains rationale, design impact and risks for each decision. These project defaults do not establish legal or insurer requirements.
 
 ## Validation and acceptance proposals
 
