@@ -1,3 +1,4 @@
+using AutoCare360.Application.Estimates;
 using AutoCare360.Api.Errors;
 using AutoCare360.Api.Security;
 using AutoCare360.Application.Users;
@@ -44,6 +45,9 @@ builder.Services.AddScoped<IServiceRequestRepository, ServiceRequestRepository>(
 builder.Services.AddScoped<ServiceRequestService>();
 builder.Services.AddScoped<IRepairOrderRepository, RepairOrderRepository>();
 builder.Services.AddScoped<RepairOrderService>();
+builder.Services.AddScoped<IEstimateRepository, EstimateRepository>();
+builder.Services.AddScoped<EstimateService>();
+builder.Services.AddSingleton<IEstimatePricingPolicies, ConfigurationEstimatePricingPolicies>();
 builder.Services.AddScoped<ICurrentActor, SessionActor>();
 
 builder.Services.AddScoped<IAccountStore, AccountStore>();

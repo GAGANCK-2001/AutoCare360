@@ -11,9 +11,9 @@ namespace AutoCare360.Domain.Tests;
 public sealed class TenantAuthorizationTests
 {
     [Theory]
-    [InlineData("administrator", "workspace.read,account.self,customers.read,customers.write,customers.delete,vehicles.read,vehicles.write,vehicles.delete,users.read,users.manage,users.assign_role,users.recover,service-requests.read,service-requests.write,service-requests.schedule,service-requests.check-in,service-requests.cancel,repair-orders.read,repair-orders.convert")]
-    [InlineData("workshop-manager", "workspace.read,account.self,customers.read,customers.write,vehicles.read,vehicles.write,service-requests.read,service-requests.write,service-requests.schedule,service-requests.check-in,service-requests.cancel,repair-orders.read,repair-orders.convert")]
-    [InlineData("service-advisor", "workspace.read,account.self,customers.read,customers.write,vehicles.read,vehicles.write,service-requests.read,service-requests.write,service-requests.schedule,service-requests.check-in,service-requests.cancel,repair-orders.read,repair-orders.convert")]
+    [InlineData("administrator", "workspace.read,account.self,customers.read,customers.write,customers.delete,vehicles.read,vehicles.write,vehicles.delete,users.read,users.manage,users.assign_role,users.recover,service-requests.read,service-requests.write,service-requests.schedule,service-requests.check-in,service-requests.cancel,repair-orders.read,repair-orders.convert,estimates.read,estimates.draft,estimates.submit,estimates.decide,estimates.cancel")]
+    [InlineData("workshop-manager", "workspace.read,account.self,customers.read,customers.write,vehicles.read,vehicles.write,service-requests.read,service-requests.write,service-requests.schedule,service-requests.check-in,service-requests.cancel,repair-orders.read,repair-orders.convert,estimates.read,estimates.draft,estimates.submit,estimates.decide,estimates.cancel")]
+    [InlineData("service-advisor", "workspace.read,account.self,customers.read,customers.write,vehicles.read,vehicles.write,service-requests.read,service-requests.write,service-requests.schedule,service-requests.check-in,service-requests.cancel,repair-orders.read,repair-orders.convert,estimates.read,estimates.draft,estimates.submit")]
     [InlineData("technician", "workspace.read,account.self")]
     [InlineData("claims-officer", "workspace.read,account.self")]
     [InlineData("inventory-manager", "workspace.read,account.self")]
