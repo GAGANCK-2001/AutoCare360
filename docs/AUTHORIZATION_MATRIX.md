@@ -76,7 +76,7 @@ The API now enforces repair-orders.read and repair-orders.convert for Administra
 
 ## AC-007A proposed estimate permissions
 
-These are unapproved proposals. No policies or grants are registered by this design story. The roles below apply only within the active tenant and require an active session. Unknown permissions are denied.
+These are recommended, pending owner approval. No policies or grants are registered by this design story. The roles below apply only within the active tenant and require an active session. Unknown permissions are denied.
 
 | Proposed permission | Administrator | Workshop Manager | Service Advisor | Technician | Claims Officer | Inventory Manager | Accountant |
 |---|---|---|---|---|---|---|---|
@@ -86,4 +86,4 @@ These are unapproved proposals. No policies or grants are registered by this des
 | estimates.decide | Yes | Yes | No | No | No | No | No |
 | estimates.cancel | Yes | Yes | No | No | No | No | No |
 
-Draft includes revision creation. Decide covers recording verified approval or decline, subject to owner approval of evidence, monetary limits and separation of duties. Cancel authority and treatment of approved revisions remain open. Technicians need an assignment and field-access policy, customers need an authenticated consent channel, and insurers need a separate data-sharing model. No grants are proposed for those channels in the first release. See [requirements](ESTIMATE_MANAGEMENT_REQUIREMENTS.md) and [architecture](ESTIMATE_MANAGEMENT_ARCHITECTURE.md).
+Draft includes revision creation and replacement supplements. Submit freezes the revision. Decide records independently verified customer acceptance or decline, subject to owner approval of evidence, monetary limits and separation of duties. Cancel authority and treatment of approved revisions remain open. Technicians need an assignment and field-access policy, customers need an authenticated consent channel, and insurers need a separate data-sharing model. No grants are proposed for those channels in the first release. See [requirements](ESTIMATE_MANAGEMENT_REQUIREMENTS.md) and [architecture](ESTIMATE_MANAGEMENT_ARCHITECTURE.md).
