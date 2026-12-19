@@ -1,0 +1,135 @@
+<section aria-labelledby="claims-title">
+  <div class="heading"><div><h1 id="claims-title">Claims</h1><p>Manage claim submissions and verified insurer decisions.</p></div>
+    <div class="toolbar">
+      @if (selected() || mode() !== 'view') { <button type="button" [disabled]="busy()" (click)="all()">All claims</button> }
+      @if (!selected() && mode() === 'view' && auth.can('claims.create')) { <button class="primary" type="button" (click)="start('create')">Create claim</button> }
+      <button type="button" [disabled]="busy()" (click)="refresh()">Refresh</button>
+    </div>
+  </div>
+  @if (notice()) { <div class="success" role="status">{{ notice() }} <button type="button" (click)="notice.set('')">Dismiss</button></div> }
+  @if (loading()) { <p class="state" role="status">Loading claims…</p> }
+  @else if (error()) { <div class="error" role="alert">{{ error() }} <button type="button" (click)="retryLoad()">Retry</button></div> }
+  @if (mode() === 'create') {
+    <section class="panel workspace-body" aria-labelledby="eligible-title">
+      <h2 id="eligible-title">Eligible repair orders</h2>
+      <p class="muted">Only open orders with a current approved estimate and no existing claim are eligible.</p>
+      @if (!loading() && !error() && !orders().length) { <p role="status">No eligible orders on this page.</p> }
+      <div class="choices">
+        @for (o of orders(); track o.repairOrderId) {
+          <button type="button" [attr.aria-pressed]="order()?.repairOrderId === o.repairOrderId" (click)="choose(o)">
+            {{ o.orderNumber }} · {{ o.currency }} {{ o.amount | number:'1.2-4' }} · Revision {{ o.revisionId }}
+          </button>
+        }
+      </div>
+      <div class="toolbar"><button type="button" [disabled]="eligiblePage() <= 1 || loading()" (click)="eligibleNext(eligiblePage() - 1)">Previous orders</button>
+        <span>Page {{ eligiblePage() }}</span>
+        <button type="button" [disabled]="orders().length < 10 || loading()" (click)="eligibleNext(eligiblePage() + 1)">Next orders</button></div>
+    </section>
+  }
+  @if (mode() !== 'create' && selected(); as c) {
+    <section class="panel workspace-body">
+      <div class="table-heading"><h2>{{ c.claimNumber }}</h2><span class="pill">{{ c.status }}</span></div>
+      <dl><dt>Repair order</dt><dd>{{ c.repairOrderId }}</dd><dt>Estimate</dt><dd>{{ c.estimateId }}</dd>
+        <dt>Exact revision</dt><dd>{{ c.revisionId }}</dd><dt>Incident</dt><dd>{{ c.incidentDate }} · {{ c.summary }}</dd>
+        <dt>Insurer reference</dt><dd>{{ c.insurer }}</dd>
+        @if (!c.submissions.length) { <dt>Requested amount</dt><dd>Available after submission</dd> }
+        @if (c.submissions.length) { <dt>Latest requested amount</dt><dd>{{ c.submissions[c.submissions.length - 1].currency }} {{ c.submissions[c.submissions.length - 1].amount | number:'1.2-4' }}</dd> }
+      </dl>
+      @if (mode() === 'view') {
+        <div class="toolbar">
+          @if (allowed('draft')) { <button type="button" (click)="start('draft')">Edit draft</button> }
+          @if (allowed('submit')) { <button class="primary" type="button" (click)="start('submit')">Submit claim</button> }
+          @if (allowed('amend')) { <button type="button" (click)="start('amend')">Replacement submission</button> }
+          @if (allowed('review')) { <button class="primary" type="button" (click)="start('review')">Record independent review</button> }
+          @if (c.status === 'Submitted' && c.submittedById === auth.employee()?.userId) { <span class="muted">A different manager must review this submission.</span> }
+          @if (allowed('approve')) { <button type="button" (click)="start('approve')">Record full approval</button>
+            <button type="button" (click)="start('reject')">Record rejection</button> }
+          @if (allowed('close')) { <button type="button" (click)="start('close')">Close claim</button> }
+        </div>
+      }
+      <h2>Submissions</h2>
+      @if (!c.submissions.length) { <p class="muted">No submissions yet.</p> }
+      <ul>@for (s of c.submissions; track s.id) {
+        <li><strong>Submission {{ s.sequence }}</strong> · {{ s.currency }} {{ s.amount | number:'1.2-4' }}
+          <br>Estimate {{ s.estimateId }} · Revision {{ s.revisionId }}
+          <br>Recipient {{ s.recipient }} · Scope {{ s.scope }} · {{ s.method }}
+          <br>Verified {{ s.verifiedAtUtc | date:'medium':'UTC' }} UTC
+          <br>Submitted {{ s.submittedAtUtc | date:'medium':'UTC' }} UTC · Employee {{ s.submittedById }}</li>
+      }</ul>
+      <h2>Decisions</h2>
+      @if (!c.decisions.length) { <p class="muted">No insurer decisions recorded.</p> }
+      <ul>@for (d of c.decisions; track d.submissionId) {
+        <li>{{ d.outcome }} · {{ d.currency }} {{ d.amount | number:'1.2-4' }} · Submission {{ d.submissionId }}
+          <br>{{ d.decidedAtUtc | date:'medium':'UTC' }} UTC · Employee {{ d.actorId }} @if (d.reason) { · {{ d.reason }} }</li>
+      }</ul>
+      <h2>Audit history</h2>
+      <ul>@for (h of c.history; track h.sequence) {
+        <li>{{ h.action }} · {{ h.atUtc | date:'medium':'UTC' }} UTC · Employee {{ h.actorId }} @if (h.reason) { · {{ h.reason }} }</li>
+      }</ul>
+    </section>
+  } @else if (mode() === 'view' && !loading() && !error() && page(); as p) {
+    <section class="panel"><div class="table-heading"><h2>Claim records</h2><span>{{ p.totalCount }} total</span></div>
+      @if (!p.items.length) { <p class="state" role="status">No claims found.</p> }
+      @else {
+        <div class="scroll" tabindex="0" role="region" aria-label="Claims table"><table>
+          <thead><tr><th>Claim</th><th>Status</th><th>Insurer</th><th>Incident date</th><th>Order</th></tr></thead>
+          <tbody>@for (c of p.items; track c.id) {
+            <tr><td><button type="button" (click)="open(c.id)">{{ c.claimNumber }}</button></td><td><span class="pill">{{ c.status }}</span></td>
+              <td>{{ c.insurer }}</td><td>{{ c.incidentDate }}</td><td>{{ c.repairOrderId }}</td></tr>
+          }</tbody></table></div>
+      }
+      <div class="pager"><span>Page {{ p.pageNumber }} of {{ p.totalPages || 1 }}</span><div>
+        <button type="button" [disabled]="p.pageNumber <= 1" (click)="listPage(p.pageNumber - 1)">Previous</button>
+        <button type="button" [disabled]="p.pageNumber >= p.totalPages" (click)="listPage(p.pageNumber + 1)">Next</button></div></div>
+    </section>
+  }
+  @if (mode() === 'create' || mode() === 'draft') {
+    <section class="panel workspace-body editor"><h2>{{ mode() === 'create' ? 'Create claim' : 'Edit draft' }}</h2>
+      <form [formGroup]="intake" (ngSubmit)="save()">
+        <div class="field-grid">
+          @if (mode() === 'draft') { <label>Approved revision ID * <input formControlName="revisionId" required></label> }
+          <label>Incident summary * <textarea formControlName="summary" maxlength="500" required></textarea></label>
+          <label>Incident date * <input type="date" formControlName="incidentDate" [max]="today" required></label>
+          <label>Insurer reference * <input formControlName="insurer" maxlength="100" required></label>
+        </div>
+        <div class="toolbar"><button class="primary" type="submit" [disabled]="busy()">Save draft</button>
+          <button type="button" [disabled]="busy()" (click)="cancel()">Cancel</button></div>
+      </form>
+    </section>
+  }
+  @if (mode() === 'submit' || mode() === 'amend') {
+    <section class="panel workspace-body editor"><h2>{{ mode() === 'submit' ? 'Submit claim' : 'Replacement submission' }}</h2>
+      <p class="muted">Record independently verified disclosure consent for the exact approved revision. Verification and legal sufficiency are established outside this application.</p>
+      <form [formGroup]="consent" (ngSubmit)="save()">
+        <div class="field-grid">
+          @if (mode() === 'amend') { <label>Current approved revision ID * <input formControlName="revisionId" required></label> }
+          @else { <p>Revision {{ consent.controls.revisionId.value }}</p> }
+          <label>Controlled evidence reference * <input formControlName="reference" maxlength="100" required></label>
+          <label>Verification method * <select formControlName="method"><option value="InPerson">In person</option><option value="Phone">Phone</option><option value="Written">Written</option></select></label>
+          <label>Verified at (local time) * <input type="datetime-local" step="1" formControlName="verifiedAt" required></label>
+        </div>
+        <label class="check"><input type="checkbox" formControlName="verified"> I independently verified disclosure consent for this insurer and revision.</label>
+        <div class="toolbar"><button class="primary" type="submit" [disabled]="busy()">Record submission</button>
+          <button type="button" [disabled]="busy()" (click)="cancel()">Cancel</button></div>
+      </form>
+    </section>
+  }
+  @if (mode() === 'review' || mode() === 'approve' || mode() === 'reject' || mode() === 'close') {
+    <section class="panel workspace-body editor"><h2>{{ mode() === 'review' ? 'Confirm independent review' : mode() === 'close' ? 'Close claim' : 'Record insurer decision' }}</h2>
+      @if (mode() === 'review') {
+        <p>Confirm you independently reviewed the current submission.</p>
+        <div class="toolbar"><button class="primary" type="button" [disabled]="busy()" (click)="save()">Confirm review</button><button type="button" (click)="cancel()">Cancel</button></div>
+      } @else {
+        <form [formGroup]="decision" (ngSubmit)="save()">
+          <div class="field-grid">
+            @if (mode() !== 'close') { <label>Insurer evidence reference * <input formControlName="reference" maxlength="100" required></label> }
+            @if (mode() !== 'approve') { <label>Reason * <textarea formControlName="reason" maxlength="500" required></textarea></label> }
+          </div>
+          <div class="toolbar"><button class="primary" type="submit" [disabled]="busy()">Confirm {{ mode() === 'close' ? 'closure' : 'decision' }}</button>
+            <button type="button" [disabled]="busy()" (click)="cancel()">Cancel</button></div>
+        </form>
+      }
+    </section>
+  }
+  @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+</section>

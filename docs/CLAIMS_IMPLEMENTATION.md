@@ -33,7 +33,7 @@ The additive migration creates six Claims tables and an alternate key on Estimat
 
 Run `dotnet test src/AutoCare360.sln -c Release` and `dotnet ef migrations has-pending-model-changes --project src/AutoCare360.Infrastructure --startup-project src/AutoCare360.Api --configuration Release`. After a Release build, opt in to SQL validation with `dotnet run --project tests/Integration/Claims/Claims.Validation.csproj -c Release -- --create-fresh`. The harness requires local SQLEXPRESS Windows authentication, creates a GUID-named catalog only after verifying absence, checks the live API SQL session and retains the database. It never resets or deletes a catalog. A failed run may leave a partial isolated catalog for inspection.
 
-The SQL harness exercises actual HTTP, replay, independent review, decision races, replacement, persistence and rollback using synthetic data. Normal CI remains SQL independent. Existing Angular and browser suites are regression checks; there is no Claims UI yet. Run `npm run test:ci`, `npm run test:e2e` and `npm run build` in `src/AutoCare360.Web`.
+The SQL harness exercises actual HTTP, replay, independent review, decision races, replacement, persistence and rollback using synthetic data. Normal CI remains SQL independent. Existing Angular and browser suites are regression checks; the [Claims workspace](CLAIMS_WORKSPACE.md) uses intercepted synthetic responses for browser verification. Run `npm run test:ci`, `npm run test:e2e` and `npm run build` in `src/AutoCare360.Web`.
 
 ## Release gates and interview notes
 
