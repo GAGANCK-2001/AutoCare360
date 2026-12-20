@@ -1,0 +1,101 @@
+<section class="workspace-body">
+  <div class="heading"><div><h1>Billing and payments</h1><p class="muted">Invoice snapshots and recorded payments</p></div>
+    <div class="toolbar">
+      @if (selected() || mode() !== 'view') { <button type="button" (click)="all()">All invoices</button> }
+      <button type="button" [disabled]="busy()" (click)="retry()">Refresh</button>
+      @if (allowed('create')) { <button class="primary" type="button" [disabled]="busy()" (click)="start('create')">Prepare draft</button> }
+    </div>
+  </div>
+  @if (notice()) { <p role="status">{{ notice() }}</p> }
+  @if (loading()) { <p role="status">Loading billing records…</p> }
+  @if (error()) { <p role="alert">{{ error() }} <button type="button" (click)="retry()">Retry</button></p> }
+  @if (mode() === 'view') {
+    @if (selected(); as i) {
+      <section class="panel"><h2>{{ i.number || 'Invoice draft' }}</h2>
+        <p>Status: {{ i.state === 0 ? 'Draft' : 'Issued' }} · Order {{ i.snapshot.orderId }}</p>
+        <p>Estimate revision {{ i.snapshot.revisionId }} · Execution {{ i.snapshot.executionId }}</p>
+        <p>Authorization {{ i.snapshot.authorizationId }} · Inspection {{ i.snapshot.inspectionSequence }}</p>
+        <div class="scroll" tabindex="0" role="region" aria-label="Invoice source lines"><table>
+          <thead><tr><th>Source</th><th>Quantity</th><th>Rate</th><th>Discount</th><th>Net</th><th>Tax</th><th>Total</th></tr></thead>
+          <tbody>@for (line of i.snapshot.lines; track line.lineIndex) {
+            <tr><td>{{ line.price.type }} · {{ line.price.description }}<br>Task {{ line.taskId }}
+              @if (line.laborRecordId) { <br>Labor {{ line.laborRecordId }} }
+              @for (id of line.issueIds; track id) { <br>Issue {{ id }} }
+              @for (id of line.returnIds; track id) { <br>Return {{ id }} }
+            </td><td>{{ line.quantity }}</td><td>{{ line.price.unitRate }}</td><td>{{ line.price.discount }}</td>
+              <td>{{ line.price.net }}</td><td>{{ line.price.tax }}</td><td>{{ line.price.total }}</td></tr>
+          }</tbody></table></div>
+        <p>Net {{ i.snapshot.net }} · Tax {{ i.snapshot.tax }}</p>
+        <p><strong>Total {{ i.currency }} {{ i.total }} · Allocated {{ i.allocated }} · Outstanding {{ i.outstanding }}</strong></p>
+        <p>Pricing policy {{ i.snapshot.policy.version }} · {{ i.snapshot.policy.minorUnits }} minor units</p>
+        <div class="toolbar">
+          @if (allowed('refresh')) { <button type="button" (click)="start('refresh')">Refresh draft sources</button> }
+          @if (allowed('issue')) { <button class="primary" type="button" (click)="start('issue')">Issue invoice</button> }
+          @if (allowed('payment')) { <button class="primary" type="button" (click)="start('payment')">Record payment</button> }
+        </div>
+      </section>
+      @if (auth.can('payments.read')) {
+        <section class="panel"><h2>Payments</h2>
+          @if (!payments().length && !loading()) { <p>No recorded payments.</p> }
+          <ul>@for (p of payments(); track p.id) {
+            <li>{{ p.currency }} {{ p.amount }} · {{ p.method }} · {{ p.receivedAtUtc | date:'medium':'UTC' }} UTC
+              @if (p.reversed) { · Reversed }
+              @if (!p.reversed && allowed('reverse')) { <button type="button" (click)="start('reverse', p)">Reverse payment</button> }
+            </li>
+          }</ul>
+        </section>
+      }
+      <section class="panel"><h2>Audit history</h2><ul>@for (event of i.history; track $index) {
+        <li>{{ event.action }} · {{ event.atUtc | date:'medium':'UTC' }} UTC · Employee {{ event.actorId }}</li>
+      }</ul></section>
+    } @else if (page(); as p) {
+      <section class="panel"><h2>Invoices</h2><p>{{ p.totalCount }} total</p>
+        @if (!p.items.length) { <p>No invoices found.</p> }
+        @else { <div class="scroll" tabindex="0" role="region" aria-label="Invoices"><table>
+          <thead><tr><th>Invoice</th><th>Order</th><th>Status</th><th>Total</th><th>Outstanding</th></tr></thead>
+          <tbody>@for (i of p.items; track i.id) {
+            <tr><td><button type="button" (click)="open(i.id)">{{ i.number || 'Draft ' + i.id }}</button></td>
+              <td>{{ i.snapshot.orderId }}</td><td>{{ i.state === 0 ? 'Draft' : 'Issued' }}</td>
+              <td>{{ i.currency }} {{ i.total }}</td><td>{{ i.outstanding }}</td></tr>
+          }</tbody></table></div> }
+        <div class="toolbar"><button type="button" [disabled]="p.pageNumber <= 1" (click)="listPage(p.pageNumber - 1)">Previous</button>
+          <span>Page {{ p.pageNumber }}</span><button type="button" [disabled]="p.pageNumber * p.pageSize >= p.totalCount" (click)="listPage(p.pageNumber + 1)">Next</button></div>
+      </section>
+    }
+  } @else {
+    <section class="panel editor"><h2>{{ mode() === 'create' ? 'Prepare invoice draft' : mode() === 'issue' ? 'Confirm invoice issue' : mode() === 'refresh' ? 'Refresh draft sources' : mode() === 'payment' ? 'Record received payment' : 'Confirm payment reversal' }}</h2>
+      <form [formGroup]="form" (ngSubmit)="submit()">
+        @if (mode() === 'create') {
+          <p>Select an eligible order and its approved revision.</p>
+          @if (eligible(); as p) {
+            @if (!p.items.length) { <p>No eligible orders found.</p> }
+            <div class="choices">@for (o of p.items; track o.orderId) {
+              <label class="check"><input type="radio" name="order" [checked]="orderId() === o.orderId" (change)="orderId.set(o.orderId)">
+                Order {{ o.orderId }} · Revision {{ o.revisionId }}</label>
+            }</div>
+            <div class="toolbar"><button type="button" [disabled]="p.pageNumber <= 1" (click)="eligiblePage(p.pageNumber - 1)">Previous</button>
+              <span>Page {{ p.pageNumber }}</span><button type="button" [disabled]="p.pageNumber * p.pageSize >= p.totalCount" (click)="eligiblePage(p.pageNumber + 1)">Next</button></div>
+          }
+        }
+        @if (mode() === 'issue') { <p>Issue this invoice with the displayed financial snapshot? Issued invoices cannot be edited.</p> }
+        @if (mode() === 'refresh') { <p>Reload the draft from the current approved sources?</p> }
+        @if (mode() === 'payment') {
+          <p>Record an externally received payment. This does not charge a customer.</p>
+          <div class="field-grid">
+            <label>Amount ({{ selected()?.currency }}) * <input type="number" step="any" min="0.0001" formControlName="amount" required></label>
+            <label>Controlled reference * <input formControlName="reference" maxlength="100" required></label>
+            <label>Method <select formControlName="method"><option>Cash</option><option>BankTransfer</option><option>Other</option></select></label>
+            <label>Received time (local) * <input type="datetime-local" formControlName="received" required></label>
+          </div>
+        }
+        @if (mode() === 'reverse') {
+          <p>Reverse the full allocation for payment {{ paymentId() }}. A different employee must approve the reversal.</p>
+          <label>Reason * <textarea formControlName="reason" maxlength="500" required></textarea></label>
+        }
+        @if (formError()) { <p role="alert">{{ formError() }}</p> }
+        <div class="toolbar"><button class="primary" type="submit" [disabled]="busy() || (mode() === 'create' && !orderId())">Confirm {{ mode() === 'create' ? 'draft' : mode() }}</button>
+          <button type="button" [disabled]="busy()" (click)="cancel()">Cancel</button></div>
+      </form>
+    </section>
+  }
+</section>

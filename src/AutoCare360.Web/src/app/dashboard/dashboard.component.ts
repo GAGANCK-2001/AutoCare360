@@ -1,4 +1,5 @@
 import { WorkWorkspaceComponent } from '../work-execution/work-workspace.component';
+import { BillingWorkspaceComponent } from '../billing/billing-workspace.component';
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -22,12 +23,13 @@ const modules = [
   { label: 'Claims', path: '/claims', permission: 'claims.read' },
   { label: 'Work execution', path: '/work-executions', permission: 'work-execution.read' },
   { label: 'Inventory', path: '/inventory', permission: 'inventory.read' },
+  { label: 'Billing', path: '/billing', permission: 'billing.read' },
   { label: 'Account', path: '/account', permission: 'account.self' },
 ];
 
 @Component({
   selector: 'app-dashboard',
-  imports: [WorkWorkspaceComponent, DatePipe, RouterLink, InventoryWorkspaceComponent, ClaimsWorkspaceComponent, AccountComponent, CustomersComponent, VehiclesComponent, ServiceRequestsComponent, RepairOrdersComponent, EstimateWorkspaceComponent],
+  imports: [BillingWorkspaceComponent, WorkWorkspaceComponent, DatePipe, RouterLink, InventoryWorkspaceComponent, ClaimsWorkspaceComponent, AccountComponent, CustomersComponent, VehiclesComponent, ServiceRequestsComponent, RepairOrdersComponent, EstimateWorkspaceComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
 })
