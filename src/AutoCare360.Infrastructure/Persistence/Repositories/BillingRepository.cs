@@ -150,6 +150,8 @@ public sealed class BillingRepository(AutoCare360DbContext db, ICurrentTenant te
                     db.Add(payment); db.Add(new BillingEvent(T, invoice.Id, actor, "payment", now, payment.Id));
                     break;
                 case "reverse":
+                    if (await db.Set<AutoCare360.Domain.Delivery.VehicleDelivery>().AnyAsync(x => x.TenantId == T && x.InvoiceId == invoice.Id && x.State == AutoCare360.Domain.Delivery.DeliveryState.Completed, ct))
+                        throw new BillingConflictException("A completed handover requires a reviewed financial correction workflow.");
                     var original = await db.Set<Payment>().SingleOrDefaultAsync(x => x.TenantId == T && x.InvoiceId == invoice.Id && x.Id == c.PaymentId, ct)
                         ?? throw new BillingNotFoundException();
                     if (original.ActorId == actor) throw new BillingConflictException("A different employee must reverse the payment.");

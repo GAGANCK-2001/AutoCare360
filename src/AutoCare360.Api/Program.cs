@@ -51,6 +51,8 @@ builder.Services.AddScoped<IClaimRepository, ClaimRepository>();
 builder.Services.AddScoped<ClaimService>();
 builder.Services.AddScoped<AutoCare360.Application.Billing.IBillingRepository, BillingRepository>();
 builder.Services.AddScoped<AutoCare360.Application.Billing.BillingService>();
+builder.Services.AddScoped<AutoCare360.Application.Delivery.IDeliveryRepository, DeliveryRepository>();
+builder.Services.AddScoped<AutoCare360.Application.Delivery.DeliveryService>();
 builder.Services.AddScoped<IStockRepository, StockRepository>();
 builder.Services.AddScoped<StockService>();
 builder.Services.AddScoped<AutoCare360.Application.WorkExecution.IWorkRepository, WorkRepository>();

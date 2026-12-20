@@ -147,6 +147,17 @@ Progress permits start, pause, resume and completion request subject to assignme
 
 The [decision brief](WORK_EXECUTION_DECISION_BRIEF.md) proposes one active technician, manager-only posted corrections and independent inspection. Technician correction requests would use record access without changing posted entries. All grants remain pending approval.
 
+## AC-012B Vehicle Delivery permissions
+
+| Permission | Workshop Manager | Other roles |
+|---|---|---|
+| vehicle-delivery.read | Yes | No |
+| vehicle-delivery.prepare | Yes | No |
+| vehicle-delivery.complete | Yes | No |
+| vehicle-delivery.cancel | Yes | No |
+
+The protected write boundary rechecks the session and grant. Readiness is projected server-side without granting payment access. See the [implementation guide](VEHICLE_DELIVERY_IMPLEMENTATION.md).
+
 ## AC-011B financial permissions
 
 | Permission | Workshop Manager | Accountant | Other roles |
