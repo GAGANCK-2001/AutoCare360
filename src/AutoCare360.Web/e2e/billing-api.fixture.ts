@@ -11,7 +11,7 @@ export const invoice: Invoice = { id: '00000000-0000-4000-8000-000000000105', nu
     lines: [{ lineIndex: 0, taskId: 'synthetic-task', laborRecordId: null, issueIds: ['synthetic-issue'], returnIds: [], quantity: 3,
       price: { type: 'Part', description: 'Synthetic part', quantity: 3, unitRate: 10, discountRate: 0, taxRate: .08,
         gross: 30, discount: 0, net: 30, tax: 2.4, total: 32.4 } }] }, history: [] };
-interface State { row: Invoice; exists: boolean; payments: Payment[]; fail: number | null; keys: string[] }
+interface State { row: Invoice; exists: boolean; payments: Payment[]; fail: number | null; keys: string[]; hold?: { started: Promise<void>; release: () => void }; pending?: () => Promise<void> }
 export const test = base.extend<{ billing: State }>({
   billing: [async ({ context, baseURL, auth }, use) => {
     auth.employee = { ...auth.employee!, permissions: ['workspace.read','account.self','billing.read','billing.draft',
@@ -28,6 +28,7 @@ export const test = base.extend<{ billing: State }>({
         (method === 'POST' && [ '/api/v1/repair-orders/' + order.orderId + '/invoices', id + '/issue', id + '/payments', id + '/payments/reverse' ].includes(path)) ||
         (method === 'PUT' && path === id + '/draft');
       if (!valid) { unexpected.push(method + ' ' + path); return route.abort('blockedbyclient'); }
+      if (state.pending && method !== 'GET') { const pending = state.pending; state.pending = undefined; await pending(); }
       const problem = (status: number) => route.fulfill({ status, contentType: 'application/problem+json', json: { status } });
       if (state.fail !== null) { const status = state.fail; state.fail = null; return status ? problem(status) : route.abort('failed'); }
       if (method === 'GET') {

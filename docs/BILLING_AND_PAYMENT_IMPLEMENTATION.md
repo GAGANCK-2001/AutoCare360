@@ -1,5 +1,22 @@
 # AC-011B — Billing and Payment backend
 
+## AC-011D regression coverage
+
+Run the database-independent checks from the repository root.
+
+```powershell
+dotnet test src/AutoCare360.sln -c Release
+Push-Location src/AutoCare360.Web
+npm run test:ci
+npm run test:e2e -- e2e/billing-workflows.spec.ts
+npm run build
+Pop-Location
+```
+
+`BillingRegressionTests` covers approved rounding and policy snapshots, invalid mappings, immutability, allocation bounds and numbering. Angular tests cover permissions, errors, retry keys and duplicate submission protection. Chromium tests use intercepted synthetic responses for draft, issue, payment, reversal, permissions, mobile and pending submissions. They do not establish SQL behavior.
+
+For real SQL races, build the Release API and run the guarded `Billing.Validation` command below. It creates and retains a new GUID catalog, checks SQL Express and the live API session, and validates concurrent issue/replay, multiple allocations, overpayment rejection, independent reversal, audit counts and source links. It never reuses a retained catalog. The suite currently exercises a parts-only order; labor-to-task mapping, fees, and broad multi-order numbering require further dedicated fixtures. Jurisdiction-specific invoice fields, tax, privacy and retention remain production review gates.
+
 ## AC-011C workspace
 
 Open Billing from the authenticated dashboard or visit `/billing`. Billing readers can review invoices, exact source mappings and server-calculated amounts. Draft and issue permissions expose confirmation actions. Payment readers can view allocations; accountants can record partial payments and request full reversals. A different employee must reverse a payment. Payment references are controlled identifiers, never card or bank details. Failed forms retain their values and identical retries reuse the request key. Refreshing a stale form requires confirmation and discards its input. The server remains authoritative for permissions, versions and amounts.

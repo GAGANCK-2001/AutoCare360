@@ -51,3 +51,22 @@ test('mobile keyboard selection and conflict preserve the draft', async ({ page,
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Invoice draft' })).toBeVisible();
 });
+
+test('a pending issue cannot be submitted twice', async ({ page, billing }) => {
+  await page.goto('/billing');
+  await page.getByRole('button', { name: 'Prepare draft' }).click();
+  await page.getByRole('radio').check();
+  await page.getByRole('button', { name: 'Confirm draft' }).click();
+  await page.getByRole('button', { name: 'Issue invoice' }).click();
+  let release!: () => void, started!: () => void;
+  const waiting = new Promise<void>(resolve => release = resolve);
+  const observed = new Promise<void>(resolve => started = resolve);
+  billing.pending = async () => { started(); await waiting; };
+  const confirm = page.getByRole('button', { name: 'Confirm issue' });
+  try {
+    await confirm.click(); await observed;
+    await expect(confirm).toBeDisabled();
+  } finally { release(); }
+  await expect(page.getByRole('heading', { name: 'INV-00000001' })).toBeVisible();
+  expect(billing.keys).toHaveLength(2);
+});

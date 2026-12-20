@@ -184,8 +184,15 @@ try
     var snapshot = invoice.GetProperty("snapshot").GetRawText();
     Check(invoice.GetProperty("snapshot").GetProperty("revisionId").GetGuid() == revision, "revision mapping");
     Check(invoice.GetProperty("snapshot").GetProperty("lines")[0].GetProperty("issueIds").GetArrayLength() == 1, "stock mapping");
-    var issued = await Post(m, ip + "/issue", new { version = IV(invoice) }); await Expect(issued, 200);
-    var issuedRow = await Read(issued);
+    var issueKey = Guid.NewGuid().ToString("N");
+    var otherIssueKey = Guid.NewGuid().ToString("N");
+    var issueBody = new { version = IV(invoice) };
+    var issueRace = await Task.WhenAll(Post(m, ip + "/issue", issueBody, issueKey), Post(m, ip + "/issue", issueBody, otherIssueKey));
+    Check(issueRace.Count(r => (int)r.StatusCode == 200) == 1 && issueRace.Count(r => (int)r.StatusCode == 409) == 1, "concurrent issue");
+    var issuedRow = await Read(issueRace.Single(r => (int)r.StatusCode == 200));
+    var winnerKey = (int)issueRace[0].StatusCode == 200 ? issueKey : otherIssueKey;
+    var issueReplay = await Post(m, ip + "/issue", issueBody, winnerKey); await Expect(issueReplay, 200);
+    Check((await Read(issueReplay)).GetProperty("number").GetString() == issuedRow.GetProperty("number").GetString(), "issue replay number");
     Check(issuedRow.GetProperty("snapshot").GetRawText() == snapshot, "snapshot frozen");
     await Expect(await Post(m, ip + "/issue", new { version = IV(invoice) }), 409);
     var paymentBody = new { version = IV(issuedRow), amount = 10m, currency = "USD", reference = "SYNTH-" + Guid.NewGuid().ToString("N"), method = "Cash", receivedAtUtc = DateTime.UtcNow };
@@ -193,26 +200,36 @@ try
     var payments = await Task.WhenAll(Post(pay, ip + "/payments", paymentBody, paymentKey), Post(pay, ip + "/payments", paymentBody, paymentKey));
     foreach (var r in payments) await Expect(r, 200);
     var paid = await Read(payments[0]);
+    Check(paid.GetProperty("allocated").GetDecimal() == 10m && paid.GetProperty("outstanding").GetDecimal() == issuedRow.GetProperty("total").GetDecimal() - 10m, "partial balance");
+    await Expect(await Post(pay, ip + "/payments", new { version = IV(paid), amount = 999m, currency = "USD", reference = "SYNTH-EXCESS", method = "Cash", receivedAtUtc = paymentBody.receivedAtUtc }), 409);
+    var secondPayment = await Post(pay, ip + "/payments", new { version = IV(paid), amount = 5m, currency = "USD", reference = "SYNTH-SECOND", method = "Cash", receivedAtUtc = paymentBody.receivedAtUtc });
+    await Expect(secondPayment, 200); var twicePaid = await Read(secondPayment);
+    Check(twicePaid.GetProperty("allocated").GetDecimal() == 15m, "multiple allocations");
     await Expect(await Post(pay, ip + "/payments", new { version = IV(issuedRow), amount = 11m, currency = "USD", reference = paymentBody.reference, method = "Cash", receivedAtUtc = paymentBody.receivedAtUtc }, paymentKey), 409);
     var paymentList = await Read(await pay.Raw(ip + "/payments"));
     var paymentId = paymentList[0].GetProperty("id").GetGuid();
-    await Expect(await Post(pay, ip + "/payments/reverse", new { version = IV(paid), paymentId, reason = "Synthetic correction" }), 409);
+    await Expect(await Post(pay, ip + "/payments/reverse", new { version = IV(twicePaid), paymentId, reason = "Synthetic correction" }), 409);
     // A second accountant is required for reversal.
     var second = Employee(north, "accountant");
     await using (var db = new AutoCare360DbContext(options, new TenantScope(north.Id)))
     { db.Add(second.Account); await db.SaveChangesAsync(); }
     using var reverse = await Login(host, north, second);
-    await Expect(await Post(reverse, ip + "/payments/reverse", new { version = IV(paid), paymentId, reason = "Synthetic correction" }), 200);
+    var reverseKey = Guid.NewGuid().ToString("N");
+    var reverseBody = new { version = IV(twicePaid), paymentId, reason = "Synthetic correction" };
+    var reversed = await Post(reverse, ip + "/payments/reverse", reverseBody, reverseKey); await Expect(reversed, 200);
+    var reversedRow = await Read(reversed);
+    await Expect(await Post(reverse, ip + "/payments/reverse", reverseBody, reverseKey), 200);
+    await Expect(await Post(reverse, ip + "/payments/reverse", new { version = IV(reversedRow), paymentId, reason = "Synthetic correction" }), 409);
     await using (var db = new AutoCare360DbContext(options, new TenantScope(north.Id)))
     {
         Check(await db.Set<AutoCare360.Domain.Billing.Invoice>().CountAsync() == 1, "unique invoice");
         var saved = await db.Set<AutoCare360.Domain.Billing.Invoice>().SingleAsync();
         Check(saved.Snapshot().RevisionId == revision && saved.Total == issuedRow.GetProperty("total").GetDecimal() &&
-            saved.Allocated == 0 && saved.Number == 1, "financial state");
-        Check(await db.Set<AutoCare360.Domain.Billing.Payment>().CountAsync() == 1, "payment replay");
+            saved.Allocated == 5m && saved.Number == 1, "financial state");
+        Check(await db.Set<AutoCare360.Domain.Billing.Payment>().CountAsync() == 2, "payment replay");
         Check(await db.Set<AutoCare360.Domain.Billing.PaymentReversal>().CountAsync() == 1, "reversal");
         Check(await db.Set<AutoCare360.Domain.Billing.InvoiceSourceLink>().CountAsync() == 2, "source links");
-        Check(await db.Set<AutoCare360.Domain.Billing.BillingEvent>().CountAsync() == 4, "audit");
+        Check(await db.Set<AutoCare360.Domain.Billing.BillingEvent>().CountAsync() == 5, "audit");
     }
     Console.WriteLine("PASS: guarded billing SQL validation. Retained " + catalog); return 0;
 }
