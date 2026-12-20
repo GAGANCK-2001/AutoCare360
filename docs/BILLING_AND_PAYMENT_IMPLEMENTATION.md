@@ -1,5 +1,22 @@
 # AC-011B — Billing and Payment backend
 
+## AC-011C workspace
+
+Open Billing from the authenticated dashboard or visit `/billing`. Billing readers can review invoices, exact source mappings and server-calculated amounts. Draft and issue permissions expose confirmation actions. Payment readers can view allocations; accountants can record partial payments and request full reversals. A different employee must reverse a payment. Payment references are controlled identifiers, never card or bank details. Failed forms retain their values and identical retries reuse the request key. Refreshing a stale form requires confirmation and discards its input. The server remains authoritative for permissions, versions and amounts.
+
+The workspace uses relative API routes and the existing antiforgery bootstrap. It does not charge or refund funds, create credit notes or establish legal invoice compliance. Jurisdiction-specific invoice fields, tax rules, retention, privacy and operational reversal approval remain production review gates.
+
+### Guarded SQL validation
+
+Run from the repository root after building the Release API:
+
+```powershell
+dotnet build src/AutoCare360.sln -c Release
+dotnet run --project tests/Integration/Billing/Billing.Validation.csproj -c Release -- --create-fresh
+```
+
+The harness generates a fresh `AutoCare360_AC011C_Integration_<guid>` catalog on local SQLEXPRESS, checks the instance and absence before creation, verifies the live API SQL process and guards every EF connection. It applies migrations only to that catalog, creates synthetic fixtures and retains the catalog. It verifies source mapping, concurrent replay, issue, stale versions, cross-tenant denial, payment reversal and SQL audit state. No existing catalog is reset or deleted. Browser tests use intercepted synthetic responses and require no SQL Server.
+
 The first-release backend records externally received payments; it does not process payments, post accounting entries, refund funds or issue credit notes. The [design](BILLING_AND_PAYMENT_ARCHITECTURE.md) and [journey](VEHICLE_SERVICE_WORKFLOW.md) define the scope. Vehicle delivery and service history remain separate.
 
 ## Contracts

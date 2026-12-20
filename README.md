@@ -244,4 +244,4 @@ Work Execution regression commands and database safeguards are documented in the
 
 ### AC-011B — Billing and Payment backend
 
-See the [implementation guide](docs/BILLING_AND_PAYMENT_IMPLEMENTATION.md) for API contracts, source mapping, permissions, validation and rollback limits. Billing UI, vehicle delivery and service history remain future work.
+See the [implementation guide](docs/BILLING_AND_PAYMENT_IMPLEMENTATION.md) for API contracts, workspace usage, permissions, validation and rollback limits. Vehicle delivery and service history remain future work.
