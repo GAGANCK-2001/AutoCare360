@@ -234,3 +234,6 @@ See the [AC-010A requirements](docs/WORK_EXECUTION_REQUIREMENTS.md) and [archite
 See the [AC-010A decision brief](docs/WORK_EXECUTION_DECISION_BRIEF.md) for recommended defaults and owner decisions.
 
 See the [Work Execution API and validation guide](docs/WORK_EXECUTION_IMPLEMENTATION.md).
+
+### Work Execution workspace
+See [AC-010C contracts and release gates](docs/WORK_EXECUTION_WORKSPACE_GAPS.md) and the [backend guide](docs/WORK_EXECUTION_IMPLEMENTATION.md).

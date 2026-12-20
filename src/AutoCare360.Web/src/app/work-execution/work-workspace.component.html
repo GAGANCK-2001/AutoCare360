@@ -1,0 +1,115 @@
+<div class="page-head"><div class="title-block"><h1>Work execution</h1><p>Assigned work and workshop execution</p></div>
+  @if (can('authorize')) { <button class="btn" (click)="begin('create')">Initialize execution</button> }
+</div>
+<p class="gate">Release decisions pending · Consent verification procedure, legal sufficiency, retention and pending-Claims closure policy.</p>
+@if (error()) { <p role="alert">{{ error() }} <button type="button" (click)="refresh()">Refresh</button></p> }
+@if (notice()) { <p role="status">{{ notice() }}</p> }
+@if (loading()) { <p role="status">Loading work…</p> }
+@if (action(); as a) {
+  <section class="panel" aria-label="Work action">
+    <h2>{{ a }}</h2>
+    <form [formGroup]="form" (ngSubmit)="submit()">
+      @if (a === 'create') {
+        <label>Repair order <select formControlName="orderId"><option value="">Select order</option>
+          @for (o of orders(); track o.id) { <option [value]="o.id">{{ o.orderNumber }}</option> }</select></label>
+      }
+      @if (a === 'assign') {
+        <label>Find technician <input [formControl]="search"></label>
+        <button type="button" (click)="findTech()">Search</button>
+        <label for="work-technician">Technician</label><select id="work-technician" formControlName="technicianId"><option value="">Select technician</option>
+          @for (t of technicians()?.items ?? []; track t.id) { <option [value]="t.id">{{ t.displayName }}</option> }</select>
+        @if (technicians(); as p) {
+          <button type="button" [disabled]="p.pageNumber <= 1" (click)="findTech(p.pageNumber - 1)">Previous technicians</button>
+          <button type="button" [disabled]="p.pageNumber * p.pageSize >= p.totalCount" (click)="findTech(p.pageNumber + 1)">Next technicians</button>
+        }
+      }
+      @if (a === 'authorize') {
+        <label>Approved revision <select formControlName="revisionId"><option value="">Select current revision</option>
+          @for (e of estimates(); track e.id) { <option [value]="e.currentRevision.id">{{ e.id }} · revision {{ e.currentRevision.sequence }}</option> }</select></label>
+        <label>Controlled reference <input formControlName="reference" maxlength="100"></label>
+        <label>Method <select formControlName="method"><option>Phone</option><option>InPerson</option><option>Written</option></select></label>
+        <label>Verified local time <input type="datetime-local" formControlName="verifiedAt"></label>
+        <p>Record only independently verified customer authorization for this revision.</p>
+      }
+      @if (a === 'task') {
+        <label>Estimate line index (zero based) <input type="number" min="0" max="99" formControlName="estimateLineIndex"></label>
+        <label>Part ID for parts lines <input formControlName="partId"></label>
+      }
+      @if (a === 'record' || a === 'task') { <label>Text <textarea formControlName="text" maxlength="500"></textarea></label> }
+      @if (a === 'record') {
+        <label>Record type <select formControlName="kind"><option>note</option><option>labor</option><option>odometer</option><option>inspection-note</option></select></label>
+      }
+      @if (a === 'correct' || a === 'request-correction') {
+        <label>Original record <select formControlName="originalId"><option value="">Select record</option>
+          @for (r of detail()?.records ?? []; track r.id) { <option [value]="r.id">{{ r.kind }} · {{ r.atUtc | date:'short' }}</option> }</select></label>
+      }
+      @if (a === 'issue' || a === 'complete-task') {
+        <label>Task <select formControlName="taskId"><option value="">Select task</option>
+          @for (t of detail()?.tasks ?? []; track t.id) { @if (!t.completed) { <option [value]="t.id">{{ t.description }}</option> } }</select></label>
+      }
+      @if (a === 'issue' || a === 'return' || a === 'release') {
+        <label>Reservation <select formControlName="reservationId"><option value="">Select reservation</option>
+          @for (r of reservations(); track r.id) { <option [value]="r.id">{{ r.id }} · {{ r.quantity }}</option> }</select></label>
+      }
+      @if (a === 'return') {
+        <label>Original issue <select formControlName="issueId"><option value="">Select issue</option>
+          @for (s of detail()?.stock ?? []; track s.id) { @if (s.kind === 'issue') { <option [value]="s.id">{{ s.id }} · {{ s.quantity }}</option> } }</select></label>
+      }
+      @if (a === 'issue' || a === 'return' || a === 'release' || (a === 'record' && (form.controls.kind.value === 'labor' || form.controls.kind.value === 'odometer'))) {
+        <label>Quantity <input type="number" min="0" step="0.0001" formControlName="quantity"></label>
+      }
+      @if (['assign','revoke','pause','correct','request-correction','cancel','close','inspect-reject'].includes(a)) {
+        <label>Reason <textarea formControlName="reason" maxlength="500"></textarea></label>
+      }
+      <button class="btn" type="submit" [disabled]="busy()">Confirm {{ a }}</button>
+      <button type="button" [disabled]="busy()" (click)="closeForm()">Cancel</button>
+    </form>
+  </section>
+}
+@if (detail(); as d) {
+  <section class="panel">
+    <button (click)="list()">Back to list</button> <button (click)="refresh()">Refresh work</button>
+    <h2>{{ d.execution.orderNumber }} · {{ d.execution.state }}</h2>
+    <p>Technician: {{ d.execution.technicianId || 'Unassigned' }}</p>
+    <div class="actions">
+      @if (can('assign') && ['Ready','Paused'].includes(d.execution.state)) { <button (click)="begin('assign')">Assign technician</button> }
+      @if (can('authorize') && ['Ready','Paused'].includes(d.execution.state)) { <button (click)="begin('authorize')">Authorize scope</button><button (click)="begin('revoke')">Revoke authorization</button> }
+      @if (can('progress') && d.execution.technicianId === auth.employee()?.userId) {
+        @if (d.execution.state === 'Ready' && d.execution.authorizationId) { <button (click)="begin('start')">Start</button> }
+        @if (d.execution.state === 'Paused' && d.execution.authorizationId) { <button (click)="begin('resume')">Resume</button> }
+        @if (d.execution.state === 'InProgress') { <button (click)="begin('pause')">Pause</button><button (click)="begin('request-completion')">Request completion</button> }
+      }
+      @if (can('record') && d.execution.technicianId === auth.employee()?.userId && d.execution.state === 'InProgress') {
+        <button (click)="begin('task')">Add task</button><button (click)="begin('complete-task')">Complete task</button>
+        <button (click)="begin('record')">Record work</button><button (click)="begin('request-correction')">Request correction</button>
+      }
+      @if (can('correct') && !['Closed','Cancelled'].includes(d.execution.state)) { <button (click)="begin('correct')">Correct record</button> }
+      @if (can('inspect') && d.execution.state === 'AwaitingInspection') { <button (click)="begin('inspect-approve')">Approve inspection</button><button (click)="begin('inspect-reject')">Reject inspection</button> }
+      @if (can('close') && d.execution.state === 'Completed') { <button (click)="begin('close')">Close execution</button> }
+      @if (can('cancel') && ['Ready','Paused'].includes(d.execution.state)) { <button (click)="begin('cancel')">Cancel execution</button> }
+      @if (can('issue') && d.execution.state === 'InProgress') { <button (click)="begin('issue')">Issue reserved stock</button> }
+      @if (can('return') && !['Closed','Cancelled'].includes(d.execution.state)) { <button (click)="begin('return')">Return stock</button><button (click)="begin('release')">Release reservation</button> }
+    </div>
+    <h3>Authorization history</h3>
+    @for (h of history(); track h.id) { <p>Revision {{ h.revisionId }} · {{ h.method }} · {{ h.verifiedAtUtc | date:'medium' }} · Recorded by {{ h.actorId }}</p> }
+    @empty { <p>No work authorizations recorded.</p> }
+    <h3>Tasks</h3>
+    @for (t of d.tasks; track t.id) { <p>{{ t.description }} · {{ t.completed ? 'Complete' : 'Open' }}</p> }
+    <h3>Work records</h3>
+    @for (r of d.records; track r.id) { <p>{{ r.kind }} · {{ r.text }} · {{ r.atUtc | date:'short' }}</p> }
+    <h3>Execution history</h3>
+    @for (e of d.history; track e.sequence) { <p>{{ e.action }} · {{ e.atUtc | date:'short' }} {{ e.reason }}</p> }
+    @if (can('return')) {
+      <h3>Stock history</h3>
+      @for (s of d.stock; track s.id) { <p>{{ s.kind }} · {{ s.quantity }} · {{ s.reservationId }}</p> }
+    }
+  </section>
+} @else if (page(); as p) {
+  <section class="panel">
+    @for (r of p.items; track r.id) {
+      <p><button (click)="open(r.id)">{{ r.orderNumber }}</button> · {{ r.state }}</p>
+    } @empty { <p>No executions available.</p> }
+    <button [disabled]="p.pageNumber <= 1" (click)="list(p.pageNumber - 1)">Previous</button>
+    <button [disabled]="p.pageNumber * p.pageSize >= p.totalCount" (click)="list(p.pageNumber + 1)">Next</button>
+  </section>
+}

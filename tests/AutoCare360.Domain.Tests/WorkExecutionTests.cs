@@ -109,12 +109,49 @@ public sealed class WorkExecutionTests
             new("pause", Guid.NewGuid(), "AAAAAAAAAAA=", Guid.NewGuid().ToString("N"), Reason: " "), default));
     }
 
+    [Theory]
+    [InlineData("technician", "work-execution.assign", false)]
+    [InlineData("workshop-manager", "work-execution.assign", true)]
+    [InlineData("technician", "work-execution.read", true)]
+    [InlineData("administrator", "work-execution.read", false)]
+    public void LookupAndHistoryRequireExplicitGrants(string role, string permission, bool expected) =>
+        Assert.Equal(expected, RoleCatalog.Grants(role, permission));
+
+    [Fact]
+    public async Task LookupRejectsInvalidBoundsAndHiddenHistoryIsNotFound()
+    {
+        var service = new WorkService(new HiddenRepository(), new Actor());
+        await Assert.ThrowsAsync<WorkValidationException>(() => service.TechniciansAsync("", 0, 10, default));
+        await Assert.ThrowsAsync<WorkValidationException>(() => service.TechniciansAsync("", 1, 101, default));
+        await Assert.ThrowsAsync<WorkValidationException>(() => service.TechniciansAsync(new string('x', 101), 1, 10, default));
+        var empty = await service.TechniciansAsync("  nobody  ", 1, 10, default);
+        Assert.Empty(empty.Items);
+        await Assert.ThrowsAsync<WorkNotFoundException>(() => service.AuthorizationHistoryAsync(Guid.NewGuid(), false, default));
+    }
+    private sealed class HiddenRepository : IWorkRepository
+    {
+        public Task<TechnicianPage> TechniciansAsync(string? search, int page, int size, CancellationToken ct)
+        {
+            Assert.Equal("nobody", search);
+            return Task.FromResult(new TechnicianPage([], page, size, 0));
+        }
+        public Task<IReadOnlyList<WorkAuthorizationHistory>?> AuthorizationHistoryAsync(Guid id, Guid actor, bool manager, CancellationToken ct)
+        {
+            Assert.False(manager);
+            return Task.FromResult<IReadOnlyList<WorkAuthorizationHistory>?>(null);
+        }
+        public Task<WorkDetail> ExecuteAsync(WorkCommand c, Guid actor, CancellationToken ct) => throw new NotSupportedException();
+        public Task<WorkDetail?> GetAsync(Guid id, Guid actor, bool manager, CancellationToken ct) => throw new NotSupportedException();
+        public Task<WorkPage> ListAsync(int page, int size, Guid actor, bool manager, CancellationToken ct) => throw new NotSupportedException();
+    }
     private sealed class Actor : AutoCare360.Application.ServiceRequests.ICurrentActor
     {
         public Guid EmployeeId => Guid.NewGuid();
     }
     private sealed class NeverRepository : IWorkRepository
     {
+        public Task<TechnicianPage> TechniciansAsync(string? search, int page, int size, CancellationToken ct) => throw new InvalidOperationException();
+        public Task<IReadOnlyList<WorkAuthorizationHistory>?> AuthorizationHistoryAsync(Guid id, Guid actor, bool manager, CancellationToken ct) => throw new InvalidOperationException();
         public Task<WorkDetail> ExecuteAsync(WorkCommand c, Guid actor, CancellationToken ct) => throw new InvalidOperationException();
         public Task<WorkDetail?> GetAsync(Guid id, Guid actor, bool manager, CancellationToken ct) => throw new InvalidOperationException();
         public Task<WorkPage> ListAsync(int page, int size, Guid actor, bool manager, CancellationToken ct) => throw new InvalidOperationException();

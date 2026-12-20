@@ -19,6 +19,7 @@ export const routes: Routes = [
   { path: 'repair-orders', component: DashboardComponent, canActivate: [requirePermission('repair-orders.read')], data: { module: 'Repair orders' }, title: 'Repair orders | AutoCare360' },
   { path: 'estimates', component: DashboardComponent, canActivate: [requirePermission('estimates.read')], data: { module: 'Estimates' }, title: 'Estimates | AutoCare360' },
   { path: 'claims', component: DashboardComponent, canActivate: [requirePermission('claims.read')], data: { module: 'Claims' }, title: 'Claims | AutoCare360' },
+  { path: 'work-executions', component: DashboardComponent, canActivate: [requirePermission('work-execution.read')], data: { module: 'Work execution' }, title: 'Work execution | AutoCare360' },
   { path: 'inventory', component: DashboardComponent, canActivate: [requirePermission('inventory.read')], data: { module: 'Inventory' }, title: 'Inventory | AutoCare360' },
   { path: 'account', component: DashboardComponent, canActivate: [requirePermission('account.self')], data: { module: 'Account' }, title: 'Account | AutoCare360' },
   { path: 'access-denied', component: AccessDeniedComponent, title: 'Access denied | AutoCare360' },

@@ -60,6 +60,25 @@ public sealed class WorkRepository(AutoCare360DbContext db, ICurrentTenant tenan
             .OrderBy(x => x.AtUtc).Select(x => new WorkStockDto(x.Id,x.ReservationId,x.Kind,x.Quantity,x.IssueId)).ToListAsync(ct) : [];
         return new(await Row(w,ct),tasks,records,history,stock);
     }
+    public async Task<TechnicianPage> TechniciansAsync(string? search, int page, int size, CancellationToken ct)
+    {
+        var q = db.Users.AsNoTracking().Where(x => x.TenantId == T && x.State == AccountState.Active &&
+            x.Roles.Any(r => r.RoleCode == "technician"));
+        if (!string.IsNullOrEmpty(search)) q = q.Where(x => x.DisplayName.Contains(search));
+        var count = await q.CountAsync(ct);
+        long offset = ((long)page - 1) * size;
+        var items = offset >= count ? [] : await q.OrderBy(x => x.DisplayName).ThenBy(x => x.Id)
+            .Skip((int)offset).Take(size).Select(x => new TechnicianOption(x.Id, x.DisplayName)).ToListAsync(ct);
+        return new(items, page, size, count);
+    }
+    public async Task<IReadOnlyList<WorkAuthorizationHistory>?> AuthorizationHistoryAsync(Guid id, Guid actor, bool manager, CancellationToken ct)
+    {
+        if (!await db.Set<WorkExecution>().AsNoTracking().AnyAsync(x => x.TenantId == T && x.Id == id &&
+            (manager || x.TechnicianId == actor), ct)) return null;
+        return await db.Set<WorkAuthorization>().AsNoTracking().Where(x => x.TenantId == T && x.ExecutionId == id)
+            .OrderByDescending(x => x.RecordedAtUtc).ThenByDescending(x => x.Id)
+            .Select(x => new WorkAuthorizationHistory(x.Id, x.EstimateId, x.RevisionId, x.ActorId, x.Method, x.VerifiedAtUtc, x.RecordedAtUtc)).ToListAsync(ct);
+    }
     public async Task<WorkDetail?> GetAsync(Guid id, Guid actor, bool manager, CancellationToken ct)
     {
         var w = await db.Set<WorkExecution>().AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == T && x.Id == id &&

@@ -26,6 +26,7 @@
     @case ('Repair orders') { @if (auth.can('repair-orders.read')) { <app-repair-orders /> } }
     @case ('Estimates') { @if (auth.can('estimates.read')) { @defer (on immediate) { <app-estimate-workspace /> } @placeholder { <p role="status">Loading estimates…</p> } } }
     @case ('Claims') { @if (auth.can('claims.read')) { @defer (on immediate) { <app-claims-workspace /> } @placeholder { <p role="status">Loading claims…</p> } } }
+    @case ('Work execution') { @if (auth.can('work-execution.read')) { @defer (on immediate) { <app-work-workspace /> } @placeholder { <p role="status">Loading work…</p> } } }
     @case ('Inventory') { @if (auth.can('inventory.read')) { @defer (on immediate) { <app-inventory-workspace /> } @placeholder { <p role='status'>Loading inventory…</p> } } }
     @case ('Account') { @if (auth.can('account.self')) { <app-account /> } }
     @default {

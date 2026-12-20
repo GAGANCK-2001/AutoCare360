@@ -16,14 +16,27 @@ public sealed record WorkStockDto(Guid Id, Guid ReservationId, string Kind, deci
 public sealed record WorkDetail(WorkRow Execution, IReadOnlyList<WorkTaskDto> Tasks,
     IReadOnlyList<WorkRecordDto> Records, IReadOnlyList<WorkEventDto> History, IReadOnlyList<WorkStockDto> Stock);
 public sealed record WorkPage(IReadOnlyList<WorkRow> Items, int PageNumber, int PageSize, int TotalCount);
+public sealed record TechnicianOption(Guid Id, string DisplayName);
+public sealed record WorkAuthorizationHistory(Guid Id, Guid EstimateId, Guid RevisionId, Guid ActorId, string Method, DateTime VerifiedAtUtc, DateTime RecordedAtUtc);
+public sealed record TechnicianPage(IReadOnlyList<TechnicianOption> Items, int PageNumber, int PageSize, int TotalCount);
 public interface IWorkRepository
 {
+    Task<TechnicianPage> TechniciansAsync(string? search, int page, int size, CancellationToken ct);
+    Task<IReadOnlyList<WorkAuthorizationHistory>?> AuthorizationHistoryAsync(Guid id, Guid actor, bool manager, CancellationToken ct);
     Task<WorkDetail> ExecuteAsync(WorkCommand command, Guid actor, CancellationToken ct);
     Task<WorkDetail?> GetAsync(Guid id, Guid actor, bool manager, CancellationToken ct);
     Task<WorkPage> ListAsync(int page, int size, Guid actor, bool manager, CancellationToken ct);
 }
 public sealed class WorkService(IWorkRepository repository, AutoCare360.Application.ServiceRequests.ICurrentActor actor)
 {
+    public Task<TechnicianPage> TechniciansAsync(string? search, int page, int size, CancellationToken ct)
+    {
+        if (page < 1 || size is < 1 or > 100 || (search?.Trim().Length ?? 0) > 100)
+            throw new WorkValidationException("query", "Use a positive page, size 1–100 and search up to 100 characters.");
+        return repository.TechniciansAsync(search?.Trim(), page, size, ct);
+    }
+    public async Task<IReadOnlyList<WorkAuthorizationHistory>> AuthorizationHistoryAsync(Guid id, bool manager, CancellationToken ct) =>
+        await repository.AuthorizationHistoryAsync(id, actor.EmployeeId, manager, ct) ?? throw new WorkNotFoundException();
     public Task<WorkDetail> ExecuteAsync(WorkCommand c, CancellationToken ct)
     {
         if (c.Action is not ("create" or "assign" or "authorize" or "revoke" or "start" or "pause" or "resume" or "task" or "complete-task" or "record" or "request-correction" or "correct" or "request-completion" or "inspect-approve" or "inspect-reject" or "close" or "cancel" or "issue" or "return" or "release")) throw new WorkValidationException("action","Unsupported operation.");
