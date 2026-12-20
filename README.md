@@ -263,3 +263,7 @@ See the [Vehicle Delivery guide](docs/VEHICLE_DELIVERY_IMPLEMENTATION.md#ac-012c
 ### AC-012D — Vehicle Delivery regression coverage
 
 See the [Vehicle Delivery regression guide](docs/VEHICLE_DELIVERY_IMPLEMENTATION.md#ac-012d-regression-coverage) for commands, SQL safeguards and coverage limits.
+
+### AC-013A — Service History design
+
+See the [requirements](docs/SERVICE_HISTORY_REQUIREMENTS.md), [architecture](docs/SERVICE_HISTORY_ARCHITECTURE.md) and [full vehicle workflow](docs/VEHICLE_SERVICE_WORKFLOW.md). Service History is a proposed staff-only, tenant-scoped read model. APIs and UI remain future work pending approval of visibility and permissions.
