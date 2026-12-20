@@ -1,3 +1,4 @@
+using AutoCare360.Application.ServiceHistory;
 using AutoCare360.Domain.Billing;
 using AutoCare360.Domain.Delivery;
 using AutoCare360.Domain.WorkExecution;
@@ -26,6 +27,10 @@ internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) :
     {
         var result = exception switch
         {
+            HistoryPagingException => Results.ValidationProblem(new Dictionary<string, string[]> { ["pagination"] = ["Use a positive page and a size from 1 to 100."] }),
+            HistoryNotFoundException => Results.Problem(statusCode: 404, title: "Vehicle not found."),
+            HistoryConflictException => Results.Problem(statusCode: 409, title: "Service history changed. Retry the request."),
+            HistoryUnavailableException => Results.Problem(statusCode: 503, title: "Service history is temporarily unavailable."),
             DeliveryValidationException validation => Results.ValidationProblem(new Dictionary<string, string[]> { [validation.Field] = [validation.Message] }),
             DeliveryNotFoundException => Results.Problem(statusCode: 404, title: "Delivery or source not found."),
             DeliveryConflictException conflict => Results.Problem(statusCode: 409, title: "Delivery conflict", detail: conflict.Message),

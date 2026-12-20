@@ -170,3 +170,7 @@ The protected write boundary rechecks the session and grant. Readiness is projec
 | payments.reverse | No | Yes | No |
 
 The reverse grant requires an employee different from the recorder. These are project defaults pending production approval. No credit, refund, external payment or legal retention grants are enabled. See the [implementation guide](BILLING_AND_PAYMENT_IMPLEMENTATION.md).
+
+## AC-013B Service History
+
+service-history.read is granted to Workshop Managers only. Other roles are denied. This grant does not authorize access to source modules. See the [implementation](SERVICE_HISTORY_IMPLEMENTATION.md).
