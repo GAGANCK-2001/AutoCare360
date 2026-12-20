@@ -1,3 +1,4 @@
+using AutoCare360.Domain.Billing;
 using AutoCare360.Domain.WorkExecution;
 using AutoCare360.Domain.Claims;
 using AutoCare360.Domain.Inventory;
@@ -60,6 +61,12 @@ public sealed class AutoCare360DbContext : DbContext
         foreach (var type in new[] { typeof(WorkExecution), typeof(WorkAuthorization), typeof(WorkAssignment),
             typeof(WorkTask), typeof(WorkRecord), typeof(WorkEvent), typeof(WorkStockEntry), typeof(WorkReplay) })
             modelBuilder.Entity(type).Property<Guid?>("TenantId").IsRequired();
+        modelBuilder.Entity<Invoice>().HasQueryFilter(x => ScopedTenantId != null && x.TenantId == ScopedTenantId);
+        modelBuilder.Entity<Payment>().HasQueryFilter(x => ScopedTenantId != null && x.TenantId == ScopedTenantId);
+        modelBuilder.Entity<PaymentReversal>().HasQueryFilter(x => ScopedTenantId != null && x.TenantId == ScopedTenantId);
+        modelBuilder.Entity<BillingEvent>().HasQueryFilter(x => ScopedTenantId != null && x.TenantId == ScopedTenantId);
+        modelBuilder.Entity<InvoiceSourceLink>().HasQueryFilter(x => ScopedTenantId != null && x.TenantId == ScopedTenantId);
+        modelBuilder.Entity<BillingReplay>().HasQueryFilter(x => ScopedTenantId != null && x.TenantId == ScopedTenantId);
         base.OnModelCreating(modelBuilder);
     }
 
@@ -81,6 +88,7 @@ public sealed class AutoCare360DbContext : DbContext
             throw new InvalidOperationException("Posted stock movements are immutable.");
         if (ChangeTracker.Entries().Any(e => e.State is EntityState.Modified or EntityState.Deleted && e.Entity is WorkAuthorization or WorkAssignment or WorkRecord or WorkEvent or WorkStockEntry or WorkReplay))
             throw new InvalidOperationException("Work history is immutable.");
+        if (ChangeTracker.Entries().Any(e => e.State is EntityState.Modified or EntityState.Deleted && e.Entity is Payment or PaymentReversal or BillingEvent or BillingReplay or InvoiceSourceLink)) throw new InvalidOperationException("Financial history is immutable.");
         foreach (var entry in ChangeTracker.Entries<ITenantOwned>()
                      .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
         {
