@@ -45,3 +45,9 @@ Run `npm run test:ci` and `npm run test:e2e -- e2e/delivery-workflows.spec.ts` f
 Recipient verification procedures, legal sufficiency, privacy, jurisdiction-specific invoice and tax rules, retention and compensating corrections remain production review gates. No customer portal, payment override or Service History is provided.
 
 The previous checked-in wwwroot bundles lacked the vehicle-deliveries route. Regenerated the tracked production bundles so the API serves the new workspace; their SHA-256 hashes match the independent production build, including the license file.
+
+## AC-012D regression coverage
+
+Run `dotnet test src/AutoCare360.sln -c Release`, then `npm run test:ci` and `npm run test:e2e -- e2e/delivery-regression.spec.ts` from `src/AutoCare360.Web` for focused browser checks. The .NET tests cover handover bounds, terminal transitions, permission metadata, tenant-consistent restricted relationships and the minimal readiness DTO. Angular tests cover cancellation of stale reads, permission gates, preserved input, retry keys and conflict handling. Chromium uses synthetic intercepted responses and does not prove SQL persistence.
+
+The guarded SQL harness checks exact fresh catalog and live API SQL session before migration and synthetic writes. After building the Release API, run `dotnet run --project tests/Integration/VehicleDelivery/VehicleDelivery.Validation.csproj -c Release -- --create-fresh --source-race`; repeat with `--source-first` and `--complete-before-source` for ordered outcomes. Each run creates and retains a new isolated catalog. A revision winning first blocks completion; completion winning first blocks revision changes. The prior AC-012B evidence covers payment reversal races using `--complete-first` and `--reverse-first`. Normal CI is SQL-independent. These checks do not replace production review of recipient verification, legal and privacy sufficiency, invoice/tax rules, retention and compensating corrections.
