@@ -30,13 +30,13 @@ internal sealed class LocalDevelopmentDatabase : DbConnectionInterceptor
     public override async Task ConnectionOpenedAsync(DbConnection connection, ConnectionEndEventData eventData, CancellationToken ct = default)
     {
         await using var command = GuardCommand(connection);
-        Verify(connection, await command.ExecuteScalarAsync(ct));
+        Verify(connection, await command.ExecuteScalarAsync(ct), Environment.MachineName);
     }
 
     public override void ConnectionOpened(DbConnection connection, ConnectionEndEventData eventData)
     {
         using var command = GuardCommand(connection);
-        Verify(connection, command.ExecuteScalar());
+        Verify(connection, command.ExecuteScalar(), Environment.MachineName);
     }
 
     private static DbCommand GuardCommand(DbConnection connection)
@@ -46,9 +46,10 @@ internal sealed class LocalDevelopmentDatabase : DbConnectionInterceptor
         return command;
     }
 
-    internal static void Verify(DbConnection connection, object? result)
+    internal static void Verify(DbConnection connection, object? result, string localMachine)
     {
-        if (connection.Database != "AutoCare360" || result is not string actual ||
+        if (!localMachine.Equals("MSI", StringComparison.OrdinalIgnoreCase) ||
+            connection.Database != "AutoCare360" || result is not string actual ||
             !actual.Equals("MSI|SQLEXPRESS|AutoCare360", StringComparison.OrdinalIgnoreCase))
             throw new AuthenticationUnavailableException();
     }

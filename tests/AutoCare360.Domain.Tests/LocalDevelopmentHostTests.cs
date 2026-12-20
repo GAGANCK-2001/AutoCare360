@@ -15,10 +15,11 @@ public sealed class LocalDevelopmentHostTests
     public void LiveConnectionMustMatchExactServerAndDatabase()
     {
         using var target = new SqlConnection(@"Server=localhost\SQLEXPRESS;Database=AutoCare360;Integrated Security=true");
-        LocalDevelopmentDatabase.Verify(target, "MSI|SQLEXPRESS|AutoCare360");
-        Assert.Throws<AuthenticationUnavailableException>(() => LocalDevelopmentDatabase.Verify(target, "OTHER|SQLEXPRESS|AutoCare360"));
-        Assert.Throws<AuthenticationUnavailableException>(() => LocalDevelopmentDatabase.Verify(target, "MSI|OTHER|AutoCare360"));
-        Assert.Throws<AuthenticationUnavailableException>(() => LocalDevelopmentDatabase.Verify(target, "MSI|SQLEXPRESS|Other"));
+        LocalDevelopmentDatabase.Verify(target, "MSI|SQLEXPRESS|AutoCare360", "MSI");
+        Assert.Throws<AuthenticationUnavailableException>(() => LocalDevelopmentDatabase.Verify(target, "OTHER|SQLEXPRESS|AutoCare360", "MSI"));
+        Assert.Throws<AuthenticationUnavailableException>(() => LocalDevelopmentDatabase.Verify(target, "MSI|OTHER|AutoCare360", "MSI"));
+        Assert.Throws<AuthenticationUnavailableException>(() => LocalDevelopmentDatabase.Verify(target, "MSI|SQLEXPRESS|Other", "MSI"));
+        Assert.Throws<AuthenticationUnavailableException>(() => LocalDevelopmentDatabase.Verify(target, "MSI|SQLEXPRESS|AutoCare360", "OTHER"));
     }
 
     [Theory]
