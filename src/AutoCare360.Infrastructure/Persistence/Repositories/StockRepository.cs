@@ -1,3 +1,4 @@
+using AutoCare360.Domain.WorkExecution;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -92,6 +93,8 @@ public sealed class StockRepository(AutoCare360DbContext db, ICurrentTenant tena
                 reservation = await db.Set<StockReservation>().SingleOrDefaultAsync(x => x.TenantId == tid && x.Id == c.Id, ct)
                     ?? throw new StockNotFoundException();
                 b = await Balance(reservation.BalanceId,location.Id,ct); CheckVersion(reservation.RowVersion,c.Version);
+                if (await db.Set<WorkStockEntry>().AnyAsync(x => x.TenantId == tid && x.ReservationId == reservation.Id, ct))
+                    throw new StockConflictException("Use the work execution reconciliation action for this reservation.");
                 reservation.Release(); b.Apply(0,-reservation.Quantity,0);
                 movement = new(tid,b.Id,"release",reservation.Quantity,actor,Now,null,reservation.Id); db.Add(movement);
             }

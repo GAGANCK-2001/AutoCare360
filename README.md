@@ -229,6 +229,8 @@ Inventory regression coverage and commands are in the [AC-009D guide](docs/INVEN
 
 ### Workshop Work Execution design
 
-See the [AC-010A requirements](docs/WORK_EXECUTION_REQUIREMENTS.md) and [architecture](docs/WORK_EXECUTION_ARCHITECTURE.md). The proposed workflow and permissions await owner approval.
+See the [AC-010A requirements](docs/WORK_EXECUTION_REQUIREMENTS.md) and [architecture](docs/WORK_EXECUTION_ARCHITECTURE.md). The first-release backend baseline is implemented in AC-010B.
 
 See the [AC-010A decision brief](docs/WORK_EXECUTION_DECISION_BRIEF.md) for recommended defaults and owner decisions.
+
+See the [Work Execution API and validation guide](docs/WORK_EXECUTION_IMPLEMENTATION.md).
