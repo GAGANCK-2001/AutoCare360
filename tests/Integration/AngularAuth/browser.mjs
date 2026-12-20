@@ -38,7 +38,7 @@ try {
   await expect(page.getByRole('heading', { name: 'Login Details' })).toBeVisible();
   await page.screenshot({ path: path.join(screenshots, 'login.png') });
   phase = 'administrator sign-in and customer registration';
-  await signIn('admin', 'NORTH', password);
+  await signIn(demo ? 'manager' : 'admin', 'NORTH', password);
   await expect(page.getByRole('heading', { name: 'Customers', exact: true })).toBeVisible();
   if (demo) {
     console.log('Synthetic browser signed in. Use the open window for the demo and close it to stop the host.');
