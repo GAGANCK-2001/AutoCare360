@@ -25,10 +25,20 @@ public sealed class WorkExecutionsController(WorkService service) : ControllerBa
     private bool Manager => HttpContext.Items[EmployeeTicketStore.CurrentEmployee] is AutoCare360.Application.Users.CurrentEmployee e &&
         e.Permissions.Contains("work-execution.assign");
 
+    [Authorize(Policy="work-execution.assign")]
+    [HttpGet("technicians")]
+    public async Task<ActionResult<TechnicianPage>> Technicians(string? search = null, int pageNumber = 1, int pageSize = 10, CancellationToken ct = default)
+        => Ok(await service.TechniciansAsync(search, pageNumber, pageSize, ct));
+
+    [Authorize(Policy="work-execution.read")]
+    [HttpGet("{id:guid}/authorization-history")]
+    public async Task<ActionResult<IReadOnlyList<WorkAuthorizationHistory>>> AuthorizationHistory(Guid id, CancellationToken ct)
+        => Ok(await service.AuthorizationHistoryAsync(id, Manager, ct));
     [Authorize(Policy="work-execution.read")]
     [HttpGet]
     public async Task<ActionResult<WorkPage>> List(int pageNumber=1,int pageSize=10,CancellationToken ct=default)
         => Ok(await service.ListAsync(pageNumber,pageSize,Manager,ct));
+
     [Authorize(Policy="work-execution.read")]
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<WorkDetail>> Get(Guid id,CancellationToken ct) => Ok(await service.GetAsync(id,Manager,ct));
