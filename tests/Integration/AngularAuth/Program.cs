@@ -12,12 +12,13 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 try
 {
-    Require(args is ["--create-fresh"] or ["--security-validation"] or ["--security-demo"] or ["--security-followup"], "explicit isolated mode required");
+    Require(args is ["--create-fresh"] or ["--security-validation"] or ["--security-demo"] or ["--security-followup"] or ["--demo-fresh"], "explicit isolated mode required");
     var security = args[0] != "--create-fresh";
-    var demo = args[0] == "--security-demo";
-    var followup = args[0] == "--security-followup";
+    var demo = args[0] is "--security-demo" or "--demo-fresh";
+    var followup = args[0] is "--security-followup" or "--demo-fresh";
     var catalog = followup ? $"AutoCare360_AC004F_Followup_{Guid.NewGuid():N}" :
         security ? "AutoCare360_AC004F_Integration" : "AutoCare360_AC004E_Integration";
+    var password = demo ? ReadDemoPassword() : Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
     var config = new SqlConnectionStringBuilder { DataSource = @".\SQLEXPRESS", IntegratedSecurity = true,
         InitialCatalog = "master", Encrypt = true, TrustServerCertificate = true };
     await using (var master = new SqlConnection(config.ConnectionString))
@@ -32,6 +33,7 @@ try
         cmd.CommandText = $"CREATE DATABASE [{catalog}]";
         await cmd.ExecuteNonQueryAsync();
     }
+    Console.WriteLine("Created fresh isolated catalog " + catalog);
     config.InitialCatalog = catalog;
     var options = new DbContextOptionsBuilder<AutoCare360DbContext>().UseSqlServer(config.ConnectionString)
         .AddInterceptors(new AngularGuard(catalog)).Options;
@@ -42,11 +44,11 @@ try
     var north = new Tenant("NORTH", "Synthetic North");
     var south = new Tenant("SOUTH", "Synthetic South");
     var hasher = new FrameworkAccountPasswords();
-    var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
     var replacement = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
     db.AddRange(north, south, Account(north, "admin", RoleCatalog.Administrator),
         Account(north, "advisor", RoleCatalog.ServiceAdvisor), Account(south, "tech", "technician"),
-        Account(south, "admin", RoleCatalog.Administrator));
+        Account(south, "admin", RoleCatalog.Administrator), Account(north, "manager", RoleCatalog.WorkshopManager),
+        Account(north, "technician", "technician"), Account(north, "inventory", "inventory-manager"), Account(north, "accountant", "accountant"));
     await db.SaveChangesAsync();
     if (security)
     {
@@ -57,8 +59,9 @@ try
             """).SingleAsync();
         Require(trusted == 2, "expected trusted tenant-consistent SQL relationships");
     }
-    Console.WriteLine("Verified fresh isolated catalog, applied migrations and created four synthetic employee accounts.");
+    Console.WriteLine("Verified fresh isolated catalog, applied migrations and created synthetic employee accounts.");
 
+    Environment.SetEnvironmentVariable("AC007B_TEST_TENANT", north.Id.ToString("D"));
     await using var certificate = new TestCertificate();
     var root = Directory.CreateTempSubdirectory("ac004e-validation-").FullName;
     await using var host = new ApiHost(root, certificate, 55643, "Test", true,
@@ -80,7 +83,7 @@ try
     start.ArgumentList.Add(Path.GetFullPath("tests/Integration/AngularAuth/browser.mjs"));
     if (security) start.Environment["AC004F_VALIDATE"] = "true";
     if (demo) start.Environment["AC004F_DEMO"] = "true";
-    if (followup) start.Environment["AC004F_FOLLOWUP"] = "true";
+    if (followup && !demo) start.Environment["AC004F_FOLLOWUP"] = "true";
     start.Environment["AC004E_SYNTHETIC_PASSWORD"] = password;
     start.Environment["AC004E_SYNTHETIC_REPLACEMENT"] = replacement;
     using var browser = Process.Start(start) ?? throw new CheckFailure("browser runner did not start");
@@ -103,7 +106,7 @@ try
             "rejected antiforgery request created a customer");
         Console.WriteLine("Verified persisted revocation and restricted audit event codes.");
     }
-    if (followup)
+    if (followup && !demo)
     {
         var checks = await db.Database.SqlQueryRaw<int>("""
             SELECT (CASE WHEN EXISTS (SELECT 1 FROM dbo.Customers WHERE Email IN
@@ -134,6 +137,22 @@ catch (Exception ex)
     return 1;
 }
 
+static string ReadDemoPassword()
+{
+    if (Console.IsInputRedirected) throw new CheckFailure("Demo requires an interactive console for the synthetic password.");
+    Console.Write("Choose a synthetic demo password (15 to 128 characters; input hidden): ");
+    var value = new System.Text.StringBuilder();
+    while (true)
+    {
+        var key = Console.ReadKey(intercept: true);
+        if (key.Key == ConsoleKey.Enter) break;
+        if (key.Key == ConsoleKey.Backspace) { if (value.Length > 0) value.Length--; }
+        else if (!char.IsControl(key.KeyChar) && value.Length < 128) value.Append(key.KeyChar);
+    }
+    Console.WriteLine();
+    if (value.Length < 15) throw new CheckFailure("Demo password must contain at least 15 characters.");
+    return value.ToString();
+}
 static void Require(bool condition, string message)
 {
     if (!condition) throw new CheckFailure(message);

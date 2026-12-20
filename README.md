@@ -76,6 +76,8 @@ dotnet tool restore
 
 A framework dependent API deployment requires the ASP.NET Core 10 runtime. For the EF Core model check and the details behind AC-001, see [Architecture](docs/ARCHITECTURE.md#net-10-modernization-ac-001).
 
+For a fresh, guarded Windows demo with synthetic accounts, see the [local demo guide](docs/LOCAL_DEMO_GUIDE.md).
+
 ## Web application
 
 The frontend is an Angular standalone application in `src/AutoCare360.Web`. It is built with TypeScript and writes its production files to the ASP.NET Core API's `wwwroot` directory.
