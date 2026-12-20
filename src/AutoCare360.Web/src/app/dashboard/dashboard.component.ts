@@ -14,6 +14,7 @@ import { ServiceRequestsComponent } from '../service-requests/service-requests.c
 import { EstimateWorkspaceComponent } from '../estimates/estimate-workspace.component';
 import { RepairOrdersComponent } from '../repair-orders/repair-orders.component';
 import { VehiclesComponent } from '../vehicles/vehicles.component';
+import { DashboardOverviewComponent } from './dashboard-overview.component';
 
 const modules = [
   { label: 'Dashboard', path: '/dashboard', permission: 'workspace.read' },
@@ -33,7 +34,7 @@ const modules = [
 
 @Component({
   selector: 'app-dashboard',
-  imports: [HistoryWorkspaceComponent, DeliveryWorkspaceComponent, BillingWorkspaceComponent, WorkWorkspaceComponent, DatePipe, RouterLink, InventoryWorkspaceComponent, ClaimsWorkspaceComponent, AccountComponent, CustomersComponent, VehiclesComponent, ServiceRequestsComponent, RepairOrdersComponent, EstimateWorkspaceComponent],
+  imports: [DashboardOverviewComponent, HistoryWorkspaceComponent, DeliveryWorkspaceComponent, BillingWorkspaceComponent, WorkWorkspaceComponent, DatePipe, RouterLink, InventoryWorkspaceComponent, ClaimsWorkspaceComponent, AccountComponent, CustomersComponent, VehiclesComponent, ServiceRequestsComponent, RepairOrdersComponent, EstimateWorkspaceComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
 })

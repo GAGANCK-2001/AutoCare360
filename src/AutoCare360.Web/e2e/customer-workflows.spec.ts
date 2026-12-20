@@ -253,9 +253,11 @@ test.describe('mobile layout', () => {
 
 test('logout returns to login and clears the current employee', async ({ page, api }) => {
   await logIn(page);
+  await expect(page.getByRole('heading', { name: 'Recent customers' })).toBeVisible();
+  const requestsBeforeLogout = api.requests.length;
   await page.getByRole('button', { name: 'Log out' }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { name: 'Login Details' })).toBeVisible();
   await expect(page.getByRole('status')).toHaveText('You have signed out.');
-  expect(api.requests).toHaveLength(0);
+  expect(api.requests).toHaveLength(requestsBeforeLogout);
 });
