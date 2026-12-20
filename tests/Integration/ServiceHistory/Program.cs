@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
@@ -15,7 +16,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
 if (args.Length != 1 || args[0] != "--create-fresh") { Console.Error.WriteLine("Use --create-fresh."); return 1; }
-var catalog = "AutoCare360_AC013B_Integration_" + Guid.NewGuid().ToString("N");
+var catalog = "AutoCare360_AC004F_Followup_" + Guid.NewGuid().ToString("N");
 var cs = new SqlConnectionStringBuilder { DataSource = @".\SQLEXPRESS", InitialCatalog = catalog,
     IntegratedSecurity = true, Encrypt = true, TrustServerCertificate = true }.ConnectionString;
 var phase = "preflight";
@@ -40,7 +41,7 @@ try
     phase = "live API guard";
     await using var cert = new TestCertificate();
     var root = Directory.CreateTempSubdirectory("ac013b-validation-").FullName;
-    await using var host = new ApiHost(root, cert, 55546, "Test", true, database: catalog);
+    await using var host = new ApiHost(root, cert, 55546, "Test", true, database: catalog, serveAngular: true);
     await host.Start(); Check(await host.ListensOnLoopbackOnly(), "not loopback");
     await using (var sql = new SqlConnection(cs))
     {
@@ -71,24 +72,33 @@ try
     var accountant = Employee(north, "accountant");
     var foreignAccountant = Employee(south, "accountant");
     var workshop = new Workshop(north.Id, "SYNTH", "Synthetic workshop");
-    var customer = new Customer(north.Id, "Synthetic", "North", "north@example.test", "555-0101");
-    var vehicle = new Vehicle(north.Id, customer.Id, "SYNTH-N", "Synthetic", "Car", 2024);
     var customer2 = new Customer(south.Id, "Synthetic", "South", "south@example.test", "555-0102");
     var vehicle2 = new Vehicle(south.Id, customer2.Id, "SYNTH-S", "Synthetic", "Car", 2024);
     await using (var db = new AutoCare360DbContext(options, new TenantScope(north.Id)))
-    { db.AddRange(north, workshop, admin.Account, tech.Account, manager.Account, reviewer.Account, stock.Account, accountant.Account, customer, vehicle); await db.SaveChangesAsync(); }
+    { db.AddRange(north, workshop, admin.Account, tech.Account, manager.Account, reviewer.Account, stock.Account, accountant.Account); await db.SaveChangesAsync(); }
     await using (var db = new AutoCare360DbContext(options, new TenantScope(south.Id)))
     { db.AddRange(south, other.Account, foreignOfficer.Account, foreignManager.Account, foreignAccountant.Account, customer2, vehicle2); await db.SaveChangesAsync(); }
 
     using var a = await Login(host, north, admin);
     using var b = await Login(host, south, other);
     using var t = await Login(host, north, tech);
+    phase = "customer and vehicle registration";
+    var customerResponse = await a.OperateAsync(HttpMethod.Post, "/api/v1/customers",
+        new { firstName = "Synthetic", lastName = "North", email = "north@example.test", phoneNumber = "555-0101" });
+    await Expect(customerResponse, 201);
+    var customerId = (await Read(customerResponse)).GetProperty("id").GetGuid();
+    var vehicleResponse = await a.OperateAsync(HttpMethod.Post, "/api/v1/vehicles",
+        new { customerId, registrationNumber = "SYNTH-N", make = "Synthetic", model = "Car", year = 2024 });
+    await Expect(vehicleResponse, 201);
+    var vehicleId = (await Read(vehicleResponse)).GetProperty("id").GetGuid();
+    await Expect(await a.Raw("/api/v1/customers/" + customerId), 200);
+    await Expect(await a.Raw("/api/v1/vehicles/" + vehicleId), 200);
     const string route = "/api/v1/service-requests";
     phase = "estimate conversion";
     async Task<JsonElement> Source()
     {
         using var req = new HttpRequestMessage(HttpMethod.Post, route) { Content = JsonContent.Create(new {
-            customerId = customer.Id, vehicleId = vehicle.Id, type = "Diagnostic", source = "WalkIn", priority = "High",
+            customerId = customerId, vehicleId = vehicleId, type = "Diagnostic", source = "WalkIn", priority = "High",
             reportedConcerns = "Synthetic warning", items = new[] { "Inspect" }, notes = "Synthetic", odometer = 42, odometerUnit = "Km" }) };
         req.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
         req.Headers.TryAddWithoutValidation("X-XSRF-TOKEN", a.Xsrf);
@@ -157,7 +167,26 @@ try
     detail = await Act(t, "start", new { version = Version(detail) });
     var oldVersion = Version(detail);
     detail = await Act(t, "task", new { version = oldVersion, text = "Synthetic task", estimateLineIndex = 0, partId });
+    async Task<long> WorkChangeNumber()
+    {
+        await using var sql = new SqlConnection(cs);
+        await sql.OpenAsync(); await Guard.Verify(sql, catalog);
+        await using var cmd = sql.CreateCommand();
+        cmd.CommandText = "SELECT ChangeNumber FROM WorkExecutions WHERE TenantId=@tenant AND Id=@id";
+        cmd.Parameters.AddWithValue("@tenant", north.Id); cmd.Parameters.AddWithValue("@id", id);
+        return (long)(await cmd.ExecuteScalarAsync() ?? throw new CheckFailure("work row missing"));
+    }
+    var beforeStale = await WorkChangeNumber();
     await Expect(await Post(t, path + "/pause", new { version = oldVersion, reason = "Stale" }), 409);
+    Check(await WorkChangeNumber() == beforeStale, "stale write changed work");
+    var beforeDenied = await WorkChangeNumber();
+    await Expect(await Post(t, path + "/inspect-approve", new { version = Version(detail) }), 403);
+    Check(await WorkChangeNumber() == beforeDenied, "denied role changed work");
+    using var foreignWorkManager = await Login(host, south, foreignManager);
+    await Expect(await Post(foreignWorkManager, path + "/pause", new { version = Version(detail), reason = "Synthetic" }), 404);
+    Check(await WorkChangeNumber() == beforeDenied, "foreign tenant changed work");
+    await Expect(await Post(t, path + "/request-completion", new { version = Version(detail) }), 409);
+    Check(await WorkChangeNumber() == beforeDenied, "incomplete task changed work");
     var taskId = detail.GetProperty("tasks")[0].GetProperty("id").GetGuid();
     detail = await Act(m, "issue", new { version = Version(detail), taskId, reservationId, quantity = 3m });
     detail = await Act(t, "complete-task", new { version = Version(detail), taskId });
@@ -186,6 +215,18 @@ try
     await Expect(await m.Raw(deliveries), 200);
     var before = await Read(await m.Raw(deliveries + "/eligible"));
     Check(!before.GetProperty("items").EnumerateArray().Any(x => x.GetProperty("orderId").GetGuid() == orderId), "unpaid eligible");
+    await using (var unpaidDb = new AutoCare360DbContext(options, new TenantScope(north.Id)))
+    {
+        var invoiceIdBefore = issued.GetProperty("id").GetGuid();
+        var beforeInvoice = await unpaidDb.Set<AutoCare360.Domain.Billing.Invoice>().AsNoTracking()
+            .Where(x => x.Id == invoiceIdBefore).Select(x => new { x.Allocated, x.Total, x.State }).SingleAsync();
+        var beforeCount = await unpaidDb.Set<AutoCare360.Domain.Delivery.VehicleDelivery>().CountAsync(x => x.OrderId == orderId);
+        await Expect(await Post(m, deliveries, new { orderId, sourceVersion = new string('A', 64) }), 409);
+        var afterInvoice = await unpaidDb.Set<AutoCare360.Domain.Billing.Invoice>().AsNoTracking()
+            .Where(x => x.Id == invoiceIdBefore).Select(x => new { x.Allocated, x.Total, x.State }).SingleAsync();
+        Check(beforeInvoice.Equals(afterInvoice) && beforeCount == await unpaidDb.Set<AutoCare360.Domain.Delivery.VehicleDelivery>().CountAsync(x => x.OrderId == orderId),
+            "unpaid rejection changed invoice or delivery count");
+    }
     var paymentResponse = await Post(pay, ip + "/payments", new { version = IV(issued), amount = issued.GetProperty("total").GetDecimal(),
         currency = "USD", reference = "SYNTH-" + Guid.NewGuid().ToString("N"), method = "Cash", receivedAtUtc = DateTime.UtcNow });
     await Expect(paymentResponse, 200); var paid = await Read(paymentResponse);
@@ -196,6 +237,35 @@ try
         new[] { "estimateId", "executionId", "invoiceId", "orderId", "revisionId", "version" }.Order()), "minimal readiness projection");
     Check(ready.GetProperty("revisionId").GetGuid() == revision && ready.GetProperty("invoiceId").GetGuid() == issued.GetProperty("id").GetGuid(),
         "exact source binding");
+    var syntheticClaim = new AutoCare360.Domain.Claims.InsuranceClaim(north.Id, orderId, 1,
+        "Synthetic pending claim", DateOnly.FromDateTime(DateTime.UtcNow), "SYNTH", DateTime.UtcNow);
+    syntheticClaim.Bind(eid, revision);
+    await using (var claimDb = new AutoCare360DbContext(options, new TenantScope(north.Id)))
+    { claimDb.Add(syntheticClaim); await claimDb.SaveChangesAsync(); }
+    var blockedByClaim = await Read(await m.Raw(deliveries + "/eligible"));
+    Check(!blockedByClaim.GetProperty("items").EnumerateArray().Any(x => x.GetProperty("orderId").GetGuid() == orderId), "pending claim eligible");
+    await using (var claimDb = new AutoCare360DbContext(options, new TenantScope(north.Id)))
+    {
+        var beforeClaim = await claimDb.Set<AutoCare360.Domain.Claims.InsuranceClaim>().AsNoTracking()
+            .Where(x => x.Id == syntheticClaim.Id).Select(x => x.Status).SingleAsync();
+        var beforeDeliveries = await claimDb.Set<AutoCare360.Domain.Delivery.VehicleDelivery>().CountAsync(x => x.OrderId == orderId);
+        await Expect(await Post(m, deliveries, new { orderId, sourceVersion = ready.GetProperty("version").GetString() }), 409);
+        var afterClaim = await claimDb.Set<AutoCare360.Domain.Claims.InsuranceClaim>().AsNoTracking()
+            .Where(x => x.Id == syntheticClaim.Id).Select(x => x.Status).SingleAsync();
+        Check(beforeClaim == afterClaim && beforeDeliveries == await claimDb.Set<AutoCare360.Domain.Delivery.VehicleDelivery>().CountAsync(x => x.OrderId == orderId),
+            "pending claim rejection changed claim or delivery count");
+    }
+    async Task SetSyntheticClaimStatus(int status)
+    {
+        await using var sql = new SqlConnection(cs);
+        await sql.OpenAsync(); await Guard.Verify(sql, catalog);
+        await using var cmd = sql.CreateCommand();
+        cmd.CommandText = "UPDATE InsuranceClaims SET Status=@status WHERE TenantId=@tenant AND Id=@id";
+        cmd.Parameters.AddWithValue("@status", status); cmd.Parameters.AddWithValue("@tenant", north.Id);
+        cmd.Parameters.AddWithValue("@id", syntheticClaim.Id);
+        Check(await cmd.ExecuteNonQueryAsync() == 1, "synthetic claim scope");
+    }
+    await SetSyntheticClaimStatus((int)AutoCare360.Domain.Claims.InsuranceClaimStatus.Closed);
     var prepareBody = new { orderId, sourceVersion = ready.GetProperty("version").GetString() };
     await Expect(await Post(m, deliveries, new { orderId, sourceVersion = new string('A', 64) }), 409);
     await Expect(await m.Raw(deliveries + "/not-a-guid"), 404);
@@ -205,6 +275,11 @@ try
     var delivery = await Read(prepares[0]); var did = delivery.GetProperty("id").GetGuid();
     Check((await Read(prepares[1])).GetProperty("id").GetGuid() == did, "prepare replay");
     await Expect(await Post(m, deliveries, prepareBody), 409);
+    await using (var duplicateDb = new AutoCare360DbContext(options, new TenantScope(north.Id)))
+    {
+        Check(await duplicateDb.Set<AutoCare360.Domain.Delivery.VehicleDelivery>().CountAsync(x => x.OrderId == orderId) == 1,
+            "duplicate submission changed delivery count");
+    }
     await Expect(await b.Raw(deliveries + "/" + did), 403);
     using var foreign = await Login(host, south, foreignManager);
     await Expect(await foreign.Raw(deliveries + "/" + did), 404);
@@ -226,7 +301,7 @@ try
     await Expect(await Post(m, pathDelivery + "/complete", completeBody, completeKey), 200);
     await Expect(await Post(m, pathDelivery + "/cancel", new { version = IV(completedRow), reason = "Synthetic" }), 409);
     const string history = "/api/v1/vehicles/";
-    var historyPath = history + vehicle.Id + "/service-history";
+    var historyPath = history + vehicleId + "/service-history";
     var historyResponse = await m.Raw(historyPath);
     await Expect(historyResponse, 200);
     var page = await Read(historyResponse);
@@ -243,6 +318,35 @@ try
     await Expect(await foreign.Raw(history + Guid.NewGuid() + "/service-history"), 404);
     await Expect(await m.Raw(history + vehicle2.Id + "/service-history"), 404);
     await Expect(await m.Raw(history + Guid.NewGuid() + "/service-history"), 404);
+    phase = "real browser workspace reads";
+    var browserStart = new ProcessStartInfo("node")
+    {
+        WorkingDirectory = Path.GetFullPath("src/AutoCare360.Web"), UseShellExecute = false,
+        CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
+    };
+    browserStart.ArgumentList.Add(Path.GetFullPath("tests/Integration/ServiceHistory/workspace-browser.mjs"));
+    browserStart.Environment["AC014_TENANT"] = north.Code;
+    browserStart.Environment["AC014_LOGIN"] = manager.Account.UserLogin;
+    browserStart.Environment["AC014_PASSWORD"] = manager.Password;
+    browserStart.Environment["AC014_DELIVERY"] = did.ToString();
+    browserStart.Environment["AC014_TECH_ID"] = tech.Account.Id.ToString();
+    browserStart.Environment["AC014_TECH_LOGIN"] = tech.Account.UserLogin;
+    browserStart.Environment["AC014_TECH_PASSWORD"] = tech.Password;
+    browserStart.Environment["AC014_PART_ID"] = partId.ToString();
+    browserStart.Environment["AC014_ACCOUNTANT_LOGIN"] = accountant.Account.UserLogin;
+    browserStart.Environment["AC014_ACCOUNTANT_PASSWORD"] = accountant.Password;
+    using (var browserProcess = Process.Start(browserStart) ?? throw new CheckFailure("browser failed to start"))
+    {
+        var output = browserProcess.StandardOutput.ReadToEndAsync();
+        var error = browserProcess.StandardError.ReadToEndAsync();
+        await browserProcess.WaitForExitAsync();
+        if (browserProcess.ExitCode != 0)
+        {
+            Console.Error.WriteLine(await error);
+            throw new CheckFailure("real workspace browser failed");
+        }
+        Console.Write(await output);
+    }
     // Mutate only this run's synthetic source rows, restoring each value after the read.
     // Guard the actual connection again before every write.
     async Task ExcludeWhen(string update, Guid resource, object invalid, object original)
@@ -329,14 +433,8 @@ try
     await ExcludeWhen("UPDATE WorkEvents SET ActorId=@value WHERE TenantId=@tenant AND Id=@id",
         inspectionEvent, tech.Account.Id,
         await SourceId("SELECT ActorId FROM WorkEvents WHERE TenantId=@tenant AND Id=@id", inspectionEvent));
-    // A draft claim blocks history even when the invoice is fully paid.
-    await using (var db = new AutoCare360DbContext(options, new TenantScope(north.Id)))
-    {
-        var claim = new AutoCare360.Domain.Claims.InsuranceClaim(north.Id, orderId, 1,
-            "Synthetic pending claim", DateOnly.FromDateTime(DateTime.UtcNow), "SYNTH", DateTime.UtcNow);
-        claim.Bind(eid, revision);
-        db.Add(claim); await db.SaveChangesAsync();
-    }
+    // Reuse only this run's synthetic claim to test history exclusion.
+    await SetSyntheticClaimStatus((int)AutoCare360.Domain.Claims.InsuranceClaimStatus.Draft);
     var pendingClaimHistory = await Read(await m.Raw(historyPath));
     Check(pendingClaimHistory.GetProperty("totalCount").GetInt64() == 0 &&
         pendingClaimHistory.GetProperty("items").GetArrayLength() == 0, "pending claim excludes visit");
@@ -344,10 +442,10 @@ try
     Check(empty.GetProperty("totalCount").GetInt64() == 0 && empty.GetProperty("items").GetArrayLength() == 0, "empty history");
     await using (var db = new AutoCare360DbContext(options, new TenantScope(north.Id)))
     {
-        var saved = await db.Set<AutoCare360.Domain.Delivery.VehicleDelivery>().SingleAsync();
-        var invoiceState = await db.Set<AutoCare360.Domain.Billing.Invoice>().SingleAsync();
+        var saved = await db.Set<AutoCare360.Domain.Delivery.VehicleDelivery>().SingleAsync(x => x.Id == did);
+        var invoiceState = await db.Set<AutoCare360.Domain.Billing.Invoice>().SingleAsync(x => x.Id == issued.GetProperty("id").GetGuid());
         Check(saved.State == AutoCare360.Domain.Delivery.DeliveryState.Completed ? invoiceState.Outstanding == 0 : invoiceState.Outstanding > 0, "atomic readiness");
-        Check(await db.Set<AutoCare360.Domain.Delivery.DeliveryEvent>().CountAsync() == 2, "delivery audit");
+        Check(await db.Set<AutoCare360.Domain.Delivery.DeliveryEvent>().CountAsync(x => x.DeliveryId == did) == 2, "delivery audit");
     }
     Console.WriteLine("PASS: guarded service history SQL validation. Retained " + catalog); return 0;
 

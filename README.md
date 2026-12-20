@@ -92,7 +92,7 @@ Run the API separately with `dotnet run --project src/AutoCare360.Api`. The Angu
 
 To serve the Angular app through ASP.NET Core, run `npm run build` from `src/AutoCare360.Web`, then run or publish the API project. Angular routes such as `/dashboard` fall back to the built `index.html`.
 
-The login currently navigates in preview mode; it does not verify credentials or create an authenticated session.
+The Angular login uses the authentication API and server-side employee sessions when the guarded test configuration is explicitly enabled. Authentication is disabled by default, and external employee access remains subject to the release gates in `docs/RELEASE_READINESS.md`.
 
 ### Frontend testing (AC-002E)
 
@@ -117,7 +117,7 @@ Use `npm test` for Angular watch mode. On a fresh Linux CI host, use
   After installing dependencies, these tests run without SQL Server or internet access.
 - **Simulated browser tests.** Playwright starts Angular on loopback on port 52782
   without the development API proxy. Each test intercepts API calls and uses its own
-  synthetic customer data. The suite covers preview login and logout, navigation and
+  synthetic customer data. The suite covers simulated login and logout, navigation and
   refresh, create and edit, validation and conflicts, search and pagination, stale
   customers, deletion scenarios, keyboard focus, and a mobile viewport.
 - **CI.** GitHub Actions runs the frontend checks on Node.js 24 and the existing .NET
@@ -254,7 +254,7 @@ See [AC-011D billing regression coverage](docs/BILLING_AND_PAYMENT_IMPLEMENTATIO
 
 ## AC-012A — Vehicle Delivery design
 
-See the [requirements](docs/VEHICLE_DELIVERY_REQUIREMENTS.md), [architecture](docs/VEHICLE_DELIVERY_ARCHITECTURE.md) and [full workflow](docs/VEHICLE_SERVICE_WORKFLOW.md). Delivery is a proposal pending owner approval; Service History remains separate future work.
+See the [requirements](docs/VEHICLE_DELIVERY_REQUIREMENTS.md), [architecture](docs/VEHICLE_DELIVERY_ARCHITECTURE.md) and [full workflow](docs/VEHICLE_SERVICE_WORKFLOW.md). Vehicle Delivery and the read-only Service History workspace are implemented; production review gates remain open.
 
 ### AC-012C — Vehicle Delivery workspace
 

@@ -65,6 +65,13 @@ try
         database: catalog, serveAngular: true);
     await host.Start();
     Require(await host.ListensOnLoopbackOnly(), "test host must bind to loopback");
+    await using (var sessionCheck = db.Database.GetDbConnection().CreateCommand())
+    {
+        sessionCheck.CommandText = "SELECT COUNT(*) FROM sys.dm_exec_sessions WHERE database_id=DB_ID() AND host_process_id=@pid";
+        var pid = sessionCheck.CreateParameter(); pid.ParameterName = "@pid"; pid.Value = host.ProcessId;
+        sessionCheck.Parameters.Add(pid);
+        Require((int)(await sessionCheck.ExecuteScalarAsync())! > 0, "live API SQL session not verified");
+    }
     var start = new ProcessStartInfo("node")
     {
         WorkingDirectory = Path.GetFullPath("src/AutoCare360.Web"),
@@ -83,7 +90,7 @@ try
     Console.Write(await summary);
     Console.Error.Write(await violations);
     Require(browser.ExitCode == 0, "browser validation failed");
-    Require((await db.Database.GetAppliedMigrationsAsync()).Count() == 5, "unexpected migration state");
+    Require(!db.Database.HasPendingModelChanges(), "unexpected migration state");
     if (security && !demo)
     {
         Require(await db.Set<EmployeeSession>().AnyAsync(session => session.RevokedAtUtc != null),
@@ -110,7 +117,7 @@ try
         Require(checks == 0, "follow-up persisted data did not match the accepted mutations");
         Console.WriteLine("SQL confirmed rejected inserts were absent and only the expected fresh mutations persisted.");
     }
-    Console.WriteLine($"Retained {catalog} with five applied migrations.");
+    Console.WriteLine($"Retained {catalog} with {(await db.Database.GetAppliedMigrationsAsync()).Count()} applied migrations.");
     return 0;
 
     UserAccount Account(Tenant tenant, string login, string role)
