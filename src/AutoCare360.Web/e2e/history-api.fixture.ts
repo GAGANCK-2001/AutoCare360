@@ -18,7 +18,7 @@ export const test = base.extend<{ historyApi: HistoryFixture }>({
       if (url.origin !== origin) { unexpected.push('off-origin'); return route.abort('blockedbyclient'); }
       if (path.startsWith('/api/v1/auth/')) return route.fallback();
       if (!path.startsWith('/api/') && req.method() === 'GET') return route.continue();
-      const fail = (status: number) => route.fulfill({ status, contentType: 'application/problem+json', json: { status } });
+      const fail = (status: number) => route.fulfill({ status, contentType: 'application/problem+json', json: { status, detail: "private diagnostic" } });
       if (req.method() !== 'GET') { unexpected.push(req.method() + ' ' + path); return route.abort('blockedbyclient'); }
       if (path === '/api/v1/vehicles') {
         if (!auth.employee?.permissions.includes('vehicles.read')) return fail(403);
@@ -40,7 +40,7 @@ export const test = base.extend<{ historyApi: HistoryFixture }>({
       if (state.status) return fail(state.status);
       const page = Number(url.searchParams.get('pageNumber')), size = Number(url.searchParams.get('pageSize'));
       const total = match[1] === first ? 11 : 0;
-      return route.fulfill({ json: { items: total && page === 1 ? [item] : [], pageNumber: page, pageSize: size, totalCount: total } });
+      return route.fulfill({ json: { items: total && page === 1 ? [{ ...item, customerEmail: "private@example.test", amount: 12345, paymentMethod: "private-payment", recipientReference: "private-reference", notes: "private-notes", employeeId: "private-employee", claimId: "private-claim" }] : [], pageNumber: page, pageSize: size, totalCount: total } });
     });
     await use(state);
     if (unexpected.length) throw new Error('Unexpected requests: ' + unexpected.join(', '));

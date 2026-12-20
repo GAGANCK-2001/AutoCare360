@@ -47,4 +47,49 @@ describe('Service history workspace', () => {
     c.read(1, 25); expect(read).toHaveBeenLastCalledWith('v1', 1, 25);
     f.destroy();
   });
-});
+
+  it('does not look up vehicles without the independent vehicle grant', () => {
+    grants.delete('vehicles.read');
+    const f = TestBed.createComponent(HistoryWorkspaceComponent);
+    f.detectChanges();
+    expect(list).not.toHaveBeenCalled();
+    expect(f.nativeElement.textContent).toContain('Vehicle lookup requires vehicle read permission');
+    f.destroy();
+  });
+
+  it('renders references as links only for independently granted source modules', () => {
+    const item = { deliveryId: 'delivery', completedAtUtc: '2026-01-01T00:00:00Z',
+      orderId: 'order', executionId: 'execution', estimateId: 'estimate', revisionId: 'revision', invoiceId: 'invoice',
+      customerEmail: 'private@example.test', amount: 12345, notes: 'private notes' };
+    read.mockReset().mockReturnValue(of({ ...page, items: [item], totalCount: 1 }));
+    grants.add('repair-orders.read');
+    const f = TestBed.createComponent(HistoryWorkspaceComponent);
+    f.componentInstance.select(vehicle); f.detectChanges();
+    const root: HTMLElement = f.nativeElement;
+    expect(Array.from(root.querySelectorAll('.timeline a')).map(a => a.textContent?.trim())).toEqual(['order']);
+    expect(root.textContent).not.toContain('private');
+    expect(root.textContent).not.toContain('12345');
+    f.destroy();
+  });
+
+  it('clears the previous page while loading and cancels a superseded page request', () => {
+    const pending = new Subject<HistoryPage>();
+    read.mockReset().mockReturnValueOnce(of({ ...page, totalCount: 11 })).mockReturnValueOnce(pending).mockReturnValue(of(page));
+    const f = TestBed.createComponent(HistoryWorkspaceComponent), c = f.componentInstance;
+    c.select(vehicle); c.read(2);
+    expect(c.loading()).toBe(true); expect(c.history()).toBeNull();
+    c.read(1, 25); pending.next({ ...page, pageNumber: 2, totalCount: 11 });
+    expect(c.history()).toEqual(page); expect(c.loading()).toBe(false);
+    expect(read).toHaveBeenLastCalledWith('v1', 1, 25);
+    c.read(0); c.read(1, 0); expect(read).toHaveBeenCalledTimes(3);
+    f.destroy();
+  });
+
+  it('cancels pending vehicle lookup on identity change', () => {
+    const pending = new Subject<unknown>();
+    list.mockReturnValueOnce(pending as never);
+    const f = TestBed.createComponent(HistoryWorkspaceComponent), c = f.componentInstance;
+    changed.next(); pending.next({ items: [vehicle], pageNumber: 1, totalCount: 1 });
+    expect(c.choices()).toEqual([]); expect(c.lookupLoading()).toBe(false);
+    f.destroy();
+  });});

@@ -1,4 +1,5 @@
 using System.Data;
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore.Storage;
 using AutoCare360.Application.ServiceHistory;
 using AutoCare360.Domain.Service;
@@ -84,10 +85,14 @@ public sealed class ServiceHistoryReader(AutoCare360DbContext db, ICurrentTenant
     {
         var t = tenant.TenantId;
         // Check the actual database configuration rather than changing it.
-        var rcsi = await db.Database.SqlQueryRaw<int>(
-            "SELECT CAST(is_read_committed_snapshot_on AS int) AS [Value] FROM sys.databases WHERE database_id = DB_ID()")
-            .SingleAsync(ct);
-        return await ReadConsistentAsync(t, vehicleId, page, size, rcsi == 1, ct);
+        try
+        {
+            var rcsi = await db.Database.SqlQueryRaw<int>(
+                "SELECT CAST(is_read_committed_snapshot_on AS int) AS [Value] FROM sys.databases WHERE database_id = DB_ID()")
+                .SingleAsync(ct);
+            return await ReadConsistentAsync(t, vehicleId, page, size, rcsi == 1, ct);
+        }
+        catch (DbException) { throw new HistoryUnavailableException(); }
     }
 
     private async Task<ServiceHistoryPage> ReadConsistentAsync(Guid t, Guid vehicleId, int page, int size, bool rcsi, CancellationToken ct)

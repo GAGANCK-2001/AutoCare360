@@ -33,3 +33,14 @@ Select a vehicle to read the newest-first timeline. Page size choices are 10, 25
 Run `npm run test:ci` and `npm run test:e2e` from `src/AutoCare360.Web`. Targeted tests are `history.service.spec.ts`, `history-workspace.component.spec.ts` and `e2e/history-workspace.spec.ts`. Browser tests use intercepted synthetic responses, not SQL or the actual API. Chromium is the only browser covered. The guarded AC-013B SQL evidence remains the persistence validation.
 
 Ownership transfer, privacy, disclosure, access auditing, retention, legal erasure and jurisdiction-specific requirements remain production review gates.
+
+## AC-013D regression coverage
+
+Run `dotnet test src/AutoCare360.sln -c Release`, `npm run test:ci` and `npm run test:e2e` (the npm commands from `src/AutoCare360.Web`). For focused runs use `dotnet test tests/AutoCare360.Domain.Tests -c Release --filter FullyQualifiedName~History`, `npm run test:ci -- --include src/app/service-history/*.spec.ts` and `npm run test:e2e -- history-workspace.spec.ts`.
+
+HTTP tests exercise the real authorization and Problem Details pipeline with a fake reader. Angular and Chromium tests use synthetic responses, including unexpected private fields, delayed requests, source permissions and safe retries. Browser requests are intercepted and off-origin requests blocked. Registration filtering covers only the currently loaded authorized vehicle page, not all vehicles.
+
+The guarded SQL harness covers a real finalized visit, missing/foreign vehicles, invalid and large paging, exact source bindings, invalid inspection and approval events, payment mismatch and a pending claim. It can be compiled without connecting using `dotnet build tests/Integration/ServiceHistory/ServiceHistory.Validation.csproj -c Release`. Run it only with the fresh-catalog procedure above. SQL execution is opt-in. CI does not reproduce SQL Server deadlocks or query-plan behavior; the reader's retry path still requires operational validation.
+
+Ownership transfer, privacy, disclosure, retention, access auditing, legal erasure and jurisdiction-specific requirements remain production review gates.
+A regression test reproduced a connection failure during the initial isolation check escaping the reader's unavailable mapping. The reader now translates database exceptions on that path to the same sanitized 503 as a failed projection. The test intercepts connection opening and never connects to SQL Server.
