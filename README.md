@@ -244,7 +244,7 @@ Work Execution regression commands and database safeguards are documented in the
 
 ### AC-012B — Vehicle Delivery backend
 
-See the [Vehicle Delivery implementation guide](docs/VEHICLE_DELIVERY_IMPLEMENTATION.md) for API contracts, readiness checks, SQL validation and rollback risks. The Angular delivery workspace and Service History remain future work.
+See the [Vehicle Delivery implementation guide](docs/VEHICLE_DELIVERY_IMPLEMENTATION.md) for API contracts, readiness checks, SQL validation and rollback risks. The Angular delivery workspace is implemented in AC-012C; Service History remains future work.
 
 ### AC-011B — Billing and Payment backend
 
@@ -255,3 +255,7 @@ See [AC-011D billing regression coverage](docs/BILLING_AND_PAYMENT_IMPLEMENTATIO
 ## AC-012A — Vehicle Delivery design
 
 See the [requirements](docs/VEHICLE_DELIVERY_REQUIREMENTS.md), [architecture](docs/VEHICLE_DELIVERY_ARCHITECTURE.md) and [full workflow](docs/VEHICLE_SERVICE_WORKFLOW.md). Delivery is a proposal pending owner approval; Service History remains separate future work.
+
+### AC-012C — Vehicle Delivery workspace
+
+See the [Vehicle Delivery guide](docs/VEHICLE_DELIVERY_IMPLEMENTATION.md#ac-012c--angular-workspace) for workspace behavior, test commands and release gates.
