@@ -30,3 +30,18 @@ The execution row version protects against stale edits, while the tenant-scoped 
 ## Release limits
 
 The browser workspace is deferred. Identity verification procedures, legal sufficiency, retention, mobile/offline access, billing and pending-Claims closure policy remain owner decisions. No production employee access or deployment is enabled by this story.
+
+## AC-010D regression coverage
+
+Database-independent tests cover execution transitions, role grants, exact authorization references, command validation, cancellation tokens and EF relationship metadata. Angular tests cover command routes, CSRF, version/key forwarding, identity changes, retry and preserved input. Chromium tests simulate manager and assigned-technician workflows, conflicts and mobile keyboard interaction.
+
+```powershell
+dotnet test src/AutoCare360.sln -c Release --filter FullyQualifiedName~WorkExecution
+cd src/AutoCare360.Web
+npm run test:ci -- --include='**/work-execution/*.spec.ts'
+npm run test:e2e -- e2e/work-execution.spec.ts e2e/work-execution-regression.spec.ts
+```
+
+Browser responses are synthetic and intercepted; these tests do not establish SQL transaction or lock behavior. For actual persistence, use the separate opt-in [guarded SQL harness](../tests/Integration/WorkExecution/Program.cs), which requires an explicitly created fresh database and verifies the API session. Do not run it against a retained database. SQL was not rerun for AC-010D.
+
+Consent verification procedures, legal sufficiency, retention policy and pending-Claims closure policy remain unresolved release gates.
