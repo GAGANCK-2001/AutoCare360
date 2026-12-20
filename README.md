@@ -259,3 +259,7 @@ See the [requirements](docs/VEHICLE_DELIVERY_REQUIREMENTS.md), [architecture](do
 ### AC-012C — Vehicle Delivery workspace
 
 See the [Vehicle Delivery guide](docs/VEHICLE_DELIVERY_IMPLEMENTATION.md#ac-012c--angular-workspace) for workspace behavior, test commands and release gates.
+
+### AC-012D — Vehicle Delivery regression coverage
+
+See the [Vehicle Delivery regression guide](docs/VEHICLE_DELIVERY_IMPLEMENTATION.md#ac-012d-regression-coverage) for commands, SQL safeguards and coverage limits.

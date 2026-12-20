@@ -14,7 +14,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
-if (args.Length is < 1 or > 2 || args[0] != "--create-fresh" || (args.Length == 2 && args[1] is not ("--complete-first" or "--reverse-first"))) { Console.Error.WriteLine("Use --create-fresh [--complete-first|--reverse-first]."); return 1; }
+if (args.Length is < 1 or > 2 || args[0] != "--create-fresh" || (args.Length == 2 && args[1] is not ("--complete-first" or "--reverse-first" or "--source-race" or "--source-first" or "--complete-before-source"))) { Console.Error.WriteLine("Use --create-fresh [--complete-first|--reverse-first|--source-race|--source-first|--complete-before-source]."); return 1; }
 var catalog = "AutoCare360_AC012B_Integration_" + Guid.NewGuid().ToString("N");
 var cs = new SqlConnectionStringBuilder { DataSource = @".\SQLEXPRESS", InitialCatalog = catalog,
     IntegratedSecurity = true, Encrypt = true, TrustServerCertificate = true }.ConnectionString;
@@ -63,6 +63,7 @@ try
     var admin = Employee(north, RoleCatalog.Administrator);
     var other = Employee(south, RoleCatalog.Administrator);
     var foreignOfficer = Employee(south, "claims-officer");
+    var foreignManager = Employee(south, RoleCatalog.WorkshopManager);
     var manager = Employee(north, RoleCatalog.WorkshopManager);
     var tech = Employee(north, "technician");
     var reviewer = Employee(north, RoleCatalog.WorkshopManager);
@@ -77,7 +78,7 @@ try
     await using (var db = new AutoCare360DbContext(options, new TenantScope(north.Id)))
     { db.AddRange(north, workshop, admin.Account, tech.Account, manager.Account, reviewer.Account, stock.Account, accountant.Account, customer, vehicle); await db.SaveChangesAsync(); }
     await using (var db = new AutoCare360DbContext(options, new TenantScope(south.Id)))
-    { db.AddRange(south, other.Account, foreignOfficer.Account, foreignAccountant.Account, customer2, vehicle2); await db.SaveChangesAsync(); }
+    { db.AddRange(south, other.Account, foreignOfficer.Account, foreignManager.Account, foreignAccountant.Account, customer2, vehicle2); await db.SaveChangesAsync(); }
 
     using var a = await Login(host, north, admin);
     using var b = await Login(host, south, other);
@@ -163,6 +164,8 @@ try
     detail = await Act(t, "request-completion", new { version = Version(detail) });
     await Expect(await Post(m, path + "/inspect-approve", new { version = Version(detail) }), 200);
     detail = await Read(await m.Raw(path));
+    var beforeClose = await Read(await m.Raw("/api/v1/vehicle-deliveries/eligible"));
+    Check(!beforeClose.GetProperty("items").EnumerateArray().Any(x => x.GetProperty("orderId").GetGuid() == orderId), "unclosed work not eligible");
     detail = await Act(m, "close", new { version = Version(detail), reason = "Synthetic close" });
     phase = "billing and delivery";
     using var pay = await Login(host, north, accountant);
@@ -189,6 +192,10 @@ try
     var paymentId = (await Read(await pay.Raw(ip + "/payments")))[0].GetProperty("id").GetGuid();
     var ready = (await Read(await m.Raw(deliveries + "/eligible"))).GetProperty("items")
         .EnumerateArray().Single(x => x.GetProperty("orderId").GetGuid() == orderId);
+    Check(ready.EnumerateObject().Select(p => p.Name).Order().SequenceEqual(
+        new[] { "estimateId", "executionId", "invoiceId", "orderId", "revisionId", "version" }.Order()), "minimal readiness projection");
+    Check(ready.GetProperty("revisionId").GetGuid() == revision && ready.GetProperty("invoiceId").GetGuid() == issued.GetProperty("id").GetGuid(),
+        "exact source binding");
     var prepareBody = new { orderId, sourceVersion = ready.GetProperty("version").GetString() };
     await Expect(await Post(m, deliveries, new { orderId, sourceVersion = new string('A', 64) }), 409);
     await Expect(await m.Raw(deliveries + "/not-a-guid"), 404);
@@ -199,6 +206,14 @@ try
     Check((await Read(prepares[1])).GetProperty("id").GetGuid() == did, "prepare replay");
     await Expect(await Post(m, deliveries, prepareBody), 409);
     await Expect(await b.Raw(deliveries + "/" + did), 403);
+    using var foreign = await Login(host, south, foreignManager);
+    await Expect(await foreign.Raw(deliveries + "/" + did), 404);
+    await Expect(await foreign.Raw(deliveries + "/" + Guid.NewGuid()), 404);
+    var foreignList = await Read(await foreign.Raw(deliveries));
+    Check(foreignList.GetProperty("totalCount").GetInt32() == 0, "foreign list isolation");
+    var foreignEligible = await Read(await foreign.Raw(deliveries + "/eligible"));
+    Check(!foreignEligible.GetProperty("items").EnumerateArray().Any(), "foreign readiness isolation");
+    await Expect(await Post(m, deliveries, new { orderId = Guid.NewGuid(), sourceVersion = ready.GetProperty("version").GetString() }, key), 409);
     var pathDelivery = deliveries + "/" + did;
     var handover = new { category = "Customer", method = "InPerson", reference = "SYNTH-VERIFY",
         verifiedAtUtc = DateTime.UtcNow, odometer = 42, unit = "Km", condition = "Synthetic condition", items = new[] { "Keys" } };
@@ -206,6 +221,35 @@ try
     var completeBody = new { version = IV(delivery), handover };
     var completeKey = Guid.NewGuid().ToString("N");
     var reverseBody = new { version = IV(paid), paymentId, reason = "Synthetic reversal" };
+    if (args.Any(a => a is "--source-race" or "--source-first" or "--complete-before-source"))
+    {
+        var currentEstimate = await Read(await m.Raw("/api/v1/estimates/" + eid));
+        var reviseBody = new { version = IV(currentEstimate), draft = new { lines = new[] {
+            new { type = "Part", description = "Synthetic replacement", quantity = 3m, unitRate = 11m, discountRate = 0m } } } };
+        var revisePath = "/api/v1/estimates/" + eid + "/revise";
+        HttpResponseMessage[] sourceRace;
+        if (args.Contains("--source-first"))
+        {
+            var changed = await Post(m, revisePath, reviseBody);
+            sourceRace = [await Post(m, pathDelivery + "/complete", completeBody, completeKey), changed];
+        }
+        else if (args.Contains("--complete-before-source"))
+        {
+            var completed = await Post(m, pathDelivery + "/complete", completeBody, completeKey);
+            sourceRace = [completed, await Post(m, revisePath, reviseBody)];
+        }
+        else sourceRace = await Task.WhenAll(Post(m, pathDelivery + "/complete", completeBody, completeKey), Post(m, revisePath, reviseBody));
+        var delivered = (int)sourceRace[0].StatusCode == 200;
+        Check(delivered ? (int)sourceRace[1].StatusCode == 409 : (int)sourceRace[0].StatusCode == 409 && (int)sourceRace[1].StatusCode == 201,
+            "completion/revision serialization");
+        await using var verify = new AutoCare360DbContext(options, new TenantScope(north.Id));
+        var savedDelivery = await verify.Set<AutoCare360.Domain.Delivery.VehicleDelivery>().SingleAsync();
+        var savedEstimate = await verify.Set<Estimate>().SingleAsync();
+        Check(delivered ? savedDelivery.State == AutoCare360.Domain.Delivery.DeliveryState.Completed && savedEstimate.Status == EstimateStatus.Approved
+            : savedDelivery.State == AutoCare360.Domain.Delivery.DeliveryState.Ready && savedEstimate.Status == EstimateStatus.Draft, "source race persisted state");
+        Check(await verify.Set<AutoCare360.Domain.Delivery.DeliveryEvent>().CountAsync() == (delivered ? 2 : 1), "source race audit");
+        Console.WriteLine("PASS: guarded delivery/source validation. Retained " + catalog); return 0;
+    }
     HttpResponseMessage[] race;
     if (args.Contains("--complete-first"))
         race = [await Post(m, pathDelivery + "/complete", completeBody, completeKey),
