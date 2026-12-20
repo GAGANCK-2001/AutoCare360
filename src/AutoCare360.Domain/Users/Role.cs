@@ -34,7 +34,7 @@ public static class RoleCatalog
     [
         "customers.read", "customers.write", "customers.delete", "vehicles.read", "vehicles.write",
         "vehicles.delete", "users.read", "users.manage", "users.assign_role", "users.recover",
-        "workspace.read", "account.self", "service-requests.read", "service-requests.write", "service-requests.schedule", "service-requests.check-in", "service-requests.cancel", "repair-orders.read", "repair-orders.convert", "estimates.read", "estimates.draft", "estimates.submit", "estimates.decide", "estimates.cancel", "claims.read", "claims.create", "claims.write", "claims.submit", "claims.amend", "claims.review", "claims.decide", "claims.close", "inventory.read", "inventory.catalog", "inventory.receive", "inventory.adjust", "inventory.adjust-approve", "inventory.reserve", "inventory.history"
+        "workspace.read", "account.self", "service-requests.read", "service-requests.write", "service-requests.schedule", "service-requests.check-in", "service-requests.cancel", "repair-orders.read", "repair-orders.convert", "estimates.read", "estimates.draft", "estimates.submit", "estimates.decide", "estimates.cancel", "claims.read", "claims.create", "claims.write", "claims.submit", "claims.amend", "claims.review", "claims.decide", "claims.close", "inventory.read", "inventory.catalog", "inventory.receive", "inventory.adjust", "inventory.adjust-approve", "inventory.reserve", "inventory.history", "work-execution.read", "work-execution.assign", "work-execution.authorize", "work-execution.progress", "work-execution.record", "work-execution.correct", "work-execution.inspect", "work-execution.close", "work-execution.cancel", "work-execution.issue", "work-execution.return"
     ];
 
     public static IReadOnlyList<string> PermissionsFor(IReadOnlyCollection<string> roles) =>
@@ -54,6 +54,8 @@ public static class RoleCatalog
             or "users.read" or "users.manage" or "users.assign_role" or "users.recover"
             or "service-requests.read" or "service-requests.write" or "service-requests.schedule" or "service-requests.check-in" or "service-requests.cancel" or "repair-orders.read" or "repair-orders.convert"
             or "estimates.read" or "estimates.draft" or "estimates.submit" or "estimates.decide" or "estimates.cancel",
+        WorkshopManager when permission is "work-execution.read" or "work-execution.assign" or "work-execution.authorize" or "work-execution.progress" or "work-execution.record" or "work-execution.correct" or "work-execution.inspect" or "work-execution.close" or "work-execution.cancel" or "work-execution.issue" or "work-execution.return" => true,
+        "technician" => permission is "work-execution.read" or "work-execution.progress" or "work-execution.record",
         WorkshopManager when permission is "inventory.read" or "inventory.history" or "inventory.reserve" or "inventory.adjust-approve" => true,
         "inventory-manager" => permission is "inventory.read" or "inventory.history" or "inventory.catalog" or "inventory.receive" or "inventory.reserve" or "inventory.adjust",
         WorkshopManager when permission is "claims.read" or "claims.create" or "claims.write" or "claims.submit" or "claims.amend" or "claims.review" or "claims.decide" or "claims.close" => true,

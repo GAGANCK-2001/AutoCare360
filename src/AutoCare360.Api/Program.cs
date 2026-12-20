@@ -51,6 +51,8 @@ builder.Services.AddScoped<IClaimRepository, ClaimRepository>();
 builder.Services.AddScoped<ClaimService>();
 builder.Services.AddScoped<IStockRepository, StockRepository>();
 builder.Services.AddScoped<StockService>();
+builder.Services.AddScoped<AutoCare360.Application.WorkExecution.IWorkRepository, WorkRepository>();
+builder.Services.AddScoped<AutoCare360.Application.WorkExecution.WorkService>();
 builder.Services.AddScoped<IEstimateRepository, EstimateRepository>();
 builder.Services.AddScoped<EstimateService>();
 builder.Services.AddSingleton<IEstimatePricingPolicies, ConfigurationEstimatePricingPolicies>();

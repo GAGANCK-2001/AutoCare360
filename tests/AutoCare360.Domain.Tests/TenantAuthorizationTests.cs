@@ -12,9 +12,9 @@ public sealed class TenantAuthorizationTests
 {
     [Theory]
     [InlineData("administrator", "workspace.read,account.self,customers.read,customers.write,customers.delete,vehicles.read,vehicles.write,vehicles.delete,users.read,users.manage,users.assign_role,users.recover,service-requests.read,service-requests.write,service-requests.schedule,service-requests.check-in,service-requests.cancel,repair-orders.read,repair-orders.convert,estimates.read,estimates.draft,estimates.submit,estimates.decide,estimates.cancel")]
-    [InlineData("workshop-manager", "workspace.read,account.self,customers.read,customers.write,vehicles.read,vehicles.write,service-requests.read,service-requests.write,service-requests.schedule,service-requests.check-in,service-requests.cancel,repair-orders.read,repair-orders.convert,estimates.read,estimates.draft,estimates.submit,estimates.decide,estimates.cancel,claims.read,claims.create,claims.write,claims.submit,claims.amend,claims.review,claims.decide,claims.close,inventory.read,inventory.history,inventory.reserve,inventory.adjust-approve")]
+    [InlineData("workshop-manager", "workspace.read,account.self,customers.read,customers.write,vehicles.read,vehicles.write,service-requests.read,service-requests.write,service-requests.schedule,service-requests.check-in,service-requests.cancel,repair-orders.read,repair-orders.convert,estimates.read,estimates.draft,estimates.submit,estimates.decide,estimates.cancel,claims.read,claims.create,claims.write,claims.submit,claims.amend,claims.review,claims.decide,claims.close,inventory.read,inventory.history,inventory.reserve,inventory.adjust-approve,work-execution.read,work-execution.assign,work-execution.authorize,work-execution.progress,work-execution.record,work-execution.correct,work-execution.inspect,work-execution.close,work-execution.cancel,work-execution.issue,work-execution.return")]
     [InlineData("service-advisor", "workspace.read,account.self,customers.read,customers.write,vehicles.read,vehicles.write,service-requests.read,service-requests.write,service-requests.schedule,service-requests.check-in,service-requests.cancel,repair-orders.read,repair-orders.convert,estimates.read,estimates.draft,estimates.submit")]
-    [InlineData("technician", "workspace.read,account.self")]
+    [InlineData("technician", "workspace.read,account.self,work-execution.read,work-execution.progress,work-execution.record")]
     [InlineData("claims-officer", "workspace.read,account.self,claims.read,claims.create,claims.write,claims.submit,claims.amend,claims.decide")]
     [InlineData("inventory-manager", "workspace.read,account.self,inventory.read,inventory.history,inventory.catalog,inventory.receive,inventory.reserve,inventory.adjust")]
     [InlineData("accountant", "workspace.read,account.self")]
@@ -30,7 +30,7 @@ public sealed class TenantAuthorizationTests
     public void MultipleRolesGrantTheUnionWithoutGrantingUnknownPermissions()
     {
         var grants = RoleCatalog.PermissionsFor(["technician", "service-advisor", "unknown"]);
-        Assert.Equal(RoleCatalog.PermissionsFor(["service-advisor"]), grants);
+        Assert.Equal(RoleCatalog.PermissionsFor(["service-advisor"]).Concat(RoleCatalog.PermissionsFor(["technician"]).Where(p => !RoleCatalog.PermissionsFor(["service-advisor"]).Contains(p))), grants);
         Assert.DoesNotContain("users.manage", grants);
         Assert.DoesNotContain("vehicles.delete", grants);
         Assert.Empty(RoleCatalog.PermissionsFor([]));

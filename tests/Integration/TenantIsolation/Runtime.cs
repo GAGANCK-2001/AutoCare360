@@ -105,7 +105,7 @@ sealed class ApiHost(string root,TestCertificate certificate,int port,string env
         start.Environment["ASPNETCORE_URLS"]=$"https://localhost:{port}";
         start.Environment["Kestrel__Certificates__Default__Path"]=certificate.Pfx;
         start.Environment["Kestrel__Certificates__Default__Password"]=certificate.PfxPassword;
-        if(database=="AutoCare360_AC005B_Integration" || database.StartsWith("AutoCare360_AC006B_Integration_",StringComparison.Ordinal) || database.StartsWith("AutoCare360_AC007B_Integration_",StringComparison.Ordinal) || database.StartsWith("AutoCare360_AC008B_Integration_",StringComparison.Ordinal) || database.StartsWith("AutoCare360_AC009B_Integration_",StringComparison.Ordinal)) start.Environment["AuthenticationTesting__ServiceRequestValidation"]="true";
+        if(database.StartsWith("AutoCare360_AC010B_Integration_",StringComparison.Ordinal) || database=="AutoCare360_AC005B_Integration" || database.StartsWith("AutoCare360_AC006B_Integration_",StringComparison.Ordinal) || database.StartsWith("AutoCare360_AC007B_Integration_",StringComparison.Ordinal) || database.StartsWith("AutoCare360_AC008B_Integration_",StringComparison.Ordinal) || database.StartsWith("AutoCare360_AC009B_Integration_",StringComparison.Ordinal)) start.Environment["AuthenticationTesting__ServiceRequestValidation"]="true";
         if(enabled) start.Environment["AuthenticationTesting__Enabled"]="true";
         start.Environment["AuthenticationTesting__EnableOperations"]="true";
         if(serveAngular) start.Environment["AuthenticationTesting__ServeAngular"]="true";
@@ -116,7 +116,7 @@ sealed class ApiHost(string root,TestCertificate certificate,int port,string env
         start.Environment["AuthenticationTesting__RequestsGloballyPerMinute"]=limit.ToString();
         start.Environment["ConnectionStrings__AuthenticationTesting"]=$@"Server=.\SQLEXPRESS;Database={database};Integrated Security=true;TrustServerCertificate=true";
 
-        if(database.StartsWith("AutoCare360_AC007B_Integration_",StringComparison.Ordinal) || database.StartsWith("AutoCare360_AC008B_Integration_",StringComparison.Ordinal) || database.StartsWith("AutoCare360_AC009B_Integration_",StringComparison.Ordinal))
+        if(database.StartsWith("AutoCare360_AC010B_Integration_",StringComparison.Ordinal) || database.StartsWith("AutoCare360_AC007B_Integration_",StringComparison.Ordinal) || database.StartsWith("AutoCare360_AC008B_Integration_",StringComparison.Ordinal) || database.StartsWith("AutoCare360_AC009B_Integration_",StringComparison.Ordinal))
         {
             var tenant = Environment.GetEnvironmentVariable("AC007B_TEST_TENANT");
             if(!Guid.TryParse(tenant,out _)) throw new CheckFailure("Synthetic tenant configuration missing");

@@ -1,3 +1,4 @@
+using AutoCare360.Domain.WorkExecution;
 using AutoCare360.Domain.Claims;
 using AutoCare360.Domain.Inventory;
 using AutoCare360.Domain.Estimates;
@@ -23,6 +24,9 @@ internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) :
     {
         var result = exception switch
         {
+            WorkValidationException validation => Results.ValidationProblem(new Dictionary<string, string[]> { [validation.Field] = [validation.Message] }),
+            WorkNotFoundException => Results.Problem(statusCode: 404, title: "Work resource not found."),
+            WorkConflictException conflict => Results.Problem(statusCode: 409, title: "Work conflict", detail: conflict.Message),
             StockValidationException validation => Results.ValidationProblem(new Dictionary<string, string[]> { [validation.Field] = [validation.Message] }),
             StockNotFoundException => Results.Problem(statusCode: 404, title: "Inventory resource not found."),
             StockConflictException conflict => Results.Problem(statusCode: 409, title: "Inventory conflict", detail: conflict.Message),

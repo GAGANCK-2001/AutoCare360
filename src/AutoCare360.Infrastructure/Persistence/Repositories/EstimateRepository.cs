@@ -1,3 +1,4 @@
+using AutoCare360.Domain.WorkExecution;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -84,6 +85,16 @@ public sealed class EstimateRepository(AutoCare360DbContext db, ICurrentTenant t
                 case "cancel": e.Cancel(now); break;
                 default: throw new EstimateValidationException("action", "Invalid operation.");
             }
+        }
+        if (c.Action == "revise")
+        {
+            var work = await db.Set<WorkExecution>().SingleOrDefaultAsync(x => x.TenantId == tid && x.OrderId == e.RepairOrderId, ct);
+            if (work is not null && work.State is ExecutionState.InProgress or ExecutionState.AwaitingInspection or ExecutionState.Completed)
+            {
+                work.Transition("pause"); work.Revoke();
+                db.Add(new WorkEvent(tid, work.Id, work.ChangeNumber, actor, "scope-changed", "Estimate revision changed.", now));
+            }
+            else if (work is not null && work.State is ExecutionState.Ready or ExecutionState.Paused) { work.Revoke(); db.Add(new WorkEvent(tid,work.Id,work.ChangeNumber,actor,"scope-changed","Estimate revision changed.",now)); }
         }
         db.Add(new EstimateEvent(tid, e.Id, revision.Id, actor, c.Action, now, c.Reason?.Trim(), c.Evidence));
         try

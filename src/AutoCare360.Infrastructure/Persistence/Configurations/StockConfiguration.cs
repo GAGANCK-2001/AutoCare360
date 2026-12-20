@@ -78,7 +78,7 @@ public sealed class StockMovementConfiguration : IEntityTypeConfiguration<StockM
 {
     public void Configure(EntityTypeBuilder<StockMovement> b)
     {
-        b.ToTable("StockMovements"); b.HasKey(x => x.Id);
+        b.ToTable("StockMovements"); b.HasKey(x => x.Id); b.HasIndex(x => new { x.TenantId, x.Id }).IsUnique().HasFilter(null);
         b.Property(x => x.Kind).HasMaxLength(24).IsRequired(); b.Property(x => x.Quantity).HasPrecision(19,4);
         b.Property(x => x.Reference).HasMaxLength(100); b.HasIndex(x => new { x.TenantId, x.BalanceId, x.AtUtc });
         b.HasIndex(x => new { x.TenantId, x.AdjustmentId }).IsUnique().HasFilter("[AdjustmentId] IS NOT NULL");

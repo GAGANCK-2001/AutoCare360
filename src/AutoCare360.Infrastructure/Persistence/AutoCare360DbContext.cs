@@ -1,3 +1,4 @@
+using AutoCare360.Domain.WorkExecution;
 using AutoCare360.Domain.Claims;
 using AutoCare360.Domain.Inventory;
 using AutoCare360.Domain.Estimates;
@@ -48,6 +49,17 @@ public sealed class AutoCare360DbContext : DbContext
         modelBuilder.Entity<StockAdjustment>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
         modelBuilder.Entity<StockMovement>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
         modelBuilder.Entity<StockReplay>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
+        modelBuilder.Entity<WorkExecution>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
+        modelBuilder.Entity<WorkAuthorization>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
+        modelBuilder.Entity<WorkAssignment>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
+        modelBuilder.Entity<WorkTask>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
+        modelBuilder.Entity<WorkRecord>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
+        modelBuilder.Entity<WorkEvent>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
+        modelBuilder.Entity<WorkStockEntry>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
+        modelBuilder.Entity<WorkReplay>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
+        foreach (var type in new[] { typeof(WorkExecution), typeof(WorkAuthorization), typeof(WorkAssignment),
+            typeof(WorkTask), typeof(WorkRecord), typeof(WorkEvent), typeof(WorkStockEntry), typeof(WorkReplay) })
+            modelBuilder.Entity(type).Property<Guid?>("TenantId").IsRequired();
         base.OnModelCreating(modelBuilder);
     }
 
@@ -67,6 +79,8 @@ public sealed class AutoCare360DbContext : DbContext
     {
         if (ChangeTracker.Entries<StockMovement>().Any(e => e.State is EntityState.Modified or EntityState.Deleted))
             throw new InvalidOperationException("Posted stock movements are immutable.");
+        if (ChangeTracker.Entries().Any(e => e.State is EntityState.Modified or EntityState.Deleted && e.Entity is WorkAuthorization or WorkAssignment or WorkRecord or WorkEvent or WorkStockEntry or WorkReplay))
+            throw new InvalidOperationException("Work history is immutable.");
         foreach (var entry in ChangeTracker.Entries<ITenantOwned>()
                      .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
         {
