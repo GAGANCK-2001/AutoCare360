@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using AutoCare360.Application.Users;
+using AutoCare360.Application.ServiceHistory;
 using AutoCare360.Domain.Users;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -492,6 +493,93 @@ public sealed class AuthenticationHttpTests
         }
     }
 
+    [Theory]
+    [InlineData("administrator")]
+    [InlineData("service-advisor")]
+    [InlineData("technician")]
+    [InlineData("claims-officer")]
+    [InlineData("inventory-manager")]
+    [InlineData("accountant")]
+    public async Task HistoryDeniesOtherRolesBeforeReading(string role)
+    {
+        var reader = new HistoryReader();
+        using var host = new Host(operational: true, role: role, history: reader);
+        using var browser = host.Browser();
+        await browser.LoginAsync(host);
+        using var response = await browser.GetRawAsync("/api/v1/vehicles/" + Guid.NewGuid() + "/service-history");
+        await AssertProblem(response, HttpStatusCode.Forbidden);
+        Assert.Equal(0, reader.Calls);
+    }
+
+    [Fact]
+    public async Task HistoryRequiresSessionAndValidatesPagingBeforeReading()
+    {
+        var reader = new HistoryReader();
+        using var host = new Host(operational: true, role: "workshop-manager", history: reader);
+        using var browser = host.Browser();
+        var path = "/api/v1/vehicles/" + Guid.NewGuid() + "/service-history";
+        using var anonymous = await browser.GetRawAsync(path);
+        await AssertProblem(anonymous, HttpStatusCode.Unauthorized);
+        await browser.LoginAsync(host);
+        foreach (var query in new[] { "?pageNumber=0", "?pageSize=0", "?pageSize=101", "?pageNumber=2147483648", "?pageSize=bad" })
+        {
+            using var response = await browser.GetRawAsync(path + query);
+            await AssertProblem(response, HttpStatusCode.BadRequest);
+        }
+        Assert.Equal(0, reader.Calls);
+    }
+
+    [Theory]
+    [InlineData("missing", 404)]
+    [InlineData("foreign", 404)]
+    [InlineData("conflict", 409)]
+    [InlineData("unavailable", 503)]
+    [InlineData("unexpected", 500)]
+    public async Task HistoryMapsReadFailuresToSafeProblemDetails(string scenario, int status)
+    {
+        var reader = new HistoryReader { Failure = scenario };
+        using var host = new Host(operational: true, role: "workshop-manager", history: reader);
+        using var browser = host.Browser();
+        await browser.LoginAsync(host);
+        using var response = await browser.GetRawAsync("/api/v1/vehicles/" + Guid.NewGuid() + "/service-history");
+        await AssertProblem(response, (HttpStatusCode)status);
+        Assert.DoesNotContain("private diagnostic", await response.Content.ReadAsStringAsync());
+        Assert.Equal(1, reader.Calls);
+    }
+
+    [Fact]
+    public async Task HistoryReturnsOnlyMinimalPageAndForwardsLargePaging()
+    {
+        var reader = new HistoryReader();
+        using var host = new Host(operational: true, role: "workshop-manager", history: reader);
+        using var browser = host.Browser();
+        await browser.LoginAsync(host);
+        var vehicle = Guid.NewGuid();
+        using var response = await browser.GetRawAsync("/api/v1/vehicles/" + vehicle + "/service-history?pageNumber=2147483647&pageSize=100");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(new[] { "items", "pageNumber", "pageSize", "totalCount" },
+            json.RootElement.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(int.MaxValue, json.RootElement.GetProperty("pageNumber").GetInt32());
+        Assert.Equal(100, json.RootElement.GetProperty("pageSize").GetInt32());
+        Assert.Equal(vehicle, reader.Vehicle);
+    }
+
+    private sealed class HistoryReader : IServiceHistoryReader
+    {
+        public int Calls;
+        public Guid Vehicle;
+        public string? Failure;
+        public Task<ServiceHistoryPage> ReadAsync(Guid vehicleId, int page, int size, CancellationToken ct)
+        {
+            Calls++; Vehicle = vehicleId;
+            if (Failure is "missing" or "foreign") throw new HistoryNotFoundException();
+            if (Failure == "conflict") throw new HistoryConflictException();
+            if (Failure == "unavailable") throw new HistoryUnavailableException();
+            if (Failure == "unexpected") throw new InvalidOperationException("private diagnostic");
+            return Task.FromResult(new ServiceHistoryPage([], page, size, 0));
+        }
+    }
     private static void AssertCookie(HttpResponseMessage response, string name, bool httpOnly, string sameSite)
     {
         var header = Assert.Single(response.Headers.GetValues("Set-Cookie"),
@@ -545,6 +633,7 @@ public sealed class AuthenticationHttpTests
         private readonly int globalLimit;
         private readonly string database;
         private readonly bool operational;
+        private readonly IServiceHistoryReader? history;
         private readonly string root = Directory.CreateTempSubdirectory("autocare360-auth-tests-").FullName;
         public string Password { get; } = Guid.NewGuid().ToString("N");
         public string Blocked { get; } = Guid.NewGuid().ToString("N");
@@ -553,7 +642,7 @@ public sealed class AuthenticationHttpTests
         public CapturingLogger Logs { get; } = new();
         public TestStorage Data { get; }
 
-        public Host(string environment = "Test", bool enabled = true, int sourceLimit = 1000, int globalLimit = 1000, string? database = null, bool operational = false, string role = "service-advisor")
+        public Host(string environment = "Test", bool enabled = true, int sourceLimit = 1000, int globalLimit = 1000, string? database = null, bool operational = false, string role = "service-advisor", IServiceHistoryReader? history = null)
         {
             this.environment = environment;
             this.enabled = enabled;
@@ -562,6 +651,7 @@ public sealed class AuthenticationHttpTests
             this.operational = operational;
             this.database = database ?? (operational ? "AutoCare360_AC004D_Integration" : "AutoCare360_AC004C_Integration");
             Data = new TestStorage(Clock, Password, role);
+            this.history = history;
             File.WriteAllText(Path.Combine(root, "blocklist.txt"), Blocked);
         }
 
@@ -589,6 +679,7 @@ public sealed class AuthenticationHttpTests
                 services.AddSingleton<IAccountStore>(Data);
                 services.AddSingleton<IEmployeeSessionStore>(Data);
                 services.AddSingleton<IAccountPasswords>(Data);
+                if (history is not null) services.AddSingleton(history);
             });
         }
 

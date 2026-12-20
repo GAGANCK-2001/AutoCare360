@@ -301,6 +301,45 @@ try
     }
     await ExcludeWhen("UPDATE BillingInvoices SET SnapshotJson=@value WHERE TenantId=@tenant AND Id=@id",
         issued.GetProperty("id").GetGuid(), "invalid-json", originalSnapshot);
+    // Exercise exact source binding and settlement using only IDs created above.
+    // Each mutation is restored by ExcludeWhen even when the read fails.
+    var executionId = ready.GetProperty("executionId").GetGuid();
+    await ExcludeWhen("UPDATE Estimates SET CurrentSequence=@value WHERE TenantId=@tenant AND Id=@id",
+        eid, -1, 1);
+    await ExcludeWhen("UPDATE BillingPayments SET Amount=@value WHERE TenantId=@tenant AND Id=@id",
+        paymentId, 0m, issued.GetProperty("total").GetDecimal());
+    async Task<Guid> SourceId(string sqlText, Guid resource)
+    {
+        await using var sql = new SqlConnection(cs);
+        await sql.OpenAsync(); await Guard.Verify(sql, catalog);
+        await using var cmd = sql.CreateCommand();
+        cmd.CommandText = sqlText;
+        cmd.Parameters.AddWithValue("@tenant", north.Id);
+        cmd.Parameters.AddWithValue("@id", resource);
+        return (Guid)(await cmd.ExecuteScalarAsync() ?? throw new CheckFailure("synthetic source missing"));
+    }
+    var approvalEvent = await SourceId(
+        "SELECT Id FROM EstimateEvents WHERE TenantId=@tenant AND EstimateId=@id AND Action='approve'", eid);
+    await ExcludeWhen("UPDATE EstimateEvents SET Action=@value WHERE TenantId=@tenant AND Id=@id",
+        approvalEvent, "synthetic-invalid", "approve");
+    var inspectionEvent = await SourceId(
+        "SELECT Id FROM WorkEvents WHERE TenantId=@tenant AND ExecutionId=@id AND Action='inspect-approve'", executionId);
+    await ExcludeWhen("UPDATE WorkEvents SET Action=@value WHERE TenantId=@tenant AND Id=@id",
+        inspectionEvent, "synthetic-invalid", "inspect-approve");
+    await ExcludeWhen("UPDATE WorkEvents SET ActorId=@value WHERE TenantId=@tenant AND Id=@id",
+        inspectionEvent, tech.Account.Id,
+        await SourceId("SELECT ActorId FROM WorkEvents WHERE TenantId=@tenant AND Id=@id", inspectionEvent));
+    // A draft claim blocks history even when the invoice is fully paid.
+    await using (var db = new AutoCare360DbContext(options, new TenantScope(north.Id)))
+    {
+        var claim = new AutoCare360.Domain.Claims.InsuranceClaim(north.Id, orderId, 1,
+            "Synthetic pending claim", DateOnly.FromDateTime(DateTime.UtcNow), "SYNTH", DateTime.UtcNow);
+        claim.Bind(eid, revision);
+        db.Add(claim); await db.SaveChangesAsync();
+    }
+    var pendingClaimHistory = await Read(await m.Raw(historyPath));
+    Check(pendingClaimHistory.GetProperty("totalCount").GetInt64() == 0 &&
+        pendingClaimHistory.GetProperty("items").GetArrayLength() == 0, "pending claim excludes visit");
     var empty = await Read(await foreign.Raw(history + vehicle2.Id + "/service-history"));
     Check(empty.GetProperty("totalCount").GetInt64() == 0 && empty.GetProperty("items").GetArrayLength() == 0, "empty history");
     await using (var db = new AutoCare360DbContext(options, new TenantScope(north.Id)))
