@@ -264,6 +264,6 @@ See the [Vehicle Delivery guide](docs/VEHICLE_DELIVERY_IMPLEMENTATION.md#ac-012c
 
 See the [Vehicle Delivery regression guide](docs/VEHICLE_DELIVERY_IMPLEMENTATION.md#ac-012d-regression-coverage) for commands, SQL safeguards and coverage limits.
 
-### AC-013A/B — Service History
+### AC-013A/B/C — Service History
 
-See the [requirements](docs/SERVICE_HISTORY_REQUIREMENTS.md), [architecture](docs/SERVICE_HISTORY_ARCHITECTURE.md) and [full vehicle workflow](docs/VEHICLE_SERVICE_WORKFLOW.md). AC-013B implements the staff-only, tenant-scoped read API. See the [implementation guide](docs/SERVICE_HISTORY_IMPLEMENTATION.md). The UI remains future work.
+See the [requirements](docs/SERVICE_HISTORY_REQUIREMENTS.md), [architecture](docs/SERVICE_HISTORY_ARCHITECTURE.md) and [full vehicle workflow](docs/VEHICLE_SERVICE_WORKFLOW.md). AC-013B implements the staff-only, tenant-scoped read API. See the [implementation guide](docs/SERVICE_HISTORY_IMPLEMENTATION.md). AC-013C adds the permission-aware, read-only Angular timeline. See the implementation guide for lookup and test limitations.

@@ -23,3 +23,13 @@ There is no migration, index, materialized view, export, detail endpoint or port
 ## Release gates and interview notes
 
 Ownership transfer, disclosure, privacy, retention, legal erasure, jurisdiction-specific obligations and access auditing require owner and production review. No legal compliance is asserted. A source ID is a reference, not an authorization token. A single eligibility query keeps count and page consistent; a transaction protects the vehicle lookup and read. Parameterized SQL keeps tenant and vehicle values separate from query text.
+
+## AC-013C workspace
+
+Open Service history as a Workshop Manager with `service-history.read`. Vehicle lookup also requires `vehicles.read`. The picker browses the existing paginated vehicle list and filters registration numbers on the current page locally. It never sends customer names or contact information as search terms. The existing vehicle search includes customer names, so a registration-only server search is not available without a separate API change. Browse subsequent vehicle pages to find other registrations.
+
+Select a vehicle to read the newest-first timeline. Page size choices are 10, 25, 50 and 100. The timeline shows only the seven API fields. Delivery, order, estimate and invoice links appear only with their respective read grants; the destination independently authorizes access. Execution and revision IDs are displayed without links because those workspaces do not expose a matching direct-detail route. Conflicts and unavailable sources require a deliberate fresh read. Switching vehicles cancels the previous request and clears its result; identity changes clear the workspace.
+
+Run `npm run test:ci` and `npm run test:e2e` from `src/AutoCare360.Web`. Targeted tests are `history.service.spec.ts`, `history-workspace.component.spec.ts` and `e2e/history-workspace.spec.ts`. Browser tests use intercepted synthetic responses, not SQL or the actual API. Chromium is the only browser covered. The guarded AC-013B SQL evidence remains the persistence validation.
+
+Ownership transfer, privacy, disclosure, access auditing, retention, legal erasure and jurisdiction-specific requirements remain production review gates.
