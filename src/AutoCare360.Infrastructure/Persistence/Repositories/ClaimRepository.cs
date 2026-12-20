@@ -41,6 +41,8 @@ public sealed class ClaimRepository(AutoCare360DbContext db, ICurrentTenant tena
     {
         if (db.Database.CurrentTransaction is null) throw new InvalidOperationException("A protected write transaction is required.");
         var tid = tenant.TenantId;
+        var estimateResource = "estimates:" + tid.ToString("N");
+        await db.Database.ExecuteSqlInterpolatedAsync($"DECLARE @r int; EXEC @r = sp_getapplock @Resource={estimateResource}, @LockMode='Exclusive', @LockOwner='Transaction', @LockTimeout=10000; IF @r < 0 THROW 51003, 'Estimate lock unavailable.', 1;", ct);
         var resource = "claims:" + tid.ToString("N");
         await db.Database.ExecuteSqlInterpolatedAsync($"DECLARE @r int; EXEC @r = sp_getapplock @Resource={resource}, @LockMode='Exclusive', @LockOwner='Transaction', @LockTimeout=10000; IF @r < 0 THROW 51004, 'Claim lock unavailable.', 1;", ct);
         var fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(c with { Key = null }, Json))));
@@ -54,6 +56,9 @@ public sealed class ClaimRepository(AutoCare360DbContext db, ICurrentTenant tena
             }
             if (replay is not null) { db.Remove(replay); await db.SaveChangesAsync(ct); }
         }
+        var orderForDelivery = c.Action == "create" ? c.Id : await db.Set<InsuranceClaim>().Where(x => x.TenantId == tid && x.Id == c.Id).Select(x => (Guid?)x.RepairOrderId).SingleOrDefaultAsync(ct);
+        if (orderForDelivery.HasValue && await db.Set<AutoCare360.Domain.Delivery.VehicleDelivery>().AnyAsync(x => x.TenantId == tid && x.OrderId == orderForDelivery && x.State == AutoCare360.Domain.Delivery.DeliveryState.Completed, ct))
+            throw new ClaimConflictException("A completed handover requires a reviewed correction workflow.");
         var now = Now;
         InsuranceClaim claim;
         if (c.Action == "create")

@@ -1,12 +1,12 @@
 # AC-012A — Vehicle Delivery requirements
 
-**Design proposal pending owner approval.** Delivery records physical handover. It does not authorize repairs, settle a payment, decide a claim or create customer-facing service history. See the [architecture](VEHICLE_DELIVERY_ARCHITECTURE.md) and [full journey](VEHICLE_SERVICE_WORKFLOW.md).
+**AC-012B implements the backend baseline.** Production review gates remain open. Delivery records physical handover. It does not authorize repairs, settle a payment, decide a claim or create customer-facing service history. See the [architecture](VEHICLE_DELIVERY_ARCHITECTURE.md) and [full journey](VEHICLE_SERVICE_WORKFLOW.md).
 
 ## Current contracts and proposed eligibility
 
 The Repair Order remains Open; its separate Work Execution reaches Closed after independent inspection. An inspect-approve event precedes close, with authorization and stock reconciliation checked by Work Execution. Billing creates an immutable Issued invoice from approved scope and records allocations and reversals. An invoice may have an outstanding balance. Claims decisions are separate from customer consent and payment. None of these contracts records physical delivery.
 
-Propose one delivery record per order. A manager prepares a Ready record only for a same-tenant Open order with Closed execution, current exact-revision authorization and successful independent inspection, and one Issued invoice matching that execution and revision. Recheck at handover. Require zero outstanding after reversals by default. No automatic exception for pending Claims or unpaid balances. A future explicit exception needs a separately approved permission, reason and evidence; until defined, block handover. A claim approval is not settlement. A closed execution is not proof of customer receipt.
+The backend enforces one delivery record per order. A manager prepares a Ready record only for a same-tenant Open order with Closed execution, current exact-revision authorization and successful independent inspection, and one Issued invoice matching that execution and revision. Recheck at handover. Require zero outstanding after reversals by default. Pending Claims and unpaid balances block handover; no override is implemented. A future explicit exception needs a separately approved permission, reason and evidence; until defined, block handover. A claim approval is not settlement. A closed execution is not proof of customer receipt.
 
 ## Proposed workflow
 

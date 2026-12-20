@@ -96,6 +96,8 @@ public sealed class EstimateRepository(AutoCare360DbContext db, ICurrentTenant t
             }
             else if (work is not null && work.State is ExecutionState.Ready or ExecutionState.Paused) { work.Revoke(); db.Add(new WorkEvent(tid,work.Id,work.ChangeNumber,actor,"scope-changed","Estimate revision changed.",now)); }
         }
+        if (await db.Set<AutoCare360.Domain.Delivery.VehicleDelivery>().AnyAsync(x => x.TenantId == tid && x.OrderId == e.RepairOrderId && x.State == AutoCare360.Domain.Delivery.DeliveryState.Completed, ct))
+            throw new EstimateConflictException("A completed handover requires a reviewed correction workflow.");
         db.Add(new EstimateEvent(tid, e.Id, revision.Id, actor, c.Action, now, c.Reason?.Trim(), c.Evidence));
         try
         {

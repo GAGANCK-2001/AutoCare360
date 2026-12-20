@@ -13,7 +13,7 @@ This is the full project reference journey. The sequence describes business stag
 | 7. Parts management | Inventory and Work Execution | Reserve available parts explicitly; managers issue against authorized tasks, return against issues and release unused holds. |
 | 8. Quality inspection | Work Execution | An independent manager approves or rejects inspection. Closure checks current authorization and released holds. |
 | 9. Billing and payment | Billing and Payment API and workspace | Issue an immutable invoice snapshot and record payment allocations or reversals. No payment gateway is implied. |
-| 10. Vehicle delivery | Proposed Vehicle Delivery module, AC-012A | Record physical handover after separately verified readiness and recipient checks. No delivery API is implemented. |
+| 10. Vehicle delivery | Vehicle Delivery API, AC-012B | Record physical handover after verified readiness and recipient checks. Delivery does not settle payments. |
 | 11. Service history | Future Service History module | Present authorized historical service and delivery records under separate visibility and retention rules. Existing audit records are not a customer history API. |
 
 The order in the journey describes repair execution at stage 6. The current API creates the Open order earlier because Estimates and Claims require an order reference. Work authorization remains separate from customer acceptance and insurer approval. Parts reservation is explicit and does not follow automatically from an approved estimate.
@@ -30,5 +30,6 @@ The order in the journey describes repair execution at stage 6. The current API 
 - [Billing and Payment architecture](BILLING_AND_PAYMENT_ARCHITECTURE.md)
 - [Vehicle Delivery requirements](VEHICLE_DELIVERY_REQUIREMENTS.md)
 - [Vehicle Delivery architecture](VEHICLE_DELIVERY_ARCHITECTURE.md)
+- [Vehicle Delivery implementation](VEHICLE_DELIVERY_IMPLEMENTATION.md)
 
 Consent verification procedures, legal sufficiency, retention and pending-Claims closure policy remain release decisions. Service History remains separate future work.

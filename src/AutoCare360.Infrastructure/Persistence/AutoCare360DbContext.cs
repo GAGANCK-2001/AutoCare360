@@ -1,4 +1,5 @@
 using AutoCare360.Domain.Billing;
+using AutoCare360.Domain.Delivery;
 using AutoCare360.Domain.WorkExecution;
 using AutoCare360.Domain.Claims;
 using AutoCare360.Domain.Inventory;
@@ -67,6 +68,9 @@ public sealed class AutoCare360DbContext : DbContext
         modelBuilder.Entity<BillingEvent>().HasQueryFilter(x => ScopedTenantId != null && x.TenantId == ScopedTenantId);
         modelBuilder.Entity<InvoiceSourceLink>().HasQueryFilter(x => ScopedTenantId != null && x.TenantId == ScopedTenantId);
         modelBuilder.Entity<BillingReplay>().HasQueryFilter(x => ScopedTenantId != null && x.TenantId == ScopedTenantId);
+        modelBuilder.Entity<VehicleDelivery>().HasQueryFilter(x => ScopedTenantId != null && x.TenantId == ScopedTenantId);
+        modelBuilder.Entity<DeliveryEvent>().HasQueryFilter(x => ScopedTenantId != null && x.TenantId == ScopedTenantId);
+        modelBuilder.Entity<DeliveryReplay>().HasQueryFilter(x => ScopedTenantId != null && x.TenantId == ScopedTenantId);
         base.OnModelCreating(modelBuilder);
     }
 
@@ -84,6 +88,8 @@ public sealed class AutoCare360DbContext : DbContext
 
     private void VerifyOperationalWrites()
     {
+        if (ChangeTracker.Entries().Any(e => e.State is EntityState.Modified or EntityState.Deleted && e.Entity is DeliveryEvent or DeliveryReplay))
+            throw new InvalidOperationException("Delivery history is immutable.");
         if (ChangeTracker.Entries<StockMovement>().Any(e => e.State is EntityState.Modified or EntityState.Deleted))
             throw new InvalidOperationException("Posted stock movements are immutable.");
         if (ChangeTracker.Entries().Any(e => e.State is EntityState.Modified or EntityState.Deleted && e.Entity is WorkAuthorization or WorkAssignment or WorkRecord or WorkEvent or WorkStockEntry or WorkReplay))
