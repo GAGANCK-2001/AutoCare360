@@ -1,4 +1,5 @@
 using AutoCare360.Application.Users;
+using AutoCare360.Api.Security;
 using AutoCare360.Domain.Users;
 using AutoCare360.Infrastructure.Security;
 using Xunit;
@@ -13,6 +14,22 @@ public sealed class AccountUseCaseTests
     private readonly Blocklist blocklist = new();
     private AccountManagement Accounts => new(store, passwords, blocklist, new ChallengeSecrets(), clock);
     private static string NewPassword() => Guid.NewGuid().ToString("N");
+
+    [Fact]
+    public async Task LocalOperatorRepeatDoesNotCreateOrChangeAccounts()
+    {
+        var password = NewPassword();
+        Assert.True(await LocalAdministratorCommand.ProvisionAsync(store, Accounts, "garage", "Garage", "main", "Main", "owner", "Owner", password));
+        var user = Assert.Single(store.Users);
+        var hash = user.PasswordHash;
+        var auditCount = store.Audits.Count;
+        Assert.False(await LocalAdministratorCommand.ProvisionAsync(store, Accounts, " GARAGE ", "Different", "other", "Other", "other", "Other", NewPassword()));
+        Assert.Single(store.Users);
+        Assert.Single(store.Workshops);
+        Assert.Equal(hash, user.PasswordHash);
+        Assert.Equal(auditCount, store.Audits.Count);
+        Assert.Equal(AccountState.Active, user.State);
+    }
 
     [Fact]
     public async Task ProvisioningRequiresApprovalAndDoesNotReplay()

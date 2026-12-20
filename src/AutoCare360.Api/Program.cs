@@ -15,7 +15,8 @@ using AutoCare360.Infrastructure.Persistence;
 using AutoCare360.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
 
-var builder = WebApplication.CreateBuilder(args);
+var provisionLocal = args is ["--provision-local"];
+var builder = WebApplication.CreateBuilder(provisionLocal ? [] : args);
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
@@ -23,11 +24,17 @@ builder.Services.AddSwaggerGen();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
-var authRequested = builder.Configuration.GetValue("AuthenticationTesting:Enabled", false);
-var authEnabled = authRequested && (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Test"));
-var operationalEnabled = authEnabled && builder.Configuration.GetValue("AuthenticationTesting:EnableOperations", false);
-var angularEnabled = operationalEnabled && builder.Configuration.GetValue("AuthenticationTesting:ServeAngular", false);
-var authDatabase = authEnabled
+var localRequested = builder.Configuration.GetValue("LocalDevelopment:Enabled", false);
+var testingRequested = builder.Configuration.GetValue("AuthenticationTesting:Enabled", false);
+if (localRequested && (!builder.Environment.IsDevelopment() || testingRequested))
+    throw new InvalidOperationException("Local development mode requires Development and cannot be combined with authentication testing.");
+var authRequested = localRequested || testingRequested;
+var authEnabled = localRequested || testingRequested && (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Test"));
+var operationalEnabled = localRequested || authEnabled && builder.Configuration.GetValue("AuthenticationTesting:EnableOperations", false);
+var angularEnabled = localRequested || operationalEnabled && builder.Configuration.GetValue("AuthenticationTesting:ServeAngular", false);
+if (localRequested) builder.Configuration["AuthenticationTesting:Port"] = "55643";
+var localDatabase = localRequested ? new LocalDevelopmentDatabase(builder.Configuration.GetConnectionString("AutoCare360")) : null;
+var authDatabase = authEnabled && !localRequested
     ? new SqlAuthenticationDatabase(builder.Configuration.GetConnectionString("AuthenticationTesting"), operationalEnabled, angularEnabled, builder.Environment.IsEnvironment("Test") && builder.Configuration.GetValue("AuthenticationTesting:ServiceRequestValidation", false))
     : null;
 builder.Services.AddHttpContextAccessor();
@@ -35,8 +42,9 @@ builder.Services.AddScoped<ICurrentTenant, SessionTenant>();
 builder.Services.AddScoped<IOperationalWriteBoundary, OperationalWriteBoundary>();
 builder.Services.AddDbContextFactory<AutoCare360DbContext>(options =>
 {
-    options.UseSqlServer(authDatabase?.ConnectionString ?? builder.Configuration.GetConnectionString("AutoCare360"));
+    options.UseSqlServer(localDatabase?.ConnectionString ?? authDatabase?.ConnectionString ?? builder.Configuration.GetConnectionString("AutoCare360"));
     if (authDatabase is not null) options.AddInterceptors(authDatabase);
+    if (localDatabase is not null) options.AddInterceptors(localDatabase);
 }, ServiceLifetime.Scoped);
 
 builder.Services.AddScoped<ICustomerRepository, CustomerRepository>();
@@ -71,6 +79,12 @@ builder.Services.AddSingleton(TimeProvider.System);
 if (authEnabled) builder.AddEmployeeAuthentication();
 
 var app = builder.Build();
+
+if (provisionLocal)
+{
+    await LocalAdministratorCommand.RunAsync(app);
+    return;
+}
 
 // The opt-in SQL harness verifies the live API process before sending mutations.
 if (app.Environment.IsEnvironment("Test") &&
