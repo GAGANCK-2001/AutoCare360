@@ -244,11 +244,11 @@ Work Execution regression commands and database safeguards are documented in the
 
 ### AC-012B — Vehicle Delivery backend
 
-See the [Vehicle Delivery implementation guide](docs/VEHICLE_DELIVERY_IMPLEMENTATION.md) for API contracts, readiness checks, SQL validation and rollback risks. The Angular delivery workspace is implemented in AC-012C; Service History remains future work.
+See the [Vehicle Delivery implementation guide](docs/VEHICLE_DELIVERY_IMPLEMENTATION.md) for API contracts, readiness checks, SQL validation and rollback risks. The Angular delivery workspace is implemented in AC-012C; Service History is available through the AC-013B read API.
 
 ### AC-011B — Billing and Payment backend
 
-See the [implementation guide](docs/BILLING_AND_PAYMENT_IMPLEMENTATION.md) for API contracts, workspace usage, permissions, validation and rollback limits. Vehicle delivery APIs are implemented in AC-012B; Service History remains future work.
+See the [implementation guide](docs/BILLING_AND_PAYMENT_IMPLEMENTATION.md) for API contracts, workspace usage, permissions, validation and rollback limits. Vehicle delivery APIs are implemented in AC-012B; Service History is available through the AC-013B read API.
 
 See [AC-011D billing regression coverage](docs/BILLING_AND_PAYMENT_IMPLEMENTATION.md#ac-011d-regression-coverage) for test commands, SQL safeguards and remaining limits.
 
@@ -264,6 +264,6 @@ See the [Vehicle Delivery guide](docs/VEHICLE_DELIVERY_IMPLEMENTATION.md#ac-012c
 
 See the [Vehicle Delivery regression guide](docs/VEHICLE_DELIVERY_IMPLEMENTATION.md#ac-012d-regression-coverage) for commands, SQL safeguards and coverage limits.
 
-### AC-013A — Service History design
+### AC-013A/B — Service History
 
-See the [requirements](docs/SERVICE_HISTORY_REQUIREMENTS.md), [architecture](docs/SERVICE_HISTORY_ARCHITECTURE.md) and [full vehicle workflow](docs/VEHICLE_SERVICE_WORKFLOW.md). Service History is a proposed staff-only, tenant-scoped read model. APIs and UI remain future work pending approval of visibility and permissions.
+See the [requirements](docs/SERVICE_HISTORY_REQUIREMENTS.md), [architecture](docs/SERVICE_HISTORY_ARCHITECTURE.md) and [full vehicle workflow](docs/VEHICLE_SERVICE_WORKFLOW.md). AC-013B implements the staff-only, tenant-scoped read API. See the [implementation guide](docs/SERVICE_HISTORY_IMPLEMENTATION.md). The UI remains future work.

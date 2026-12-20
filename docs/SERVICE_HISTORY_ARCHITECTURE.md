@@ -1,6 +1,6 @@
 # AC-013A — Service History architecture
 
-**Proposed design, pending approval.** See [requirements](SERVICE_HISTORY_REQUIREMENTS.md) and the [full workflow](VEHICLE_SERVICE_WORKFLOW.md). No new endpoint, grant, table or UI exists in this story.
+**AC-013A design baseline, implemented for reads in AC-013B.** See [requirements](SERVICE_HISTORY_REQUIREMENTS.md) and the [full workflow](VEHICLE_SERVICE_WORKFLOW.md). The read endpoint and grant are implemented in AC-013B without a new table or UI.
 
 ## Ownership and flow
 
@@ -35,7 +35,7 @@ The diagram shows logical references, not new tables or navigation properties. T
 
 ## Proposed HTTP contract
 
-Propose `GET /api/v1/vehicles/{id}/service-history?pageNumber=1&pageSize=10`. This route and `service-history.read` are proposals, not existing capabilities. Require the named grant and active session. Resolve tenant from the session; resolve the vehicle within that tenant before counting. Return 404 for missing and foreign vehicles alike. A bounded size of 1–100 follows existing paging conventions. Use a long offset with overflow protection, then SQL count, order, skip and take. Order by completion UTC descending and delivery ID descending for stable ties. Return items, pageNumber, pageSize, totalCount; pages beyond the end are empty. The initial route needs no free-text search: find the vehicle through the existing authorized vehicle search, or supply its ID. Do not search names, policy references or evidence.
+AC-013B implements `GET /api/v1/vehicles/{id}/service-history?pageNumber=1&pageSize=10` and `service-history.read`. Require the named grant and active session. Resolve tenant from the session; resolve the vehicle within that tenant before counting. Return 404 for missing and foreign vehicles alike. A bounded size of 1–100 follows existing paging conventions. Use a long offset with overflow protection, then SQL count, order, skip and take. Order by completion UTC descending and delivery ID descending for stable ties. Return items, pageNumber, pageSize, totalCount; pages beyond the end are empty. The initial route needs no free-text search: find the vehicle through the existing authorized vehicle search, or supply its ID. Do not search names, policy references or evidence.
 
 Proposed item fields are deliveryId, completedAtUtc, orderId, executionId, estimateId, revisionId and invoiceId. A verified settled-at-handover indicator may be included only if the source projection establishes it. Avoid financial totals, recipient data, notes, raw audit events, claim identifiers, payment references and employee IDs. Links are identifiers for optional client navigation, not bearer capabilities. Check the corresponding existing module permission and its resource scope again on navigation; omit navigation when unavailable. No generic history detail endpoint is needed initially.
 

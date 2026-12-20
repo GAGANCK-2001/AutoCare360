@@ -1,6 +1,6 @@
 # AC-013A — Service History requirements
 
-**Design proposal only.** Service History is the final stage of the [vehicle service workflow](VEHICLE_SERVICE_WORKFLOW.md). No history API, permission or UI is implemented. The [architecture](SERVICE_HISTORY_ARCHITECTURE.md) describes a proposed staff-only read model.
+**AC-013A design baseline.** Service History is the final stage of the [vehicle service workflow](VEHICLE_SERVICE_WORKFLOW.md). AC-013B implements the read API and permission; UI remains future work. The [architecture](SERVICE_HISTORY_ARCHITECTURE.md) describes a proposed staff-only read model.
 
 ## Purpose and scope
 
@@ -10,7 +10,7 @@ The vehicle ID, not registration or customer name, identifies the vehicle. The e
 
 ## Visibility and eligibility
 
-Propose a new `service-history.read` permission for Workshop Managers only, pending owner approval. No implicit grant to Administrator, Advisor, Technician, Claims Officer, Inventory Manager or Accountant. Existing module permissions remain independent. A history grant permits only the minimal summary below; source detail requires its own existing permission and resource checks. No customer or insurer portal or export in the first release.
+The project grant is `service-history.read` for Workshop Managers only. No implicit grant to Administrator, Advisor, Technician, Claims Officer, Inventory Manager or Accountant. Existing module permissions remain independent. A history grant permits only the minimal summary below; source detail requires its own existing permission and resource checks. No customer or insurer portal or export in the first release.
 
 | Source | Proposed timeline rule |
 |---|---|
@@ -38,4 +38,4 @@ Retain source records under each owner's policy; history has no independent dele
 
 ## Delivery acceptance
 
-Implement only after approval of visibility and role grants. Tests should prove tenant isolation, exact source binding, deterministic paging, no sensitive fields, consistent missing/foreign behavior and safe handling of stale sources. Verify the read model never grants source-module access. Service History is staff operational context, not customer disclosure or a legal record export.
+AC-013B tests cover tenant isolation, exact source binding, deterministic paging, no sensitive fields, consistent missing/foreign behavior and safe handling of stale sources. The read model never grants source-module access. Service History is staff operational context, not customer disclosure or a legal record export.

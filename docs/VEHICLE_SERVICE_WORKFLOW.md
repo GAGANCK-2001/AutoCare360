@@ -14,7 +14,7 @@ This is the full project reference journey. The sequence describes business stag
 | 8. Quality inspection | Work Execution | An independent manager approves or rejects inspection. Closure checks current authorization and released holds. |
 | 9. Billing and payment | Billing and Payment API and workspace | Issue an immutable invoice snapshot and record payment allocations or reversals. No payment gateway is implied. |
 | 10. Vehicle delivery | Vehicle Delivery API, AC-012B | Record physical handover after verified readiness and recipient checks. Delivery does not settle payments. |
-| 11. Service history | AC-013A design proposal | A staff-only read model of finalized visits is proposed. No history endpoint or UI is implemented. Existing audit records are not a customer history API. |
+| 11. Service history | AC-013B read API | Authorized staff can read finalized visits. The Angular workspace remains future work. |
 
 The order in the journey describes repair execution at stage 6. The current API creates the Open order earlier because Estimates and Claims require an order reference. Work authorization remains separate from customer acceptance and insurer approval. Parts reservation is explicit and does not follow automatically from an approved estimate.
 
@@ -32,8 +32,8 @@ The order in the journey describes repair execution at stage 6. The current API 
 - [Vehicle Delivery architecture](VEHICLE_DELIVERY_ARCHITECTURE.md)
 - [Vehicle Delivery implementation](VEHICLE_DELIVERY_IMPLEMENTATION.md)
 
-Consent verification procedures, legal sufficiency, retention and pending-Claims closure policy remain release decisions. Service History remains separate future work.
+Consent verification procedures, legal sufficiency, retention and pending-Claims closure policy remain release decisions. Service History remains a separate read-only module.
 
 ## Service History design
 
-AC-013A proposes a read-only projection of finalized visits. See the [requirements](SERVICE_HISTORY_REQUIREMENTS.md) and [architecture](SERVICE_HISTORY_ARCHITECTURE.md). Source modules retain ownership; no history API or UI is implemented.
+AC-013B implements the read-only projection. See the [requirements](SERVICE_HISTORY_REQUIREMENTS.md), [architecture](SERVICE_HISTORY_ARCHITECTURE.md) and [implementation](SERVICE_HISTORY_IMPLEMENTATION.md). Source modules retain ownership; the UI remains future work.
