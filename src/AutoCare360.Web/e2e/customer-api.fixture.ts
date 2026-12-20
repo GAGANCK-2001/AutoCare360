@@ -45,6 +45,14 @@ export const test = base.extend<{ api: ApiFixture }>({
 
       const problem = (status: number, title: string) =>
         route.fulfill({ status, contentType: 'application/problem+json', body: JSON.stringify({ status, title }) });
+      // The dashboard also loads vehicles. More specific vehicle fixtures override this
+      // fallback; customer-only tests receive a controlled empty page.
+      if (url.origin === origin && url.pathname === '/api/v1/vehicles' && method === 'GET') {
+        if (!auth.employee) return problem(401, 'Synthetic session expired');
+        if (!auth.employee.permissions.includes('vehicles.read')) return problem(403, 'Forbidden');
+        return route.fulfill({ json: { items: [], pageNumber: 1, pageSize: 5, totalCount: 0,
+          totalPages: 0, hasNextPage: false, hasPreviousPage: false } });
+      }
       const relativeId = url.pathname.startsWith(endpoint + '/') ? url.pathname.slice(endpoint.length + 1) : '';
       if (url.origin !== origin || (url.pathname !== endpoint && !/^[a-f0-9-]{36}$/.test(relativeId))) {
         unexpected.push(method + ' ' + url.pathname);

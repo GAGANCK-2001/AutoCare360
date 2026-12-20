@@ -1,0 +1,45 @@
+<section aria-label="Workshop overview">
+  @if (loading()) { <p role="status" class="message">Loading your workshop overview…</p> }
+  @if (errors().length) {
+    <div class="notice" role="alert">Could not load {{ errors().join(', ') }}. <button type="button" (click)="refresh()">Try again</button></div>
+  }
+  <div class="summary">
+    @if (customerPage(); as page) { <a routerLink="/customers"><span>Customers</span><strong>{{ page.totalCount }}</strong><small>View customers →</small></a> }
+    @if (vehiclePage(); as page) { <a routerLink="/vehicles"><span>Vehicles</span><strong>{{ page.totalCount }}</strong><small>View vehicles →</small></a> }
+    @if (requestPage(); as page) { <a routerLink="/service-requests"><span>Service requests</span><strong>{{ page.totalCount }}</strong><small>View requests →</small></a> }
+    @if (orderTotal() !== null) { <a routerLink="/repair-orders"><span>Repair orders</span><strong>{{ orderTotal() }}</strong><small>View orders →</small></a> }
+  </div>
+
+  @if (orderRows(); as rows) {
+    <section class="panel" aria-labelledby="recent-orders">
+      <div class="panel-head"><div><h2 id="recent-orders">Recent repair orders</h2><p>Latest orders and their linked workshop records</p></div><a routerLink="/repair-orders">View all →</a></div>
+      @if (!rows.length) { <p class="message">No repair orders yet.</p> }
+      @else {
+        <div class="scroll" role="region" aria-label="Recent repair orders" tabindex="0"><table>
+          <thead><tr><th>Repair order</th><th>Customer</th><th>Vehicle</th><th>Service request</th><th>Status</th><th>Priority</th><th>Created</th></tr></thead>
+          <tbody>@for (row of rows; track row.order.id) {
+            <tr><td><a routerLink="/repair-orders" [queryParams]="{orderId: row.order.id}">{{ row.order.orderNumber }}</a></td>
+              <td>@if (row.customer) { <a routerLink="/customers">{{ row.customer.firstName }} {{ row.customer.lastName }}</a> } @else { <span>Unavailable</span> }</td>
+              <td>@if (row.vehicle) { <a routerLink="/vehicles" [queryParams]="{customerId: row.vehicle.customerId}">{{ row.vehicle.registrationNumber }}</a><small>{{ row.vehicle.make }} {{ row.vehicle.model }}</small> } @else { <span>Unavailable</span> }</td>
+              <td>@if (auth.can('service-requests.read')) { <a routerLink="/service-requests" [queryParams]="{customerId: row.order.customerId, vehicleId: row.order.vehicleId}">{{ row.order.sourceRequestNumber }}</a> } @else { {{ row.order.sourceRequestNumber }} }</td>
+              <td><span class="badge">{{ row.order.status }}</span></td><td>{{ row.order.intake.priority }}</td><td>{{ row.order.createdAtUtc | date:'mediumDate':'UTC' }}</td></tr>
+          }</tbody></table></div>
+      }
+    </section>
+  }
+
+  <div class="columns">
+    @if (customerPage(); as page) {
+      <section class="panel" aria-labelledby="recent-customers"><div class="panel-head"><div><h2 id="recent-customers">Recent customers</h2><p>Recently added to your tenant</p></div><a routerLink="/customers">View all →</a></div>
+        @if (!page.items.length) { <p class="message">No customers yet.</p> }
+        @for (customer of page.items; track customer.id) { <div class="item"><a routerLink="/customers">{{ customer.firstName }} {{ customer.lastName }}</a><small>{{ customer.email }}</small></div> }
+      </section>
+    }
+    @if (vehiclePage(); as page) {
+      <section class="panel" aria-labelledby="recent-vehicles"><div class="panel-head"><div><h2 id="recent-vehicles">Recent vehicles</h2><p>Recently registered vehicles</p></div><a routerLink="/vehicles">View all →</a></div>
+        @if (!page.items.length) { <p class="message">No vehicles yet.</p> }
+        @for (vehicle of page.items; track vehicle.id) { <div class="item"><a routerLink="/vehicles" [queryParams]="{customerId: vehicle.customerId}">{{ vehicle.registrationNumber }}</a><small>{{ vehicle.year }} {{ vehicle.make }} {{ vehicle.model }}</small></div> }
+      </section>
+    }
+  </div>
+</section>
