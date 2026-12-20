@@ -1,6 +1,39 @@
 # Local developer demo on Windows
 
-This local synthetic demo runs the built Angular application and API together over loopback HTTPS. Authentication is disabled by default outside the explicitly enabled test host. External employee access remains disabled pending the [release gates](RELEASE_READINESS.md).
+## Persistent local development (under validation)
+
+The separate persistent local path targets **only** `MSI\SQLEXPRESS / AutoCare360` using Windows authentication. It is restricted to Development and loopback HTTPS at `https://localhost:55643`; the integration-test guard is unchanged. The Angular shell, administrator sign-in, authenticated customer view, Inventory permission denial and retained session after host restart were verified on this address. Existing records with unknown tenant ownership must not be assigned without the owner's explicit mapping.
+
+It requires a nonempty local password blocklist file. For this Development-only setup a public common-password list can be used as a limited local safeguard; it is not a production-approved or comprehensive breached-password list. The following downloads a pinned [SecLists mirror](https://github.com/danielmiessler/SecLists/blob/3b393777c83b410f997f1d8033b66a96716566e9/Passwords/Common-Credentials/100k-most-used-passwords-NCSC.txt) into an ignored local directory and checks its expected SHA-256. Production list provenance, approval and maintenance remain release gates.
+
+```powershell
+New-Item -ItemType Directory -Force .local-development | Out-Null
+Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/danielmiessler/SecLists/3b393777c83b410f997f1d8033b66a96716566e9/Passwords/Common-Credentials/100k-most-used-passwords-NCSC.txt' -OutFile '.local-development/password-blocklist.txt'
+if ((Get-FileHash '.local-development/password-blocklist.txt' -Algorithm SHA256).Hash -ne 'C2E5696882C603B76BB67A47EE970897E5A76FC4C3F5547ABE3D0CA340C576E0') { throw 'Password list verification failed.' }
+```
+
+Once the database upgrade has been verified, supply the absolute path to the same list for provisioning and startup:
+
+```powershell
+.\tools\Start-LocalDevelopment.ps1 -PasswordBlocklist "$PWD\.local-development\password-blocklist.txt" -Provision
+.\tools\Start-LocalDevelopment.ps1 -PasswordBlocklist "$PWD\.local-development\password-blocklist.txt"
+```
+
+If Windows PowerShell blocks local scripts under its current execution policy, start either command in a separate PowerShell process with a process-only exception, for example:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\tools\Start-LocalDevelopment.ps1" -PasswordBlocklist "$PWD\.local-development\password-blocklist.txt" -Provision
+```
+
+Omit `-Provision` to start the host. This option does not change the machine-wide execution policy; an enforced organizational policy may still prevent the command.
+
+The first command prompts for tenant, workshop, administrator and hidden password; it does not reset an existing tenant or account. A failed activation can leave a pending account and needs the independently approved recovery procedure; rerunning does not silently replace it. This local bootstrap creates an administrator, whose permissions do not include every operational role; it does not create other employees or bypass separation of duties. Data Protection keys are kept in `%LOCALAPPDATA%\AutoCare360\DevelopmentKeys` and protected by Windows DPAPI. Keep them across restarts. The framework development HTTPS certificate must be installed and trusted locally (`dotnet dev-certs https --trust`). The second command serves the Angular production assets and API together; build the Angular assets first using the commands below. Use a separate approved isolated catalog for tests.
+
+Before any database upgrade, verify the exact SQL session, current migrations and backup, and review the generated SQL. The previous copy-only backup is `C:\Program Files\Microsoft SQL Server\MSSQL17.SQLEXPRESS\MSSQL\Backup\AutoCare360_prelocal_CF978FB8-2964-4387-8483-BBD3C062D40B.bak`; its checksum verification passed. All 13 migrations have now been applied to the exact target. The first `sqlcmd` attempt rolled back because its `QUOTED_IDENTIFIER` setting was incompatible with a filtered index; a second attempt applied the account and session migrations but stopped when a batch referenced newly added tenant columns. The remaining unchanged SQL statements succeeded after adding a batch separator following the column additions. Guarded before-and-after checks confirmed both original customers and the `tblUser` row remained unchanged, and both customers have null tenant ownership. One tenant and active administrator were provisioned and sign-in was verified. Rerunning provisioning for that tenant returned without changing the account. Legacy `tblUser` is not a current employee account. Existing unassigned customers are excluded from tenant-scoped operations. Do not restore, drop, reset or migrate other catalogs as part of this setup.
+
+To map legacy ownership later, an operator should identify each unassigned customer by its existing ID and obtain an explicit owner-approved customer-to-tenant mapping. Review any related vehicle ownership and uniqueness conflicts, verify a fresh backup, and prepare a targeted, transactional mapping with before-and-after checks for owner review. Do not perform the mapping until the owner approves the exact IDs and target tenant.
+
+The separate synthetic demo below runs the built Angular application and API together over loopback HTTPS. Authentication is disabled by default unless the explicitly enabled local Development or test host is used. External employee access remains disabled pending the [release gates](RELEASE_READINESS.md).
 
 ## Prerequisites
 

@@ -1,6 +1,6 @@
 {
   "/api": {
-    "target": "https://localhost:7040",
+    "target": "https://localhost:55643",
     "secure": false,
     "changeOrigin": true
   }

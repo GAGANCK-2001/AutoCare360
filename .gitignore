@@ -11,6 +11,7 @@ obj/
 TestResults/
 
 ## Local configuration
+.local-development/
 appsettings.Development.json
 appsettings.Local.json
 

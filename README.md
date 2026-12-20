@@ -78,23 +78,23 @@ A framework dependent API deployment requires the ASP.NET Core 10 runtime. For t
 
 For a fresh, guarded Windows demo with synthetic accounts, see the [local demo guide](docs/LOCAL_DEMO_GUIDE.md).
 
+For this machine, the [persistent local Development setup](docs/LOCAL_DEMO_GUIDE.md#persistent-local-development-under-validation) uses `MSI\SQLEXPRESS / AutoCare360` at `https://localhost:55643`. The database upgrade, initial administrator sign-in and restart have been verified. It requires a local password blocklist and does not assign legacy customers to a tenant. Production blocklist approval remains a release gate.
+
 ## Web application
 
 The frontend is an Angular standalone application in `src/AutoCare360.Web`. It is built with TypeScript and writes its production files to the ASP.NET Core API's `wwwroot` directory.
 
-Angular 22 requires a supported Node.js release (22.22.3 or newer in the 22.x line, or 24.15.0 or newer). Then install dependencies and run the frontend development server:
+Angular 22 requires a supported Node.js release (22.22.3 or newer in the 22.x line, or 24.15.0 or newer). Install dependencies and build the frontend assets:
 
 ```powershell
 cd src/AutoCare360.Web
 npm ci
-npm start
+npm run build
 ```
 
-Run the API separately with `dotnet run --project src/AutoCare360.Api`. The Angular development server proxies `/api` requests to `https://localhost:7040`.
+Then start the API with the persistent Development command in the local guide. It serves both the Angular application and API at `https://localhost:55643`; no frontend server is required. Angular routes such as `/dashboard` fall back to the built `index.html`. The optional Angular development proxy targets the same API address.
 
-To serve the Angular app through ASP.NET Core, run `npm run build` from `src/AutoCare360.Web`, then run or publish the API project. Angular routes such as `/dashboard` fall back to the built `index.html`.
-
-The Angular login uses the authentication API and server-side employee sessions when the guarded test configuration is explicitly enabled. Authentication is disabled by default, and external employee access remains subject to the release gates in `docs/RELEASE_READINESS.md`.
+The Angular login uses the authentication API and server-side employee sessions when guarded local Development or test configuration is explicitly enabled. Authentication is disabled by default, and external employee access remains subject to the release gates in `docs/RELEASE_READINESS.md`.
 
 ### Frontend testing (AC-002E)
 
