@@ -47,7 +47,7 @@ test('mobile keyboard selection and conflict preserve the draft', async ({ page,
   await expect(page.getByRole('radio')).toBeChecked();
   await page.getByRole('button', { name: 'Confirm draft' }).click();
   await expect(page.getByRole('heading', { name: 'Invoice draft' })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp('/billing\\?invoiceId=' + billing.row.id));
   await page.reload();
-  await page.getByRole('button', { name: 'Draft ' + billing.row.id }).click();
   await expect(page.getByRole('heading', { name: 'Invoice draft' })).toBeVisible();
 });
