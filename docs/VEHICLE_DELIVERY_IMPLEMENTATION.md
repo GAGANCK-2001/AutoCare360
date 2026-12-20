@@ -34,3 +34,14 @@ After building the Release API, run dotnet run --project tests/Integration/Vehic
 For interview discussion, the row version detects stale writes while transaction-owned application locks serialize changes spanning multiple aggregates. Both are needed because the delivery row alone cannot protect a payment balance. Source versions identify the readiness snapshot without disclosing payment details.
 
 Recipient verification procedures, legal sufficiency, privacy, jurisdiction-specific invoice and tax rules, retention, and compensating corrections remain production review gates. This implementation does not establish compliance or enable production employee access.
+## AC-012C — Angular workspace
+
+The authenticated Vehicle delivery workspace lists deliveries and eligible orders, opens details and history, prepares a Ready record, and confirms completion or cancellation. Navigation requires `vehicle-delivery.read`; each write control requires its corresponding prepare, complete or cancel permission. The API remains authoritative for readiness, actor, tenant, versions and permissions.
+
+The eligible response contains source identifiers and a source version, not a detailed readiness breakdown. The server rechecks readiness on completion. Pickup and verification inputs use local browser time and are sent as UTC. Handover references are controlled identifiers, not identity documents. A conflict preserves the form and requires a deliberate reload; retrying the same uncertain submission reuses its idempotency key. Completed and Cancelled records are read-only.
+
+Run `npm run test:ci` and `npm run test:e2e -- e2e/delivery-workflows.spec.ts` from `src/AutoCare360.Web`. Browser tests use synthetic intercepted responses and Chromium; they do not test SQL persistence. Run `npm run build -- --configuration production --output-path dist/ci` for an independent production build. The guarded AC-012B SQL suite remains the source of SQL evidence; this workspace story performs no SQL writes or migrations.
+
+Recipient verification procedures, legal sufficiency, privacy, jurisdiction-specific invoice and tax rules, retention and compensating corrections remain production review gates. No customer portal, payment override or Service History is provided.
+
+The previous checked-in wwwroot bundles lacked the vehicle-deliveries route. Regenerated the tracked production bundles so the API serves the new workspace; their SHA-256 hashes match the independent production build, including the license file.

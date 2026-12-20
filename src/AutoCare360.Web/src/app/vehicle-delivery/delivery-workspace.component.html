@@ -1,0 +1,95 @@
+<section class="workspace-body">
+  <div class="heading"><div><h1>Vehicle delivery</h1><p class="muted">Record verified physical handover</p></div>
+    <div class="toolbar">
+      <button type="button" [disabled]="busy()" (click)="list()">All deliveries</button>
+      @if (auth.can('vehicle-delivery.read')) { <button type="button" [disabled]="busy()" (click)="browse()">Eligible orders</button> }
+      <button type="button" [disabled]="busy()" (click)="refresh()">Reload</button>
+    </div>
+  </div>
+  @if (notice()) { <p role="status">{{ notice() }}</p> }
+  @if (loading()) { <p role="status">Loading delivery records…</p> }
+  @if (error()) { <p role="alert">{{ error() }} <button type="button" (click)="refresh()">Retry</button></p> }
+  @if (mode() === 'list') {
+    @if (page(); as p) {
+      <section class="panel"><h2>Deliveries</h2><p>{{ p.totalCount }} total</p>
+        @if (!p.items.length) { <p>No deliveries found.</p> }
+        @else { <div class="scroll" tabindex="0" role="region" aria-label="Deliveries"><table>
+          <thead><tr><th>Order</th><th>Status</th><th>Planned pickup (UTC)</th></tr></thead>
+          <tbody>@for (d of p.items; track d.id) { <tr>
+            <td><button type="button" (click)="open(d.id)">Order {{ d.orderId }}</button></td>
+            <td>{{ d.state }}</td><td>{{ d.plannedPickupUtc ? (d.plannedPickupUtc | date:'medium':'UTC') : 'Not planned' }}</td>
+          </tr> }</tbody>
+        </table></div> }
+        <div class="toolbar"><button type="button" [disabled]="p.pageNumber <= 1" (click)="paginate(p.pageNumber - 1)">Previous</button>
+          <span>Page {{ p.pageNumber }}</span><button type="button" [disabled]="p.pageNumber * p.pageSize >= p.totalCount" (click)="paginate(p.pageNumber + 1)">Next</button></div>
+      </section>
+    }
+  }
+  @if (mode() === 'eligible' && auth.can('vehicle-delivery.read')) {
+    <section class="panel"><h2>Eligible orders</h2>
+      <p>Readiness requires closed independently inspected work, current accepted authorization, a matching paid issued invoice and no pending claim. The server rechecks at handover.</p>
+      @if (eligible(); as p) {
+        @if (!p.items.length) { <p>No eligible orders found.</p> }
+        <ul>@for (s of p.items; track s.orderId) {
+          <li>Order {{ s.orderId }} · Execution {{ s.executionId }} · Estimate revision {{ s.revisionId }} · Invoice {{ s.invoiceId }}
+            @if (auth.can('vehicle-delivery.prepare')) { <button type="button" (click)="start('prepare', s)">Prepare delivery</button> }</li>
+        }</ul>
+        <div class="toolbar"><button type="button" [disabled]="p.pageNumber <= 1" (click)="paginate(p.pageNumber - 1)">Previous</button>
+          <span>Page {{ p.pageNumber }}</span><button type="button" [disabled]="p.pageNumber * p.pageSize >= p.totalCount" (click)="paginate(p.pageNumber + 1)">Next</button></div>
+      }
+    </section>
+  }
+  @if (mode() === 'detail') {
+    @if (selected(); as d) {
+      <section class="panel"><h2>Delivery {{ d.id }}</h2><p>Status: <strong>{{ d.state }}</strong></p>
+        <dl><dt>Repair order</dt><dd>{{ d.orderId }}</dd><dt>Work execution</dt><dd>{{ d.executionId }}</dd>
+          <dt>Estimate / revision</dt><dd>{{ d.estimateId }} / {{ d.revisionId }}</dd><dt>Invoice</dt><dd>{{ d.invoiceId }}</dd>
+          <dt>Planned pickup (UTC)</dt><dd>{{ d.plannedPickupUtc ? (d.plannedPickupUtc | date:'medium':'UTC') : 'Not planned' }}</dd></dl>
+        @if (d.handover; as h) {
+          <h3>Recorded handover</h3><p>{{ h.category }} · {{ h.method }} · {{ h.verifiedAtUtc | date:'medium':'UTC' }} UTC</p>
+          <p>Odometer {{ h.odometer }} {{ h.unit }} · {{ h.condition }}</p>
+          <ul>@for (item of h.items; track $index) { <li>{{ item }}</li> }</ul>
+          <p>Completed {{ d.completedAtUtc | date:'medium':'UTC' }} UTC</p>
+        }
+        <div class="toolbar">
+          @if (allowed('complete')) { <button class="primary" type="button" (click)="start('complete')">Complete handover</button> }
+          @if (allowed('cancel')) { <button type="button" (click)="start('cancel')">Cancel delivery</button> }
+        </div>
+      </section>
+      <section class="panel"><h2>Delivery history</h2><ul>@for (event of d.history; track $index) {
+        <li>{{ event.action }} · {{ event.atUtc | date:'medium':'UTC' }} UTC · Employee {{ event.actorId }} @if (event.reason) { · {{ event.reason }} }</li>
+      }</ul></section>
+    }
+  }
+  @if (action(); as a) {
+    <section class="panel editor"><h2>{{ a === 'prepare' ? 'Prepare delivery' : a === 'complete' ? 'Confirm handover' : 'Confirm cancellation' }}</h2>
+      <form [formGroup]="form" (ngSubmit)="submit()">
+        @if (a === 'prepare') {
+          <p>Prepare order {{ source()?.orderId }} for revision {{ source()?.revisionId }}?</p>
+          <label>Planned pickup (local time, optional) <input type="datetime-local" formControlName="pickup"></label>
+        }
+        @if (a === 'complete') {
+          <p>Confirm the verified recipient and physical handover. This record cannot be edited afterward.</p>
+          <div class="field-grid">
+            <label>Recipient category * <select formControlName="category"><option>Customer</option><option>Representative</option></select></label>
+            <label>Verification method * <select formControlName="method"><option>InPerson</option><option>Phone</option><option>Written</option></select></label>
+            <label>Controlled reference * <input formControlName="reference" maxlength="100" required></label>
+            <label>Verified at (local time) * <input type="datetime-local" formControlName="verified" required></label>
+            <label>Final odometer * <input type="number" min="0" step="1" formControlName="odometer" required></label>
+            <label>Unit <select formControlName="unit"><option>Km</option><option>Mi</option></select></label>
+            <label>Condition * <textarea formControlName="condition" maxlength="500" required></textarea></label>
+            <label>Handover items (one per line, max 20) <textarea formControlName="items" maxlength="2020"></textarea></label>
+          </div>
+        }
+        @if (a === 'cancel') {
+          <p>Cancel this Ready delivery? It cannot be reused.</p>
+          <label>Reason * <textarea formControlName="reason" maxlength="500" required></textarea></label>
+        }
+        @if (formError()) { <p role="alert">{{ formError() }}</p> }
+        @if (conflict()) { <button type="button" (click)="refresh()">Reload current sources</button> }
+        <div class="toolbar"><button class="primary" type="submit" [disabled]="busy() || conflict()">Confirm {{ a }}</button>
+          <button type="button" [disabled]="busy()" (click)="dismiss()">Dismiss</button></div>
+      </form>
+    </section>
+  }
+</section>
