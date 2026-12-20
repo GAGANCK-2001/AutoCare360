@@ -4,7 +4,7 @@ AutoCare360 is an enterprise-style Vehicle Service & Claims Management Platform 
 
 ## Vision
 
-Customer registration → Vehicle registration → Check-in → Repair estimation → Insurance and approval → Repair order and execution → Parts management → Quality inspection → Billing and payment → Vehicle delivery → Service history
+Customer registration → Vehicle registration → Vehicle check-in → Repair estimation → Insurance and approval → Repair order → Parts management → Quality inspection → Billing and payment → Vehicle delivery → Service history
 
 See the [full vehicle service workflow](docs/VEHICLE_SERVICE_WORKFLOW.md), [Billing and Payment requirements](docs/BILLING_AND_PAYMENT_REQUIREMENTS.md) and [architecture](docs/BILLING_AND_PAYMENT_ARCHITECTURE.md).
 
@@ -244,6 +244,10 @@ Work Execution regression commands and database safeguards are documented in the
 
 ### AC-011B — Billing and Payment backend
 
-See the [implementation guide](docs/BILLING_AND_PAYMENT_IMPLEMENTATION.md) for API contracts, workspace usage, permissions, validation and rollback limits. Vehicle delivery and service history remain future work.
+See the [implementation guide](docs/BILLING_AND_PAYMENT_IMPLEMENTATION.md) for API contracts, workspace usage, permissions, validation and rollback limits. Vehicle delivery is proposed in AC-012A; service history remains future work.
 
 See [AC-011D billing regression coverage](docs/BILLING_AND_PAYMENT_IMPLEMENTATION.md#ac-011d-regression-coverage) for test commands, SQL safeguards and remaining limits.
+
+## AC-012A — Vehicle Delivery design
+
+See the [requirements](docs/VEHICLE_DELIVERY_REQUIREMENTS.md), [architecture](docs/VEHICLE_DELIVERY_ARCHITECTURE.md) and [full workflow](docs/VEHICLE_SERVICE_WORKFLOW.md). Delivery is a proposal pending owner approval; Service History remains separate future work.

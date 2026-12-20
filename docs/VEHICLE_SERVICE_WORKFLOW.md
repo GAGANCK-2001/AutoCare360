@@ -1,6 +1,6 @@
 # Vehicle service workflow
 
-This is the full project reference journey. The sequence describes business stages, not a single state machine. Some stages overlap or have separately authorized records. The [Billing and Payment design](BILLING_AND_PAYMENT_REQUIREMENTS.md) is proposed only.
+This is the full project reference journey. The sequence describes business stages, not a single state machine. Some stages overlap or have separately authorized records.
 
 | Stage | Current owner and contract | Boundary |
 |---|---|---|
@@ -12,9 +12,9 @@ This is the full project reference journey. The sequence describes business stag
 | 6. Repair order | Repair Order conversion and Work Execution | The order is created from checked-in intake before estimating. Assign a technician to the separate execution and authorize the approved scope. |
 | 7. Parts management | Inventory and Work Execution | Reserve available parts explicitly; managers issue against authorized tasks, return against issues and release unused holds. |
 | 8. Quality inspection | Work Execution | An independent manager approves or rejects inspection. Closure checks current authorization and released holds. |
-| 9. Billing and payment | Future Billing and Payment module, AC-011 | Proposed invoice snapshots and externally received payment records; no current API or financial posting. |
-| 10. Vehicle delivery | Future Vehicle Delivery module | Record handover and recipient under separate authorization; delivery readiness policy remains open. |
-| 11. Service history | Future Service History module | Present approved historical work and delivery under separate visibility and retention rules. Existing audit records are not a customer history API. |
+| 9. Billing and payment | Billing and Payment API and workspace | Issue an immutable invoice snapshot and record payment allocations or reversals. No payment gateway is implied. |
+| 10. Vehicle delivery | Proposed Vehicle Delivery module, AC-012A | Record physical handover after separately verified readiness and recipient checks. No delivery API is implemented. |
+| 11. Service history | Future Service History module | Present authorized historical service and delivery records under separate visibility and retention rules. Existing audit records are not a customer history API. |
 
 The order in the journey describes repair execution at stage 6. The current API creates the Open order earlier because Estimates and Claims require an order reference. Work authorization remains separate from customer acceptance and insurer approval. Parts reservation is explicit and does not follow automatically from an approved estimate.
 
@@ -26,6 +26,9 @@ The order in the journey describes repair execution at stage 6. The current API 
 - [Claims implementation](CLAIMS_IMPLEMENTATION.md)
 - [Inventory implementation](INVENTORY_IMPLEMENTATION.md)
 - [Work Execution implementation](WORK_EXECUTION_IMPLEMENTATION.md)
-- [Billing architecture](BILLING_AND_PAYMENT_ARCHITECTURE.md)
+- [Billing and Payment implementation](BILLING_AND_PAYMENT_IMPLEMENTATION.md)
+- [Billing and Payment architecture](BILLING_AND_PAYMENT_ARCHITECTURE.md)
+- [Vehicle Delivery requirements](VEHICLE_DELIVERY_REQUIREMENTS.md)
+- [Vehicle Delivery architecture](VEHICLE_DELIVERY_ARCHITECTURE.md)
 
-Consent verification procedures, legal sufficiency, retention and pending-Claims closure policy remain release decisions. No delivery or history workflow is implemented by this document.
+Consent verification procedures, legal sufficiency, retention and pending-Claims closure policy remain release decisions. Service History remains separate future work.
