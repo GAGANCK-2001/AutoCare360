@@ -1,3 +1,4 @@
+import { HistoryWorkspaceComponent } from '../service-history/history-workspace.component';
 import { DeliveryWorkspaceComponent } from '../vehicle-delivery/delivery-workspace.component';
 import { WorkWorkspaceComponent } from '../work-execution/work-workspace.component';
 import { BillingWorkspaceComponent } from '../billing/billing-workspace.component';
@@ -25,13 +26,14 @@ const modules = [
   { label: 'Work execution', path: '/work-executions', permission: 'work-execution.read' },
   { label: 'Inventory', path: '/inventory', permission: 'inventory.read' },
   { label: 'Vehicle delivery', path: '/vehicle-deliveries', permission: 'vehicle-delivery.read' },
+  { label: 'Service history', path: '/service-history', permission: 'service-history.read' },
   { label: 'Billing', path: '/billing', permission: 'billing.read' },
   { label: 'Account', path: '/account', permission: 'account.self' },
 ];
 
 @Component({
   selector: 'app-dashboard',
-  imports: [DeliveryWorkspaceComponent, BillingWorkspaceComponent, WorkWorkspaceComponent, DatePipe, RouterLink, InventoryWorkspaceComponent, ClaimsWorkspaceComponent, AccountComponent, CustomersComponent, VehiclesComponent, ServiceRequestsComponent, RepairOrdersComponent, EstimateWorkspaceComponent],
+  imports: [HistoryWorkspaceComponent, DeliveryWorkspaceComponent, BillingWorkspaceComponent, WorkWorkspaceComponent, DatePipe, RouterLink, InventoryWorkspaceComponent, ClaimsWorkspaceComponent, AccountComponent, CustomersComponent, VehiclesComponent, ServiceRequestsComponent, RepairOrdersComponent, EstimateWorkspaceComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
 })

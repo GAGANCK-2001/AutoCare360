@@ -1,0 +1,12 @@
+.history-workspace { display: grid; gap: 1rem; }
+.panel { background: var(--surface, white); border: 1px solid #d8e0e9; border-radius: .6rem; padding: 1rem; min-width: 0; }
+.panel h2, .panel h3 { margin: 0 0 .75rem; }
+.panel input, .panel select { padding: .5rem; max-width: 100%; }
+.vehicle-choices { display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; list-style: none; }
+.pager { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin-top: .75rem; }
+.timeline { padding-left: 1.5rem; }
+.timeline li { border-bottom: 1px solid #d8e0e9; padding: .8rem 0; }
+.timeline dl { display: grid; grid-template-columns: minmax(7rem, 10rem) minmax(0, 1fr); gap: .35rem; }
+.timeline dt { font-weight: 600; }
+.timeline dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .timeline dl { grid-template-columns: 1fr; } .timeline dd { margin-bottom: .4rem; } }

@@ -1,0 +1,62 @@
+<section class="history-workspace">
+  <div class="page-head"><div class="title-block"><h1>Service history</h1><p>Finalized vehicle handovers</p></div></div>
+  @if (auth.can('vehicles.read')) {
+    <section class="panel" aria-label="Vehicle selection">
+      <h2>Select a vehicle</h2>
+      <label for="registration-search">Filter registrations on this page</label>
+      <input id="registration-search" type="search" [formControl]="search" maxlength="50" autocomplete="off">
+      @if (lookupLoading()) { <p role="status">Loading vehicles…</p> }
+      @else if (lookupError()) { <p role="alert">{{ lookupError() }}</p><button type="button" (click)="lookup(lookupPage())">Retry vehicle lookup</button> }
+      @else {
+        <ul class="vehicle-choices">
+          @for (v of choices(); track v.id) {
+            <li><button type="button" (click)="select(v)">{{ v.registrationNumber }} · {{ v.make }} {{ v.model }}</button></li>
+          } @empty { <li>No matching vehicles on this page.</li> }
+        </ul>
+        <div class="pager">
+          <button type="button" [disabled]="lookupPage() <= 1" (click)="lookup(lookupPage() - 1)">Previous vehicles</button>
+          <span>Vehicle page {{ lookupPage() }}</span>
+          <button type="button" [disabled]="lookupPage() * 10 >= lookupTotal()" (click)="lookup(lookupPage() + 1)">Next vehicles</button>
+        </div>
+      }
+    </section>
+  } @else { <p role="alert">Vehicle lookup requires vehicle read permission.</p> }
+  @if (selected(); as vehicle) {
+    <section class="panel" aria-label="Vehicle service timeline">
+      <h2>History for {{ vehicle.registrationNumber }}</h2>
+      <button type="button" (click)="clear()">Clear selection</button>
+      @if (loading()) { <p role="status">Loading service history…</p> }
+      @else if (error()) {
+        <p role="alert">{{ error() }}</p>
+        <button type="button" (click)="read(1)">Load fresh history</button>
+      } @else if (history(); as page) {
+        <p>{{ page.totalCount }} finalized {{ page.totalCount === 1 ? 'handover' : 'handovers' }}</p>
+        <ol class="timeline">
+          @for (item of page.items; track item.deliveryId) {
+            <li>
+              <h3>Handover · {{ item.completedAtUtc | date:'medium':'UTC' }} UTC</h3>
+              <dl>
+                <dt>Delivery</dt><dd>@if (auth.can('vehicle-delivery.read')) { <a routerLink="/vehicle-deliveries" [queryParams]="{deliveryId: item.deliveryId}">{{ item.deliveryId }}</a> } @else { {{ item.deliveryId }} }</dd>
+                <dt>Repair order</dt><dd>@if (auth.can('repair-orders.read')) { <a routerLink="/repair-orders" [queryParams]="{orderId: item.orderId}">{{ item.orderId }}</a> } @else { {{ item.orderId }} }</dd>
+                <dt>Work execution</dt><dd>{{ item.executionId }}</dd>
+                <dt>Estimate</dt><dd>@if (auth.can('estimates.read')) { <a routerLink="/estimates" [queryParams]="{estimateId: item.estimateId}">{{ item.estimateId }}</a> } @else { {{ item.estimateId }} }</dd>
+                <dt>Estimate revision</dt><dd>{{ item.revisionId }}</dd>
+                <dt>Invoice</dt><dd>@if (auth.can('billing.read')) { <a routerLink="/billing" [queryParams]="{invoiceId: item.invoiceId}">{{ item.invoiceId }}</a> } @else { {{ item.invoiceId }} }</dd>
+              </dl>
+            </li>
+          } @empty { <li>No finalized service history for this vehicle.</li> }
+        </ol>
+        <div class="pager">
+          <button type="button" [disabled]="page.pageNumber <= 1" (click)="read(page.pageNumber - 1)">Previous history</button>
+          <span>History page {{ page.pageNumber }}</span>
+          <button type="button" [disabled]="page.pageNumber * page.pageSize >= page.totalCount" (click)="read(page.pageNumber + 1)">Next history</button>
+          <label>History page size
+            <select [value]="size()" (change)="changeSize($event)">
+              <option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option>
+            </select>
+          </label>
+        </div>
+      }
+    </section>
+  }
+</section>

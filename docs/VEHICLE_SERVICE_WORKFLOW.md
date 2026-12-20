@@ -36,4 +36,4 @@ Consent verification procedures, legal sufficiency, retention and pending-Claims
 
 ## Service History design
 
-AC-013B implements the read-only projection. See the [requirements](SERVICE_HISTORY_REQUIREMENTS.md), [architecture](SERVICE_HISTORY_ARCHITECTURE.md) and [implementation](SERVICE_HISTORY_IMPLEMENTATION.md). Source modules retain ownership; the UI remains future work.
+AC-013B implements the read-only projection; AC-013C adds the staff workspace. See the [requirements](SERVICE_HISTORY_REQUIREMENTS.md), [architecture](SERVICE_HISTORY_ARCHITECTURE.md) and [implementation](SERVICE_HISTORY_IMPLEMENTATION.md). Source modules retain ownership and independently authorize source access.
