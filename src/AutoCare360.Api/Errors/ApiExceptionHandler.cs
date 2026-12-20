@@ -1,3 +1,4 @@
+using AutoCare360.Domain.Billing;
 using AutoCare360.Domain.WorkExecution;
 using AutoCare360.Domain.Claims;
 using AutoCare360.Domain.Inventory;
@@ -24,6 +25,9 @@ internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) :
     {
         var result = exception switch
         {
+            BillingValidationException validation => Results.ValidationProblem(new Dictionary<string, string[]> { [validation.Field] = [validation.Message] }),
+            BillingNotFoundException => Results.Problem(statusCode: 404, title: "Billing resource not found."),
+            BillingConflictException conflict => Results.Problem(statusCode: 409, title: "Billing conflict", detail: conflict.Message),
             WorkValidationException validation => Results.ValidationProblem(new Dictionary<string, string[]> { [validation.Field] = [validation.Message] }),
             WorkNotFoundException => Results.Problem(statusCode: 404, title: "Work resource not found."),
             WorkConflictException conflict => Results.Problem(statusCode: 409, title: "Work conflict", detail: conflict.Message),

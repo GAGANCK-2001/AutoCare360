@@ -1,0 +1,44 @@
+# AC-011B — Billing and Payment backend
+
+The first-release backend records externally received payments; it does not process payments, post accounting entries, refund funds or issue credit notes. The [design](BILLING_AND_PAYMENT_ARCHITECTURE.md) and [journey](VEHICLE_SERVICE_WORKFLOW.md) define the scope. Vehicle delivery and service history remain separate.
+
+## Contracts
+
+All routes are under /api/v1. Reads require the named permission. Writes require a validated session, antiforgery token, URL-safe 16–128 character Idempotency-Key and protected transaction. Except creation, send the current base64 version. Tenant and actor come from the session.
+
+| Method | Route | Permission |
+|---|---|---|
+| GET | /billing/eligible-orders?pageNumber=1&pageSize=10 | billing.read |
+| POST | /repair-orders/{id}/invoices | billing.draft |
+| GET | /invoices and /invoices/{id} | billing.read |
+| PUT | /invoices/{id}/draft | billing.draft |
+| POST | /invoices/{id}/issue | billing.issue |
+| POST | /invoices/{id}/payments | payments.record |
+| GET | /invoices/{id}/payments | payments.read |
+| POST | /invoices/{id}/payments/reverse | payments.reverse |
+
+Create takes revisionId and executionVersion from the eligible-order result. Draft refresh takes version. Issue takes version. Payment takes version, amount, currency, reference, method (Cash, BankTransfer or Other) and receivedAtUtc. Reverse takes version, paymentId and reason. Only a different employee may reverse a payment. Payment references are controlled identifiers, never card or bank credentials. A payment applies to one invoice and may be partial. Excess is rejected. A reversal compensates the full recorded allocation without deleting it. No gateway or settlement verification is provided.
+
+Proposed first-release grants are Workshop Manager for billing.read/draft/issue and Accountant for billing.read and payments.read/record/reverse. Other roles receive no implicit grant. A reversal requires a different accountant. Server policies and the protected write boundary recheck the current session and permission. Missing or foreign resources return 404, validation 400, conflicts 409 and unexpected failures sanitized 500.
+
+## Source mapping and limits
+
+The invoice requires a Closed execution with independent inspection after its current authorization, the current Approved Estimate revision and matching acceptance. One invoice per order is permitted. Each approved line needs one completed task. Labor is supported only when a single labor line and one matching labor record establish the quantity. Parts require linked task issues less their specific returns to equal the approved quantity. Fees, corrections, prior authorization scope and ambiguous quantities block issuance. Existing labor records do not link to tasks; matching quantity alone is an explicit narrow assumption requiring owner confirmation. A stable labor-to-task mapping is required for broader use. No inferred billing for unsupported scope.
+
+The frozen snapshot retains revision, authorization, execution, inspection sequence, task/record/stock IDs, decimal line amounts and policy. Issue creates tenant-scoped foreign-key source links and assigns an INV- number from a serialized counter. The approved Estimate's rounded amounts are preserved without repricing. Issued snapshots are not edited. The implementation uses the approved policy snapshot; changes to jurisdiction policy, legal invoice fields, correction/credit rules, retention and independent review require production approval.
+
+## Persistence and rollback
+
+The additive AddBillingAndPayments migration creates billing tables only. Existing records are not backfilled. Downgrade drops invoices, source links, payments, reversals, counters, events and replay records. It destroys financial evidence and cannot safely restore numbering. Stop writers, preserve a reviewed backup and reconcile before any production rollback. Do not apply migrations to development or retained databases during validation.
+
+Tenant-scoped transaction locks coordinate source and stock checks and number allocation. Row versions protect updates, unique keys guard order, number and payment reference, and replay binds the actor and command fingerprint. Matching retries return the saved result. Changed payloads conflict. The replay retention period remains a production decision.
+
+## Validation
+
+```powershell
+dotnet build src/AutoCare360.sln -c Release
+dotnet test src/AutoCare360.sln -c Release
+dotnet ef migrations has-pending-model-changes --project src/AutoCare360.Infrastructure --startup-project src/AutoCare360.Api --configuration Release
+```
+
+Database-independent tests cover financial rules, grants, source relationships and bounds. Real SQL constraint, lock and rollback verification requires a separately guarded fresh integration catalog and live API session verification. No SQL writes or migration application were performed for this story. Jurisdiction-specific invoice, tax, retention, privacy and legal review remain production gates.

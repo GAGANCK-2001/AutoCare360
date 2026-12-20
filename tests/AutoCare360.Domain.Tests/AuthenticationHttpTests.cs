@@ -518,6 +518,25 @@ public sealed class AuthenticationHttpTests
         return document.RootElement.GetProperty("title").GetString();
     }
 
+    [Fact]
+    public async Task BillingDeniesUnlistedRolesAndRequiresCsrfForWrites()
+    {
+        using var technician = new Host(operational: true, role: "technician");
+        using var denied = technician.Browser();
+        await denied.LoginAsync(technician);
+        using var read = await denied.GetRawAsync("/api/v1/invoices");
+        await AssertProblem(read, HttpStatusCode.Forbidden);
+        using var write = await denied.PostRawAsync("/api/v1/repair-orders/00000000-0000-4000-8000-000000000001/invoices", null, null);
+        await AssertProblem(write, HttpStatusCode.Forbidden);
+
+        using var manager = new Host(operational: true, role: "workshop-manager");
+        using var browser = manager.Browser();
+        await browser.LoginAsync(manager);
+        using var csrf = await browser.PostRawAsync("/api/v1/repair-orders/00000000-0000-4000-8000-000000000001/invoices", new { }, "");
+        await AssertProblem(csrf, HttpStatusCode.BadRequest);
+        using var payment = await browser.GetRawAsync("/api/v1/invoices/00000000-0000-4000-8000-000000000001/payments");
+        await AssertProblem(payment, HttpStatusCode.Forbidden);
+    }
     private sealed class Host : WebApplicationFactory<Program>
     {
         private readonly string environment;

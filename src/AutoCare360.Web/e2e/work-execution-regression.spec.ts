@@ -69,7 +69,7 @@ test('manager binds authorization to current revision and retains input on confl
   await expect(page.getByRole('alert')).toContainText('Refresh');
   await expect(page.getByLabel('Controlled reference')).toHaveValue('SYNTH-REF');
   await page.getByRole('button',{name:'Confirm authorize'}).click();
-  await expect(page.getByRole('status')).toContainText('Action completed');
+  await expect(page.getByText('Action completed.', { exact: true })).toBeVisible();
   expect(work.calls.filter(x=>x.endsWith('/authorize'))).toHaveLength(2);
 });
 

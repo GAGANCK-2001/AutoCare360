@@ -146,3 +146,16 @@ Workshop Managers may read, reserve and independently approve adjustments. Inven
 Progress permits start, pause, resume and completion request subject to assignment and authorization. Inspection requires a manager different from the completing technician and any actor whose work they inspect. Closure and cancellation require a reason and reconciliation. Decide whether managers may record on behalf of technicians and how attribution is preserved before implementation. Existing inventory.reserve does not grant issue or return. Deny unlisted permissions and recheck grants and assignment inside the protected write transaction. See the [requirements](WORK_EXECUTION_REQUIREMENTS.md) and [architecture](WORK_EXECUTION_ARCHITECTURE.md).
 
 The [decision brief](WORK_EXECUTION_DECISION_BRIEF.md) proposes one active technician, manager-only posted corrections and independent inspection. Technician correction requests would use record access without changing posted entries. All grants remain pending approval.
+
+## AC-011B financial permissions
+
+| Permission | Workshop Manager | Accountant | Other roles |
+|---|---|---|---|
+| billing.read | Yes | Yes | No |
+| billing.draft | Yes | No | No |
+| billing.issue | Yes | No | No |
+| payments.read | No | Yes | No |
+| payments.record | No | Yes | No |
+| payments.reverse | No | Yes | No |
+
+The reverse grant requires an employee different from the recorder. These are project defaults pending production approval. No credit, refund, external payment or legal retention grants are enabled. See the [implementation guide](BILLING_AND_PAYMENT_IMPLEMENTATION.md).

@@ -241,3 +241,7 @@ See the [Work Execution API and validation guide](docs/WORK_EXECUTION_IMPLEMENTA
 See [AC-010C contracts and release gates](docs/WORK_EXECUTION_WORKSPACE_GAPS.md) and the [backend guide](docs/WORK_EXECUTION_IMPLEMENTATION.md).
 
 Work Execution regression commands and database safeguards are documented in the [Work Execution implementation guide](docs/WORK_EXECUTION_IMPLEMENTATION.md#AC-010D-regression-coverage).
+
+### AC-011B — Billing and Payment backend
+
+See the [implementation guide](docs/BILLING_AND_PAYMENT_IMPLEMENTATION.md) for API contracts, source mapping, permissions, validation and rollback limits. Billing UI, vehicle delivery and service history remain future work.
