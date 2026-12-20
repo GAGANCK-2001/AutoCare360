@@ -4,7 +4,9 @@ AutoCare360 is an enterprise-style Vehicle Service & Claims Management Platform 
 
 ## Vision
 
-Customer → Vehicle → Service Request → Inspection → Estimate → Approval → Repair → Invoice → Payment → Notification → Claim
+Customer registration → Vehicle registration → Check-in → Repair estimation → Insurance and approval → Repair order and execution → Parts management → Quality inspection → Billing and payment → Vehicle delivery → Service history
+
+See the [full vehicle service workflow](docs/VEHICLE_SERVICE_WORKFLOW.md), [Billing and Payment requirements](docs/BILLING_AND_PAYMENT_REQUIREMENTS.md) and [architecture](docs/BILLING_AND_PAYMENT_ARCHITECTURE.md).
 
 ## Service Requests
 
