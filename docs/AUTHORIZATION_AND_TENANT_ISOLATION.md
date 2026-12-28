@@ -53,13 +53,21 @@ dotnet build src/AutoCare360.sln --configuration Release
 pwsh -NoProfile -File tests/Integration/Invoke-CustomerValidation.ps1 -CreateTenantIsolationDatabase
 ```
 
-The secured harness starts loopback HTTPS with an in-process disposable certificate, seeds synthetic accounts, uses real cookies and antiforgery, and retains the database. Normal CI continues to use database-independent tests. The historic vehicle helper remains available to the original PowerShell harness version.
+The secured harness tests the historical baseline and staged ownership migration with synthetic legacy fixtures and explicit mapping. It then applies the remaining migrations to bring the isolated catalog up to the current model before seeding synthetic accounts and workshops. It starts loopback HTTPS with an in-process disposable certificate, uses real cookies and antiforgery, and retains the database. Normal CI continues to use database-independent tests. The historic vehicle helper remains available to the original PowerShell harness version.
+
+For a separately approved rerun when the original catalog is retained, the explicit `-TenantIsolationRerun` switch selects only `AutoCare360_AC004D_Rerun_Integration` on the same verified local SQL Express instance. The API permits this catalog only for the Test environment with the matching test-host switch, operational access enabled, and Angular and service-request validation disabled. The harness still refuses an existing catalog and never drops it. Confirm the rerun catalog does not exist and obtain approval before running:
+
+```powershell
+dotnet build src/AutoCare360.Api/AutoCare360.Api.csproj --configuration Release -m:1
+dotnet build tests/Integration/TenantIsolation/TenantIsolation.Validation.csproj --configuration Release -m:1
+dotnet tests/Integration/TenantIsolation/bin/Release/net10.0/TenantIsolation.Validation.dll --create-fresh --catalog-rerun
+```
 
 Local verification passed the .NET Release build, 108 .NET tests, 60 Angular tests, and 34 simulated Chromium tests. The Angular production build, npm and NuGet vulnerability audits, offline EF migration and model checks, and Git whitespace validation passed.
 
-Actual SQL validation applied five migrations through `20261219043048_StageOperationalTenantOwnership`. The original customer and vehicle IDs and all hashed legacy fields matched across staging. An intentionally inconsistent map was rejected before any ownership change. The corrected map assigned one customer and vehicle, leaving the unmapped pair preserved. No real data was migrated.
+In the approved rerun on `MSI\SQLEXPRESS`, the harness created the fresh, isolated synthetic database `AutoCare360_AC004D_Rerun_Integration`. It validated the first five migrations through `20261219043048_StageOperationalTenantOwnership`, then applied the remaining migrations through `20261220051131_AddVehicleDeliveries` (13 in total). Synthetic customer and vehicle IDs and hashed legacy fields matched across staging; an inconsistent map was rejected before any ownership change, and the corrected map assigned one customer and vehicle while leaving the other pair unmapped. No application data was migrated. The test database was retained.
 
-Real HTTPS and SQL verified Administrator and Advisor access, Technician denial of Customer/Vehicle access, anonymous and revoked requests, antiforgery, independent same-value creation across tenants, same-tenant normalized duplicates, cross-tenant GET/PUT/DELETE, foreign-owner assignment, tenant-only joins, search/sort/page/count behavior, concurrent reads, and restricted customer deletion. A direct SQL insert referencing a foreign customer's ID failed with SQL 547. A direct duplicate insert failed with SQL 2601. The retained dataset contains three customers and three vehicles, including the mapped and unmapped synthetic fixtures. The initial harness reached the intended schema but hit a SQL temporary-table batch-scope issue. After correcting that call, the actual map and API validation passed in that same guarded catalog. The checked-in harness refuses to resume against an existing catalog.
+Real HTTPS and SQL verified Administrator and Advisor access, Technician denial of Customer/Vehicle access, anonymous and revoked requests, antiforgery, independent same-value creation across tenants, same-tenant normalized duplicates, cross-tenant GET/PUT/DELETE, foreign-owner assignment, tenant-only joins, search/sort/page/count behavior, concurrent reads, and restricted customer deletion. A direct SQL insert referencing a foreign customer's ID failed with SQL 547. A direct duplicate insert failed with SQL 2601. The retained dataset contains three customers and three vehicles, including the mapped and unmapped synthetic fixtures. The run also included the separate platform-directory changes present in the working tree. The checked-in harness refuses to resume against an existing catalog.
 
 ## Interview examples
 

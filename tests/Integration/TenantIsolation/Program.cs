@@ -18,10 +18,10 @@ const string vehicles = "/api/v1/vehicles";
 var phase = "configuration";
 try
 {
-    Ensure(args is ["--create-fresh"], "explicit fresh-database flag required");
+    var catalog = HarnessTarget.Select(args);
     var connection = new SqlConnectionStringBuilder
     {
-        DataSource = @".\SQLEXPRESS", InitialCatalog = SqlGuard.Catalog, IntegratedSecurity = true,
+        DataSource = @".\SQLEXPRESS", InitialCatalog = catalog, IntegratedSecurity = true,
         Encrypt = true, TrustServerCertificate = true
     };
     var apiDll = Path.GetFullPath("src/AutoCare360.Api/bin/Release/net10.0/AutoCare360.Api.dll");
@@ -35,28 +35,28 @@ try
         await SqlGuard.VerifyAsync(master, "master");
         await using var exists = master.CreateCommand();
         exists.CommandText = "SELECT IIF(DB_ID(@name) IS NULL, 0, 1)";
-        exists.Parameters.AddWithValue("@name", SqlGuard.Catalog);
+        exists.Parameters.AddWithValue("@name", catalog);
         Ensure((int)(await exists.ExecuteScalarAsync())! == 0, "database already exists");
         await using var create = master.CreateCommand();
-        create.CommandText = "CREATE DATABASE [AutoCare360_AC004D_Integration]";
+        create.CommandText = HarnessTarget.CreateStatement(catalog);
         await create.ExecuteNonQueryAsync();
     }
     var options = new DbContextOptionsBuilder<AutoCare360DbContext>().UseSqlServer(connection.ConnectionString)
-        .AddInterceptors(new SqlGuard()).Options;
+        .AddInterceptors(new SqlGuard(catalog)).Options;
 
-    phase = "baseline and staged migration";
+    phase = "baseline migration";
     await Migrate(previous);
     var north = new Tenant("AC004D-NORTH", "Synthetic North");
     var south = new Tenant("AC004D-SOUTH", "Synthetic South");
-    var adminA = Employee(north, "admin", RoleCatalog.Administrator);
-    var adminB = Employee(south, "admin", RoleCatalog.Administrator);
-    var advisor = Employee(north, "advisor", RoleCatalog.ServiceAdvisor);
-    var technician = Employee(north, "tech", "technician");
-    await using (var db = new AutoCare360DbContext(options))
-    {
-        db.AddRange(north, south, new Workshop(north.Id, "NORTH", "North Workshop"), new Workshop(south.Id, "SOUTH", "South Workshop"), adminA.Account, adminB.Account, advisor.Account, technician.Account);
-        await db.SaveChangesAsync();
-    }
+    // Seed only columns that existed at the historical baseline. Current EF entities
+    // must not be saved until all migrations required by the current model are applied.
+    phase = "baseline tenant fixtures";
+    await Db(db => db.Database.ExecuteSqlInterpolatedAsync($"""
+        INSERT dbo.Tenants (Id,Code,Name,IsActive,CreatedAtUtc)
+        VALUES ({north.Id},{north.Code},{north.Name},1,{north.CreatedAtUtc}),
+               ({south.Id},{south.Code},{south.Name},1,{south.CreatedAtUtc});
+        """));
+    phase = "baseline legacy fixtures";
     var mappedCustomer = Guid.NewGuid();
     var mappedVehicle = Guid.NewGuid();
     var unmappedCustomer = Guid.NewGuid();
@@ -73,6 +73,7 @@ try
                ({unmappedVehicle},{unmappedCustomer},N'UNMAPPED-LEGACY',N'Synthetic',N'Fixture',2024,SYSUTCDATETIME());
         """));
     var fingerprints = await LegacyFingerprints();
+    phase = "staged ownership migration";
     await Migrate(current);
     Ensure(Enumerable.SequenceEqual(fingerprints, await LegacyFingerprints()), "staging preserved legacy values and identifiers");
     Ensure(await Scalar<int>("SELECT COUNT(*) FROM dbo.Customers WHERE TenantId IS NULL") == 2, "no automatic ownership assignment");
@@ -81,14 +82,13 @@ try
         "trusted legacy and composite customer FKs");
     Ensure(await Scalar<int>("SELECT COUNT(*) FROM sys.indexes WHERE name IN ('IX_Customers_Tenant_NormalizedEmail','IX_Vehicles_Tenant_NormalizedRegistration','IX_Customers_LegacyEmail','IX_Vehicles_LegacyRegistration') AND is_unique=1") == 4,
         "tenant and legacy unique indexes exist");
-    Ensure(!await Db(db => Task.FromResult(db.Database.HasPendingModelChanges())), "EF model matches migration");
     Console.WriteLine("Staging passed: five migrations, unchanged baseline fixtures, trusted FKs and four scoped unique indexes.");
 
     phase = "explicit legacy mapping";
     await using (var sql = new SqlConnection(connection.ConnectionString))
     {
         await sql.OpenAsync();
-        await SqlGuard.VerifyAsync(sql, SqlGuard.Catalog);
+        await SqlGuard.VerifyAsync(sql, catalog);
         await using var map = sql.CreateCommand();
         map.CommandText = """
             CREATE TABLE #ApprovedCustomerOwnership(CustomerId uniqueidentifier PRIMARY KEY, TenantId uniqueidentifier NOT NULL);
@@ -121,10 +121,25 @@ try
     Ensure(await Scalar<int>("SELECT COUNT(*) FROM dbo.Vehicles WHERE TenantId IS NULL") == 1, "unmapped vehicle retained");
     Console.WriteLine("Legacy mapping passed: rejected mismatched ownership atomically, applied explicit map, kept unmapped rows and original values.");
 
+    phase = "current schema migration";
+    await Migrate(null);
+    Ensure(!await Db(db => Task.FromResult(db.Database.HasPendingModelChanges())), "EF model matches current migration snapshot");
+    Ensure(Enumerable.SequenceEqual(fingerprints, await LegacyFingerprints()), "later migrations preserve legacy fixtures");
+
+    phase = "current synthetic account and workshop fixtures";
+    var adminA = Employee(north, "admin", RoleCatalog.Administrator);
+    var adminB = Employee(south, "admin", RoleCatalog.Administrator);
+    var advisor = Employee(north, "advisor", RoleCatalog.ServiceAdvisor);
+    var technician = Employee(north, "tech", "technician");
+    await using (var db = new AutoCare360DbContext(options))
+    {
+        db.AddRange(new Workshop(north.Id, "NORTH", "North Workshop"), new Workshop(north.Id, "NORTH-2", "North Workshop 2"), new Workshop(south.Id, "SOUTH", "South Workshop"), adminA.Account, adminB.Account, advisor.Account, technician.Account);
+        await db.SaveChangesAsync();
+    }
     phase = "HTTPS isolation and policies";
     await using var cert = new TestCertificate();
     var root = Directory.CreateTempSubdirectory("ac004d-validation-").FullName;
-    await using var host = new ApiHost(root, cert, 55543, "Test", true);
+    await using var host = new ApiHost(root, cert, 55543, "Test", true, database: catalog);
     await host.Start();
     Ensure(await host.ListensOnLoopbackOnly(), "test API listens only on loopback");
     using var anonymous = host.Browser();
@@ -154,8 +169,8 @@ try
     await Expect(await anonymous.Raw(garageAdministration + "/garage"), 401);
     await Expect(await t.Raw(garageAdministration + "/employees"), 403);
     await Expect(await s.Raw(garageAdministration + "/garage"), 403);
-    await GarageScope(a, north.Id, "NORTH", south.Id);
-    await GarageScope(b, south.Id, "SOUTH", north.Id);
+    await GarageScope(a, north.Id, ["NORTH", "NORTH-2"], south.Id);
+    await GarageScope(b, south.Id, ["SOUTH"], north.Id);
     await EmployeeScope(a, [adminA.Account.Id, advisor.Account.Id, technician.Account.Id], south.Id);
     await EmployeeScope(b, [adminB.Account.Id], north.Id);
     await Page(a, garageAdministration + "/employees?search=advisor&state=Active&pageSize=1", advisor.Account.Id, 1);
@@ -225,14 +240,14 @@ try
     Ensure(await Scalar<int>("SELECT COUNT(*) FROM dbo.Vehicles") == 3, "only the current-run synthetic vehicle was deleted");
     Ensure(Enumerable.SequenceEqual(fingerprints, await LegacyFingerprints()), "legacy fixtures preserved after live tests");
     Console.WriteLine("Real HTTPS and SQL passed: two tenants, CRUD, scoped 404 and 409, CSRF, concurrent scoped counts/search/sorts, spoofed tenant input ignored, cross-tenant FK, and stale-session rejection.");
-    Console.WriteLine("Retained isolated catalog at " + current + ".");
+    Console.WriteLine("Retained isolated catalog at the latest migration.");
     return 0;
 
-    async Task Migrate(string migration)
+    async Task Migrate(string? migration)
     {
         await using var db = new AutoCare360DbContext(options);
         await db.Database.OpenConnectionAsync();
-        await SqlGuard.VerifyAsync(db.Database.GetDbConnection(), SqlGuard.Catalog);
+        await SqlGuard.VerifyAsync(db.Database.GetDbConnection(), catalog);
         await db.GetService<IMigrator>().MigrateAsync(migration);
     }
 
@@ -246,7 +261,7 @@ try
     {
         await using var db = new SqlConnection(connection.ConnectionString);
         await db.OpenAsync();
-        await SqlGuard.VerifyAsync(db, SqlGuard.Catalog);
+        await SqlGuard.VerifyAsync(db, catalog);
         await using var command = db.CreateCommand();
         command.CommandText = sql;
         return (T)(await command.ExecuteScalarAsync())!;
@@ -271,8 +286,8 @@ try
 }
 catch (Exception exception)
 {
-    Console.Error.WriteLine($"FAILED {phase}: {exception.GetType().Name}" +
-        (exception is CheckFailure ? $": {exception.Message}" : exception is SqlException sql ? $" (SQL {sql.Number})" : ""));
+    Console.Error.WriteLine(HarnessDiagnostics.Describe(phase, exception));
+    if (exception is CheckFailure failure) Console.Error.WriteLine($"Check: {failure.Message}");
     return 1;
 }
 
@@ -302,7 +317,7 @@ static async Task PageResponse(HttpResponseMessage response, Guid? id, int count
     if (id.HasValue) Ensure(items.GetArrayLength() == 1 && items[0].GetProperty("id").GetGuid() == id,"only expected tenant record was returned");
     else if (requireEmpty) Ensure(items.GetArrayLength() == 0,"no matching records in scope");
 }
-static async Task GarageScope(Browser browser, Guid expectedTenant, string workshopCode, Guid foreignTenant)
+static async Task GarageScope(Browser browser, Guid expectedTenant, string[] workshopCodes, Guid foreignTenant)
 {
     using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/garage-administration/garage?tenantId=" + foreignTenant);
     request.Headers.Add("X-Tenant-Id", foreignTenant.ToString());
@@ -311,7 +326,7 @@ static async Task GarageScope(Browser browser, Guid expectedTenant, string works
     using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
     Ensure(doc.RootElement.GetProperty("id").GetGuid() == expectedTenant, "only authenticated tenant is visible");
     var workshops = doc.RootElement.GetProperty("workshops");
-    Ensure(workshops.GetArrayLength() == 1 && workshops[0].GetProperty("code").GetString() == workshopCode, "workshops are isolated");
+    Ensure(workshops.EnumerateArray().Select(w => w.GetProperty("code").GetString()).SequenceEqual(workshopCodes), "workshops are isolated and ordered");
 }
 
 static async Task EmployeeScope(Browser browser, Guid[] expectedIds, Guid foreignTenant)
@@ -352,21 +367,19 @@ static async Task RejectSqlAsync(Func<Task<int>> command,int number)
 }
 
 sealed class CheckFailure(string message) : Exception(message);
-sealed class SqlGuard : DbConnectionInterceptor
+sealed class SqlGuard(string catalog) : DbConnectionInterceptor
 {
-    internal const string Catalog = "AutoCare360_AC004D_Integration";
-
     internal static async Task VerifyAsync(DbConnection connection,string catalog,CancellationToken ct = default)
     {
         await using var command = connection.CreateCommand();
         command.CommandText = "SELECT CONCAT(CONVERT(nvarchar(128),SERVERPROPERTY('MachineName')),'|',CONVERT(nvarchar(128),SERVERPROPERTY('InstanceName')),'|',DB_NAME())";
         var actual = await command.ExecuteScalarAsync(ct) as string;
-        if (!string.Equals(actual,$"{Environment.MachineName}|SQLEXPRESS|{catalog}",StringComparison.OrdinalIgnoreCase) || connection.Database != catalog)
+        if (!HarnessTarget.Matches(Environment.MachineName, catalog, actual, connection.Database))
             throw new CheckFailure("live SQL connection does not match the approved target");
     }
 
     public override Task ConnectionOpenedAsync(DbConnection connection,ConnectionEndEventData eventData,CancellationToken ct = default) =>
-        VerifyAsync(connection,Catalog,ct);
+        VerifyAsync(connection,catalog,ct);
     public override void ConnectionOpened(DbConnection connection,ConnectionEndEventData eventData) =>
-        VerifyAsync(connection,Catalog).GetAwaiter().GetResult();
+        VerifyAsync(connection,catalog).GetAwaiter().GetResult();
 }

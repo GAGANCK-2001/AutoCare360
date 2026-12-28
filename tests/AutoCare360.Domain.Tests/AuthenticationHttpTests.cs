@@ -11,6 +11,12 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Options;
+using System.Security.Claims;
+using System.Text.Encodings.Web;
 using Xunit;
 
 namespace AutoCare360.Domain.Tests;
@@ -349,6 +355,30 @@ public sealed class AuthenticationHttpTests
         Assert.Contains("dedicated local SQL Express catalog", error?.ToString());
     }
 
+    [Theory]
+    [InlineData("Test", true)]
+    [InlineData("Development", false)]
+    public async Task RerunCatalogSwitchIsHonoredOnlyInTestEnvironment(string environment, bool accepted)
+    {
+        using var host = new Host(environment: environment, operational: true,
+            database: HarnessTarget.Rerun, tenantIsolationRerun: true);
+        if (accepted)
+        {
+            using var browser = host.Browser();
+            using var csrf = await browser.GetAsync("csrf");
+            Assert.Equal(HttpStatusCode.NoContent, csrf.StatusCode);
+        }
+        else
+        {
+            var error = await Record.ExceptionAsync(async () =>
+            {
+                using var browser = host.Browser();
+                using var response = await browser.GetAsync("csrf");
+            });
+            Assert.Contains("dedicated local SQL Express catalog", error?.ToString());
+        }
+    }
+
     [Fact]
     public async Task InvalidFieldsReturn400AndMissingSessionReturns401WithoutRedirect()
     {
@@ -682,6 +712,7 @@ public sealed class AuthenticationHttpTests
         private readonly bool operational;
         private readonly IServiceHistoryReader? history;
         private readonly bool garageDirectory;
+        private readonly bool tenantIsolationRerun;
         private readonly string root = Directory.CreateTempSubdirectory("autocare360-auth-tests-").FullName;
         public string Password { get; } = Guid.NewGuid().ToString("N");
         public string Blocked { get; } = Guid.NewGuid().ToString("N");
@@ -690,7 +721,7 @@ public sealed class AuthenticationHttpTests
         public CapturingLogger Logs { get; } = new();
         public TestStorage Data { get; }
 
-        public Host(string environment = "Test", bool enabled = true, int sourceLimit = 1000, int globalLimit = 1000, string? database = null, bool operational = false, string role = "service-advisor", IServiceHistoryReader? history = null, bool garageDirectory = false)
+        public Host(string environment = "Test", bool enabled = true, int sourceLimit = 1000, int globalLimit = 1000, string? database = null, bool operational = false, string role = "service-advisor", IServiceHistoryReader? history = null, bool garageDirectory = false, bool tenantIsolationRerun = false)
         {
             this.environment = environment;
             this.enabled = enabled;
@@ -701,6 +732,7 @@ public sealed class AuthenticationHttpTests
             Data = new TestStorage(Clock, Password, role);
             this.history = history;
             this.garageDirectory = garageDirectory;
+            this.tenantIsolationRerun = tenantIsolationRerun;
             File.WriteAllText(Path.Combine(root, "blocklist.txt"), Blocked);
         }
 
@@ -712,8 +744,10 @@ public sealed class AuthenticationHttpTests
             builder.UseEnvironment(environment);
             foreach (var (key, value) in new Dictionary<string, string?>
             {
+                ["LocalDevelopment:Enabled"] = "false",
                 ["AuthenticationTesting:Enabled"] = enabled.ToString(),
                 ["AuthenticationTesting:EnableOperations"] = operational.ToString(),
+                ["AuthenticationTesting:TenantIsolationRerun"] = tenantIsolationRerun.ToString(),
                 ["AuthenticationTesting:KeyDirectory"] = root,
                 ["AuthenticationTesting:PasswordBlocklist"] = Path.Combine(root, "blocklist.txt"),
                 ["AuthenticationTesting:RequestsPerSourcePerMinute"] = sourceLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),

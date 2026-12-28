@@ -8,7 +8,7 @@
 - The seven employee roles already cover the requested tenant functions; Administrator means garage administrator, Workshop Manager means manager, Inventory Manager means parts manager, Claims Officer means claims manager. Preserve stored role codes so existing grants and sessions are not broken. Platform operator privileges must not be added to these employee roles.
 - Current authentication uses HTTPS loopback-only local/test hosts, protected cookie references backed by SQL sessions, per-request active account/tenant and security version checks, CSRF, rate limits, password hashing/blocklist and lockout. External employee access is intentionally disabled pending the prerequisites in [release readiness](RELEASE_READINESS.md).
 - Operational modules already include customers, vehicles, service requests, repair orders, estimates, claims, inventory, work execution, billing, service history and vehicle delivery. Their existing tenancy controls and test harnesses must be preserved.
-- Thirteen committed migrations include the account foundation, sessions, staged operational ownership, and workshop modules. No live database or Windows working directory was available in this environment; actual account state, applied migration state and ownership mappings require local verification.
+- Thirteen committed migrations include the account foundation, sessions, staged operational ownership, and workshop modules. The assessment did not inspect application database state; actual account state, applied migration state and ownership mappings require separate local verification.
 
 ## Implemented in this slice
 
@@ -18,12 +18,12 @@
 
 Angular adds a Garage administration workspace in the existing dashboard, with a reactive search/status/sort form and pagination. It uses only the real GET endpoints; browser-test fixtures are synthetic and do not ship as runtime data. The session interceptor also cancels directory requests when identity changes and handles 401. There are no mutation actions in this slice.
 
-No schema changes, migration application, new credentials, or external host changes are included. The existing login contract and business modules are unchanged.
+This slice introduces no schema changes, real credentials, or external host changes. The existing login contract and business modules are unchanged. The approved validation below applied existing migrations and created synthetic employee accounts only in an isolated test database.
 
 ## Validation
 
 - HTTP regression tests exercise anonymous and technician denial, authenticated tenant resolution, invalid pagination and revoked-session rejection with synthetic storage.
-- The existing opt-in SQL Server tenant-isolation harness is extended to exercise both garages, spoofed tenant identifiers, tenant-specific counts/role-safe projection and search. It must be run only in an explicitly approved fresh isolated test database; it has not been run against a live database here.
+- The opt-in SQL Server tenant-isolation harness passed on `MSI\SQLEXPRESS` in the fresh, isolated synthetic test database `AutoCare360_AC004D_Rerun_Integration`. It applied 13 existing migrations through `20261220051131_AddVehicleDeliveries` and verified both garages, spoofed tenant identifiers, tenant-specific counts and role-safe projection, search, and operational isolation. No application data was migrated. The run also included the separate platform-directory changes present in the working tree. The test database was retained; future runs require explicit approval and a fresh isolated catalog.
 - Browser regression tests cover directory filtering, no client-supplied tenant, and administrator-only menu/route access.
 - The normal PR CI checks compile/test .NET and Angular; database and production readiness are separate gates.
 

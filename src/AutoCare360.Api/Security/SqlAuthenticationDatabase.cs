@@ -9,7 +9,7 @@ internal sealed class SqlAuthenticationDatabase : DbConnectionInterceptor
 {
     private readonly string databaseName;
 
-    internal SqlAuthenticationDatabase(string? connection, bool operationalEnabled, bool angularEnabled, bool serviceRequestValidation = false)
+    internal SqlAuthenticationDatabase(string? connection, bool operationalEnabled, bool angularEnabled, bool serviceRequestValidation = false, bool tenantIsolationRerun = false)
     {
         databaseName = angularEnabled ? "AutoCare360_AC004E_Integration" :
             operationalEnabled ? "AutoCare360_AC004D_Integration" : "AutoCare360_AC004C_Integration";
@@ -18,7 +18,12 @@ internal sealed class SqlAuthenticationDatabase : DbConnectionInterceptor
         try { source = new SqlConnectionStringBuilder(connection); }
         catch (ArgumentException) { throw InvalidConfiguration(); }
 
-        if (serviceRequestValidation && operationalEnabled && !angularEnabled)
+        if (tenantIsolationRerun)
+        {
+            if (!operationalEnabled || angularEnabled || serviceRequestValidation) throw InvalidConfiguration();
+            databaseName = "AutoCare360_AC004D_Rerun_Integration";
+        }
+        else if (serviceRequestValidation && operationalEnabled && !angularEnabled)
             databaseName = IsHistoryValidationCatalog(source.InitialCatalog) || IsDeliveryValidationCatalog(source.InitialCatalog) || IsBillingValidationCatalog(source.InitialCatalog) || IsWorkValidationCatalog(source.InitialCatalog) || IsRepairOrderValidationCatalog(source.InitialCatalog) || IsEstimateValidationCatalog(source.InitialCatalog) || IsClaimsValidationCatalog(source.InitialCatalog) || IsInventoryValidationCatalog(source.InitialCatalog)
                 ? source.InitialCatalog : "AutoCare360_AC005B_Integration";
         else if (angularEnabled && IsSecurityValidationCatalog(source.InitialCatalog))

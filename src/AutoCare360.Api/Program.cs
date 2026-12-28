@@ -35,7 +35,9 @@ var angularEnabled = localRequested || operationalEnabled && builder.Configurati
 if (localRequested) builder.Configuration["AuthenticationTesting:Port"] = "55643";
 var localDatabase = localRequested ? new LocalDevelopmentDatabase(builder.Configuration.GetConnectionString("AutoCare360")) : null;
 var authDatabase = authEnabled && !localRequested
-    ? new SqlAuthenticationDatabase(builder.Configuration.GetConnectionString("AuthenticationTesting"), operationalEnabled, angularEnabled, builder.Environment.IsEnvironment("Test") && builder.Configuration.GetValue("AuthenticationTesting:ServiceRequestValidation", false))
+    ? new SqlAuthenticationDatabase(builder.Configuration.GetConnectionString("AuthenticationTesting"), operationalEnabled, angularEnabled,
+        builder.Environment.IsEnvironment("Test") && builder.Configuration.GetValue("AuthenticationTesting:ServiceRequestValidation", false),
+        builder.Environment.IsEnvironment("Test") && builder.Configuration.GetValue("AuthenticationTesting:TenantIsolationRerun", false))
     : null;
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentTenant, SessionTenant>();
