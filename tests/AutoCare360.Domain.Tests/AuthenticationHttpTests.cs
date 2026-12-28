@@ -702,6 +702,138 @@ public sealed class AuthenticationHttpTests
             Task.FromResult(new EmployeeDirectoryPage([], query.PageNumber, query.PageSize, 0));
     }
 
+    [Fact]
+    public async Task PlatformEndpointsDenyEmployeesAndForgedPlatformClaims()
+    {
+        using var host = new Host(operational: true, role: RoleCatalog.Administrator);
+        using var browser = host.Browser();
+        using var anonymous = await browser.GetRawAsync("/api/v1/platform/garages");
+        await AssertProblem(anonymous, HttpStatusCode.Unauthorized);
+        await browser.LoginAsync(host);
+        using var denied = await browser.GetRawAsync("/api/v1/platform/garages?role=super-admin");
+        await AssertProblem(denied, HttpStatusCode.Forbidden);
+        using var forged = new HttpRequestMessage(HttpMethod.Get, "/api/v1/platform/garages/" + Guid.NewGuid());
+        forged.Headers.Add("X-Test-Platform", "assigned");
+        using var client = host.CreateDefaultClient(new Uri("https://localhost"));
+        forged.Headers.Add("Cookie", AuthCookie + "=" + browser[AuthCookie]);
+        using var response = await client.SendAsync(forged);
+        await AssertProblem(response, HttpStatusCode.Forbidden);
+        Assert.Throws<ArgumentException>(() => RoleCatalog.RequireKnown("super-admin"));
+        Assert.False(RoleCatalog.Grants(RoleCatalog.Administrator, "platform.garages.read"));
+    }
+
+    [Fact]
+    public async Task RealPlatformPolicyDeniesAuthenticatedPrincipalWithForgedClaims()
+    {
+        using var host = new Host(operational: true, forgedPlatform: true);
+        using var client = host.CreateDefaultClient(new Uri("https://localhost"));
+        client.DefaultRequestHeaders.Add("X-Test-Platform", "assigned");
+        // A 403 rather than a 401 confirms that the test handler authenticated the principal.
+        using var list = await client.GetAsync("/api/v1/platform/garages");
+        await AssertProblem(list, HttpStatusCode.Forbidden);
+        using var detail = await client.GetAsync("/api/v1/platform/garages/" + Guid.NewGuid());
+        await AssertProblem(detail, HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task AuthorizedSyntheticPlatformIdentityCannotCreateGarages()
+    {
+        using var host = new Host(operational: true, syntheticPlatform: true, forgedPlatform: true);
+        using var client = host.CreateDefaultClient(new Uri("https://localhost"));
+        client.DefaultRequestHeaders.Add("X-Test-Platform", "assigned");
+        using var read = await client.GetAsync("/api/v1/platform/garages");
+        Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+        var routes = host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(endpoint => endpoint.RoutePattern.RawText == "api/v1/platform/garages").ToArray();
+        var route = Assert.Single(routes);
+        Assert.Equal(new[] { "GET" }, route.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods);
+        using var create = await client.PostAsync("/api/v1/platform/garages", JsonContent.Create(new { name = "x" }));
+        await AssertProblem(create, HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task SyntheticPlatformBoundaryExposesOnlyGarageMetadata()
+    {
+        using var host = new Host(operational: true, syntheticPlatform: true);
+        using var client = host.CreateDefaultClient(new Uri("https://localhost"));
+        using var denied = await client.GetAsync("/api/v1/platform/garages");
+        Assert.NotEqual(HttpStatusCode.OK, denied.StatusCode);
+        client.DefaultRequestHeaders.Add("X-Test-Platform", "assigned");
+        using var list = await client.GetAsync("/api/v1/platform/garages");
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        var page = await list.Content.ReadFromJsonAsync<PlatformGaragePage>();
+        Assert.Equal(2, page!.TotalCount);
+        Assert.Equal(2, page.Items.Count);
+        using var listJson = System.Text.Json.JsonDocument.Parse(await list.Content.ReadAsStringAsync());
+        Assert.Equal(new[] { "items", "pageNumber", "pageSize", "totalCount" }, listJson.RootElement.EnumerateObject().Select(p => p.Name).Order().ToArray());
+        Assert.Equal(new[] { "code", "id", "isActive", "name" }, listJson.RootElement.GetProperty("items")[0].EnumerateObject().Select(p => p.Name).Order().ToArray());
+        using var detail = await client.GetAsync("/api/v1/platform/garages/" + PlatformDirectoryStub.North);
+        var body = await detail.Content.ReadAsStringAsync();
+        Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
+        var garage = System.Text.Json.JsonSerializer.Deserialize<PlatformGarageDetail>(body, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+        Assert.Equal("NORTH", garage!.Code);
+        Assert.Equal(2, garage.Workshops.Items.Count);
+        Assert.Equal("NORTH-WORKSHOP", garage.Workshops.Items[0].Code);
+        Assert.Equal(2, garage.Workshops.TotalCount);
+        Assert.Equal(1, garage.Workshops.PageNumber);
+        Assert.Equal(20, garage.Workshops.PageSize);
+        using var next = await client.GetAsync("/api/v1/platform/garages/" + PlatformDirectoryStub.North + "?pageNumber=2&pageSize=1");
+        var nextPage = await next.Content.ReadFromJsonAsync<PlatformGarageDetail>();
+        Assert.Equal(HttpStatusCode.OK, next.StatusCode);
+        Assert.Equal("NORTH-WORKSHOP-2", Assert.Single(nextPage!.Workshops.Items).Code);
+        Assert.Equal(2, nextPage.Workshops.TotalCount);
+        using var json = System.Text.Json.JsonDocument.Parse(body);
+        Assert.Equal(new[] { "code", "id", "isActive", "name", "workshops" }, json.RootElement.EnumerateObject().Select(p => p.Name).Order().ToArray());
+        Assert.Equal(new[] { "items", "pageNumber", "pageSize", "totalCount" }, json.RootElement.GetProperty("workshops").EnumerateObject().Select(p => p.Name).Order().ToArray());
+        Assert.Equal(new[] { "code", "id", "name" }, json.RootElement.GetProperty("workshops").GetProperty("items")[0].EnumerateObject().Select(p => p.Name).Order().ToArray());
+        Assert.DoesNotContain("SOUTH-WORKSHOP", body);
+        Assert.DoesNotContain("employee", body, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("customer", body, StringComparison.OrdinalIgnoreCase);
+        using var missing = await client.GetAsync("/api/v1/platform/garages/" + Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        using var invalid = await client.GetAsync("/api/v1/platform/garages?pageSize=101");
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        foreach (var query in new[] { "?pageNumber=0", "?pageNumber=1000001", "?pageSize=101", "?pageSize=bad", "?pageNumber=2147483648" })
+        {
+            using var invalidDetail = await client.GetAsync("/api/v1/platform/garages/" + PlatformDirectoryStub.North + query);
+            Assert.Equal(HttpStatusCode.BadRequest, invalidDetail.StatusCode);
+        }
+        using var operational = await client.GetAsync("/api/v1/garage-administration/garage");
+        Assert.Equal(HttpStatusCode.Unauthorized, operational.StatusCode);
+        using var create = await client.PostAsync("/api/v1/platform/garages", JsonContent.Create(new { name = "x" }));
+        await AssertProblem(create, HttpStatusCode.Unauthorized);
+    }
+
+    private sealed class PlatformDirectoryStub : IPlatformGarageDirectory
+    {
+        public static readonly Guid North = Guid.NewGuid();
+        public static readonly Guid South = Guid.NewGuid();
+        public Task<PlatformGaragePage> ListAsync(int pageNumber, int pageSize, CancellationToken ct) =>
+            Task.FromResult(new PlatformGaragePage([new(North, "NORTH", "North", true), new(South, "SOUTH", "South", false)], pageNumber, pageSize, 2));
+        public Task<PlatformGarageDetail?> FindAsync(Guid id, int pageNumber, int pageSize, CancellationToken ct)
+        {
+            PlatformWorkshopSummary[] workshops = id == North
+                ? [new(Guid.NewGuid(), "NORTH-WORKSHOP", "North workshop"), new(Guid.NewGuid(), "NORTH-WORKSHOP-2", "North workshop 2")]
+                : [new(Guid.NewGuid(), "SOUTH-WORKSHOP", "South workshop")];
+            return Task.FromResult<PlatformGarageDetail?>(id != North && id != South ? null :
+                new(id, id == North ? "NORTH" : "SOUTH", id == North ? "North" : "South", id == North,
+                    new(workshops.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToArray(), pageNumber, pageSize, workshops.Length)));
+        }
+    }
+
+    // This handler and the policy override below exist only in the test assembly.
+    private sealed class SyntheticPlatformHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
+        : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    {
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+        {
+            if (Request.Headers["X-Test-Platform"] != "assigned") return Task.FromResult(AuthenticateResult.NoResult());
+            var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "synthetic-platform-operator"),
+                new Claim("platform.garages.read", "true"), new Claim(ClaimTypes.Role, "super-admin")], Scheme.Name);
+            return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name)));
+        }
+    }
+
     private sealed class Host : WebApplicationFactory<Program>
     {
         private readonly string environment;
@@ -712,6 +844,8 @@ public sealed class AuthenticationHttpTests
         private readonly bool operational;
         private readonly IServiceHistoryReader? history;
         private readonly bool garageDirectory;
+        private readonly bool syntheticPlatform;
+        private readonly bool forgedPlatform;
         private readonly bool tenantIsolationRerun;
         private readonly string root = Directory.CreateTempSubdirectory("autocare360-auth-tests-").FullName;
         public string Password { get; } = Guid.NewGuid().ToString("N");
@@ -721,7 +855,7 @@ public sealed class AuthenticationHttpTests
         public CapturingLogger Logs { get; } = new();
         public TestStorage Data { get; }
 
-        public Host(string environment = "Test", bool enabled = true, int sourceLimit = 1000, int globalLimit = 1000, string? database = null, bool operational = false, string role = "service-advisor", IServiceHistoryReader? history = null, bool garageDirectory = false, bool tenantIsolationRerun = false)
+        public Host(string environment = "Test", bool enabled = true, int sourceLimit = 1000, int globalLimit = 1000, string? database = null, bool operational = false, string role = "service-advisor", IServiceHistoryReader? history = null, bool garageDirectory = false, bool syntheticPlatform = false, bool forgedPlatform = false, bool tenantIsolationRerun = false)
         {
             this.environment = environment;
             this.enabled = enabled;
@@ -732,6 +866,8 @@ public sealed class AuthenticationHttpTests
             Data = new TestStorage(Clock, Password, role);
             this.history = history;
             this.garageDirectory = garageDirectory;
+            this.syntheticPlatform = syntheticPlatform;
+            this.forgedPlatform = forgedPlatform;
             this.tenantIsolationRerun = tenantIsolationRerun;
             File.WriteAllText(Path.Combine(root, "blocklist.txt"), Blocked);
         }
@@ -765,6 +901,16 @@ public sealed class AuthenticationHttpTests
                 if (history is not null) services.AddSingleton(history);
                 if (garageDirectory) services.AddScoped<IGarageAdministrationReader>(sp =>
                     new DirectoryStub(sp.GetRequiredService<AutoCare360.Application.Tenancy.ICurrentTenant>()));
+                if (syntheticPlatform)
+                {
+                    services.AddSingleton<IPlatformGarageDirectory, PlatformDirectoryStub>();
+                    services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, SyntheticPlatformHandler>("SyntheticPlatform", _ => { });
+                    services.PostConfigure<AuthorizationOptions>(options => options.AddPolicy("platform.garages.read", policy =>
+                        policy.AddAuthenticationSchemes("SyntheticPlatform").RequireAuthenticatedUser()));
+                }
+                if (forgedPlatform)
+                    services.PostConfigure<AuthenticationOptions>(options =>
+                        options.Schemes.Single(s => s.Name == "EmployeeSession").HandlerType = typeof(SyntheticPlatformHandler));
             });
         }
 
