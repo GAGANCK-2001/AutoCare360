@@ -73,6 +73,7 @@ builder.Services.AddSingleton<IEstimatePricingPolicies, ConfigurationEstimatePri
 builder.Services.AddScoped<ICurrentActor, SessionActor>();
 
 builder.Services.AddScoped<IAccountStore, AccountStore>();
+builder.Services.AddScoped<IGarageAdministrationReader, GarageAdministrationReader>();
 builder.Services.AddSingleton<IAccountPasswords, FrameworkAccountPasswords>();
 builder.Services.AddSingleton<IChallengeSecrets, ChallengeSecrets>();
 builder.Services.AddSingleton(TimeProvider.System);

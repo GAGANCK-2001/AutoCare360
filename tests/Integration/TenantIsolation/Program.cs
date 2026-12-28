@@ -54,7 +54,7 @@ try
     var technician = Employee(north, "tech", "technician");
     await using (var db = new AutoCare360DbContext(options))
     {
-        db.AddRange(north, south, adminA.Account, adminB.Account, advisor.Account, technician.Account);
+        db.AddRange(north, south, new Workshop(north.Id, "NORTH", "North Workshop"), new Workshop(south.Id, "SOUTH", "South Workshop"), adminA.Account, adminB.Account, advisor.Account, technician.Account);
         await db.SaveChangesAsync();
     }
     var mappedCustomer = Guid.NewGuid();
@@ -148,6 +148,19 @@ try
     await Expect(await a.Raw(customers + "/" + unmappedCustomer), 404);
     await Expect(await a.Raw(vehicles + "/" + unmappedVehicle), 404);
     await Expect(await b.Raw(customers + "/" + mappedCustomer), 404);
+
+    phase = "garage administration read isolation";
+    const string garageAdministration = "/api/v1/garage-administration";
+    await Expect(await anonymous.Raw(garageAdministration + "/garage"), 401);
+    await Expect(await t.Raw(garageAdministration + "/employees"), 403);
+    await Expect(await s.Raw(garageAdministration + "/garage"), 403);
+    await GarageScope(a, north.Id, "NORTH", south.Id);
+    await GarageScope(b, south.Id, "SOUTH", north.Id);
+    await EmployeeScope(a, [adminA.Account.Id, advisor.Account.Id, technician.Account.Id], south.Id);
+    await EmployeeScope(b, [adminB.Account.Id], north.Id);
+    await Page(a, garageAdministration + "/employees?search=advisor&state=Active&pageSize=1", advisor.Account.Id, 1);
+    await Page(b, garageAdministration + "/employees?search=advisor", null, 0);
+    await Expect(await a.Raw(garageAdministration + "/employees?pageSize=101"), 400);
 
     phase = "two-tenant CRUD";
     var ownA = await Id(await a.OperateAsync(HttpMethod.Post, customers, Customer("shared@example.test")));
@@ -289,6 +302,32 @@ static async Task PageResponse(HttpResponseMessage response, Guid? id, int count
     if (id.HasValue) Ensure(items.GetArrayLength() == 1 && items[0].GetProperty("id").GetGuid() == id,"only expected tenant record was returned");
     else if (requireEmpty) Ensure(items.GetArrayLength() == 0,"no matching records in scope");
 }
+static async Task GarageScope(Browser browser, Guid expectedTenant, string workshopCode, Guid foreignTenant)
+{
+    using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/garage-administration/garage?tenantId=" + foreignTenant);
+    request.Headers.Add("X-Tenant-Id", foreignTenant.ToString());
+    using var response = await browser.Send(request);
+    await Expect(response, 200);
+    using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+    Ensure(doc.RootElement.GetProperty("id").GetGuid() == expectedTenant, "only authenticated tenant is visible");
+    var workshops = doc.RootElement.GetProperty("workshops");
+    Ensure(workshops.GetArrayLength() == 1 && workshops[0].GetProperty("code").GetString() == workshopCode, "workshops are isolated");
+}
+
+static async Task EmployeeScope(Browser browser, Guid[] expectedIds, Guid foreignTenant)
+{
+    using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/garage-administration/employees?tenantId=" + foreignTenant);
+    request.Headers.Add("X-Tenant-Id", foreignTenant.ToString());
+    using var response = await browser.Send(request);
+    await Expect(response, 200);
+    using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+    var items = doc.RootElement.GetProperty("items").EnumerateArray().ToArray();
+    Ensure(doc.RootElement.GetProperty("totalCount").GetInt32() == expectedIds.Length, "employee count is isolated");
+    Ensure(items.Select(e => e.GetProperty("id").GetGuid()).ToHashSet().SetEquals(expectedIds), "employees are isolated");
+    Ensure(items.All(e => !e.TryGetProperty("passwordHash", out _) && !e.TryGetProperty("rowVersion", out _) &&
+        !e.TryGetProperty("securityVersion", out _)), "credential and security data are not disclosed");
+}
+
 static async Task<Guid> Id(HttpResponseMessage response)
 {
     await Expect(response,201);

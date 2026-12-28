@@ -3,8 +3,8 @@ import type { Employee } from '../src/app/auth/auth.service';
 
 const authPrefix = '/api/v1/auth/';
 const all = ['workspace.read', 'account.self', 'customers.read', 'customers.write', 'customers.delete',
-  'vehicles.read', 'vehicles.write', 'vehicles.delete'];
-const readerWriter = all.filter(permission => !permission.endsWith('.delete'));
+  'vehicles.read', 'vehicles.write', 'vehicles.delete', 'users.read'];
+const readerWriter = all.filter(permission => !permission.endsWith('.delete') && permission !== 'users.read');
 export const syntheticEmployee: Employee = {
   userId: 'employee-north', tenantId: 'tenant-north', displayName: 'Synthetic North',
   tenantCode: 'NORTH', roles: ['administrator'], permissions: all,

@@ -7,6 +7,7 @@ import { Component, computed, inject } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { InventoryWorkspaceComponent } from '../inventory/inventory-workspace.component';
 import { ClaimsWorkspaceComponent } from '../claims/claims-workspace.component';
+import { GarageAdministrationComponent } from '../garage-administration/garage-administration.component';
 import { AccountComponent } from '../auth/account.component';
 import { AuthService } from '../auth/auth.service';
 import { CustomersComponent } from '../customers/customers.component';
@@ -29,12 +30,13 @@ const modules = [
   { label: 'Vehicle delivery', path: '/vehicle-deliveries', permission: 'vehicle-delivery.read' },
   { label: 'Service history', path: '/service-history', permission: 'service-history.read' },
   { label: 'Billing', path: '/billing', permission: 'billing.read' },
+  { label: 'Garage administration', path: '/garage-administration', permission: 'users.read' },
   { label: 'Account', path: '/account', permission: 'account.self' },
 ];
 
 @Component({
   selector: 'app-dashboard',
-  imports: [DashboardOverviewComponent, HistoryWorkspaceComponent, DeliveryWorkspaceComponent, BillingWorkspaceComponent, WorkWorkspaceComponent, DatePipe, RouterLink, InventoryWorkspaceComponent, ClaimsWorkspaceComponent, AccountComponent, CustomersComponent, VehiclesComponent, ServiceRequestsComponent, RepairOrdersComponent, EstimateWorkspaceComponent],
+  imports: [GarageAdministrationComponent, DashboardOverviewComponent, HistoryWorkspaceComponent, DeliveryWorkspaceComponent, BillingWorkspaceComponent, WorkWorkspaceComponent, DatePipe, RouterLink, InventoryWorkspaceComponent, ClaimsWorkspaceComponent, AccountComponent, CustomersComponent, VehiclesComponent, ServiceRequestsComponent, RepairOrdersComponent, EstimateWorkspaceComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
 })
