@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using AutoCare360.Domain.Users;
 using AutoCare360.Infrastructure.Persistence;
+using AutoCare360.Infrastructure.Persistence.Repositories;
 using AutoCare360.Infrastructure.Security;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -136,6 +137,27 @@ try
         db.AddRange(new Workshop(north.Id, "NORTH", "North Workshop"), new Workshop(north.Id, "NORTH-2", "North Workshop 2"), new Workshop(south.Id, "SOUTH", "South Workshop"), adminA.Account, adminB.Account, advisor.Account, technician.Account);
         await db.SaveChangesAsync();
     }
+    phase = "platform garage metadata isolation";
+    var platformDirectory = new PlatformGarageDirectory(new DirectoryContextFactory(options));
+    var platformPage = await platformDirectory.ListAsync(1, 10, CancellationToken.None);
+    Ensure(platformPage.TotalCount == 2 && platformPage.Items.Any(x => x.Id == north.Id) &&
+        platformPage.Items.Any(x => x.Id == south.Id), "platform list includes both synthetic garages");
+    var firstGarage = await platformDirectory.ListAsync(1, 1, CancellationToken.None);
+    var secondGarage = await platformDirectory.ListAsync(2, 1, CancellationToken.None);
+    var pastGarages = await platformDirectory.ListAsync(3, 1, CancellationToken.None);
+    Ensure(firstGarage.TotalCount == 2 && firstGarage.Items.Count == 1 && firstGarage.Items[0].Id == north.Id &&
+        secondGarage.TotalCount == 2 && secondGarage.Items.Count == 1 && secondGarage.Items[0].Id == south.Id &&
+        pastGarages.TotalCount == 2 && pastGarages.Items.Count == 0, "platform garage pages are ordered and counted");
+    var northDetail = await platformDirectory.FindAsync(north.Id, 1, 1, CancellationToken.None);
+    var northNext = await platformDirectory.FindAsync(north.Id, 2, 1, CancellationToken.None);
+    var northPastEnd = await platformDirectory.FindAsync(north.Id, 3, 1, CancellationToken.None);
+    var southDetail = await platformDirectory.FindAsync(south.Id, 1, 10, CancellationToken.None);
+    Ensure(northDetail?.Workshops.TotalCount == 2 && northDetail.Workshops.Items.Count == 1 && northDetail.Workshops.Items[0].Code == "NORTH", "north first workshop page is scoped and counted");
+    Ensure(northNext?.Workshops.TotalCount == 2 && northNext.Workshops.Items.Count == 1 && northNext.Workshops.Items[0].Code == "NORTH-2", "north second workshop page is ordered and scoped");
+    Ensure(northPastEnd?.Workshops.TotalCount == 2 && northPastEnd.Workshops.Items.Count == 0, "north page past end retains count");
+    Ensure(southDetail?.Workshops.TotalCount == 1 && southDetail.Workshops.Items.Count == 1 && southDetail.Workshops.Items[0].Code == "SOUTH", "south platform detail only includes south workshops");
+    Ensure(await platformDirectory.FindAsync(Guid.NewGuid(), 1, 10, CancellationToken.None) is null, "unknown platform garage not found");
+
     phase = "HTTPS isolation and policies";
     await using var cert = new TestCertificate();
     var root = Directory.CreateTempSubdirectory("ac004d-validation-").FullName;
@@ -166,6 +188,9 @@ try
 
     phase = "garage administration read isolation";
     const string garageAdministration = "/api/v1/garage-administration";
+    await Expect(await anonymous.Raw("/api/v1/platform/garages"), 401);
+    await Expect(await a.Raw("/api/v1/platform/garages"), 403);
+    await Expect(await b.Raw("/api/v1/platform/garages/" + north.Id), 403);
     await Expect(await anonymous.Raw(garageAdministration + "/garage"), 401);
     await Expect(await t.Raw(garageAdministration + "/employees"), 403);
     await Expect(await s.Raw(garageAdministration + "/garage"), 403);
@@ -375,6 +400,10 @@ static async Task RejectSqlAsync(Func<Task<int>> command,int number)
 }
 
 sealed class CheckFailure(string message) : Exception(message);
+sealed class DirectoryContextFactory(DbContextOptions<AutoCare360DbContext> options) : IDbContextFactory<AutoCare360DbContext>
+{
+    public AutoCare360DbContext CreateDbContext() => new(options);
+}
 sealed class SqlGuard(string catalog) : DbConnectionInterceptor
 {
     internal static async Task VerifyAsync(DbConnection connection,string catalog,CancellationToken ct = default)

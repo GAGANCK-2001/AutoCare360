@@ -29,6 +29,11 @@ internal static class OperationalAuthorization
 {
     internal static void AddPolicies(AuthorizationOptions options)
     {
+        // Provider selection and verified platform assignment are not implemented. Deny all,
+        // including garage administrators and principals containing self-asserted claims.
+        options.AddPolicy("platform.garages.read", policy => policy
+            .AddAuthenticationSchemes(AuthenticationSetup.SessionScheme)
+            .RequireAuthenticatedUser().RequireAssertion(_ => false));
         options.FallbackPolicy = new AuthorizationPolicyBuilder(AuthenticationSetup.SessionScheme)
             .RequireAssertion(context => context.Resource is HttpContext http && http.GetEndpoint() is null).Build();
 
