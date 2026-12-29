@@ -36,6 +36,88 @@ public sealed class LocalPlatformOpenIdTests
     private const string PlatformCookie = "__Host-AutoCare360-Platform";
 
     [Fact]
+    public async Task KeycloakIdentitySignsInButRealPolicyStillDeniesPlatformAccess()
+    {
+        using var host = new Host(keycloak: true);
+        using var client = host.Browser();
+        Assert.Equal(HttpStatusCode.Redirect, (await SignIn(client, host.Provider)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/auth/platform/session")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/platform/garages")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/auth/me")).StatusCode);
+        using var employee = host.Browser();
+        employee.DefaultRequestHeaders.Add("X-Synthetic-Employee", "yes");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await employee.GetAsync("/api/v1/auth/platform/session")).StatusCode);
+        var csrf = await client.GetAsync("/api/v1/auth/csrf");
+        var xsrf = Assert.Single(csrf.Headers.GetValues("Set-Cookie"), x => x.StartsWith("XSRF-TOKEN="))
+            .Split(';')[0].Split('=', 2)[1];
+        using var logout = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/platform/logout");
+        logout.Headers.Add("X-XSRF-TOKEN", Uri.UnescapeDataString(xsrf));
+        Assert.Equal(HttpStatusCode.NoContent, (await client.SendAsync(logout)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/auth/platform/session")).StatusCode);
+        Assert.DoesNotContain(host.Logs.Messages, message => message.Contains("synthetic-secret", StringComparison.Ordinal) ||
+            message.Contains(ObjectId, StringComparison.Ordinal) || message.Contains(host.Provider.IdToken, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("issuer")]
+    [InlineData("audience")]
+    [InlineData("expired")]
+    [InlineData("signature")]
+    [InlineData("nonce")]
+    [InlineData("missing-sub")]
+    [InlineData("bad-sub")]
+    [InlineData("duplicate-sub")]
+    public async Task InvalidKeycloakResponsesAreDenied(string failure)
+    {
+        using var host = new Host(keycloak: true);
+        host.Provider.Failure = failure;
+        using var client = host.Browser();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await SignIn(client, host.Provider)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/auth/platform/session")).StatusCode);
+    }
+
+    [Fact]
+    public async Task KeycloakSyntheticAssignmentIsSeparateFromTheRealPolicy()
+    {
+        using var host = new Host(syntheticAuthorization: true, keycloak: true);
+        using var client = host.Browser();
+        Assert.Equal(HttpStatusCode.Redirect, (await SignIn(client, host.Provider)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/v1/platform/garages")).StatusCode);
+        host.Assigned = true;
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/platform/garages")).StatusCode);
+        host.Assigned = false;
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/v1/platform/garages")).StatusCode);
+    }
+
+    [Fact]
+    public async Task KeycloakRejectsUntrustedDiscoveryEndpointsAndRedirects()
+    {
+        using var host = new Host(keycloak: true);
+        host.Provider.BadAuthorizationEndpoint = true;
+        using var browser = host.Browser();
+        var start = await browser.GetAsync("/api/v1/auth/platform/sign-in");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, start.StatusCode);
+        Assert.Null(start.Headers.Location);
+        using var handler = new LocalKeycloakBackchannel();
+        var sockets = Assert.IsType<SocketsHttpHandler>(handler.InnerHandler);
+        Assert.False(sockets.AllowAutoRedirect);
+        Assert.False(sockets.UseProxy);
+        Assert.NotNull(sockets.ConnectCallback);
+        Assert.Null(sockets.SslOptions.RemoteCertificateValidationCallback);
+        using var backchannel = new HttpClient(handler, disposeHandler: false);
+        foreach (var url in new[] { "http://localhost:8443/realms/autocare360/protocol/openid-connect/token",
+            "https://example.test:8443/realms/autocare360/protocol/openid-connect/token",
+            "https://localhost.evil.test:8443/realms/autocare360/protocol/openid-connect/token",
+            "https://user@localhost:8443/realms/autocare360/protocol/openid-connect/token",
+            "https://localhost:8444/realms/autocare360/protocol/openid-connect/token",
+            "https://localhost:8443/elsewhere", "https://localhost:8443/realms/autocare360/protocol/openid-connect/token?extra=1" })
+            await Assert.ThrowsAsync<HttpRequestException>(() => backchannel.GetAsync(url));
+        Assert.True(LocalKeycloakBackchannel.IsAllowed(new Uri(PlatformAuthentication.KeycloakIssuer + "/.well-known/openid-configuration")));
+        Assert.True(LocalKeycloakBackchannel.IsAllowed(new Uri(PlatformAuthentication.KeycloakIssuer + "/protocol/openid-connect/certs")));
+        Assert.True(LocalKeycloakBackchannel.IsAllowed(new Uri(PlatformAuthentication.KeycloakIssuer + "/protocol/openid-connect/token")));
+    }
+
+    [Fact]
     public async Task SignInCallbackSessionLogoutAndReplayUseOnlyThePlatformScheme()
     {
         using var host = new Host();
@@ -145,6 +227,32 @@ public sealed class LocalPlatformOpenIdTests
     {
         using var host = new Host(local: false);
         Assert.Throws<InvalidOperationException>(() => host.Browser());
+        using var keycloak = new Host(local: false, keycloak: true);
+        Assert.Throws<InvalidOperationException>(() => keycloak.Browser());
+    }
+
+    [Fact]
+    public void KeycloakRejectsUnknownProviderAndClientConfiguration()
+    {
+        using var wrongClient = new Host(keycloak: true, clientOverride: "other-client");
+        Assert.Throws<InvalidOperationException>(() => wrongClient.Browser());
+        using var unknownProvider = new Host(keycloak: true, providerOverride: "unknown");
+        Assert.Throws<InvalidOperationException>(() => unknownProvider.Browser());
+    }
+
+    [Fact]
+    public void KeycloakRuntimeOptionsKeepFixedIssuerHttpsAndClient()
+    {
+        using var host = new Host(keycloak: true, useSyntheticMetadata: false);
+        var options = host.Services.GetRequiredService<IOptionsMonitor<OpenIdConnectOptions>>().Get("LocalPlatformOidc");
+        Assert.Equal(PlatformAuthentication.KeycloakIssuer, options.Authority);
+        Assert.Equal(PlatformAuthentication.KeycloakIssuer, options.TokenValidationParameters.ValidIssuer);
+        Assert.Equal(PlatformAuthentication.KeycloakClientId, options.ClientId);
+        Assert.Equal(PlatformAuthentication.KeycloakClientId, options.TokenValidationParameters.ValidAudience);
+        Assert.True(options.RequireHttpsMetadata);
+        Assert.True(options.UsePkce);
+        Assert.False(options.SaveTokens);
+        Assert.Equal(PushedAuthorizationBehavior.Disable, options.PushedAuthorizationBehavior);
     }
 
     [Fact]
@@ -199,14 +307,24 @@ public sealed class LocalPlatformOpenIdTests
         private readonly bool syntheticAuthorization;
         private readonly bool local;
         private readonly bool remote;
-        public Provider Provider { get; } = new();
+        private readonly bool keycloak;
+        private readonly string? clientOverride;
+        private readonly string? providerOverride;
+        private readonly bool useSyntheticMetadata;
+        public Provider Provider { get; }
         public CaptureLogs Logs { get; } = new();
         public bool Assigned { get; set; }
-        public Host(bool syntheticAuthorization = false, bool local = true, bool remote = false)
+        public Host(bool syntheticAuthorization = false, bool local = true, bool remote = false, bool keycloak = false,
+            string? clientOverride = null, string? providerOverride = null, bool useSyntheticMetadata = true)
         {
             this.syntheticAuthorization = syntheticAuthorization;
             this.local = local;
             this.remote = remote;
+            this.keycloak = keycloak;
+            this.clientOverride = clientOverride;
+            this.providerOverride = providerOverride;
+            this.useSyntheticMetadata = useSyntheticMetadata;
+            Provider = new Provider(keycloak);
             File.WriteAllText(Path.Combine(root, "blocklist.txt"), "synthetic-blocked-value");
         }
         public HttpClient Browser() => CreateClient(new WebApplicationFactoryClientOptions
@@ -222,7 +340,9 @@ public sealed class LocalPlatformOpenIdTests
                 ["AuthenticationTesting:PasswordBlocklist"] = Path.Combine(root, "blocklist.txt"),
                 ["ConnectionStrings:AutoCare360"] = @"Server=localhost\SQLEXPRESS;Database=AutoCare360;Integrated Security=true",
                 ["PlatformIdentity:LocalSignInEnabled"] = "true", ["PlatformIdentity:TenantId"] = Tenant,
-                ["PlatformIdentity:ClientId"] = Client, ["PlatformIdentity:ClientSecret"] = "synthetic-secret"
+                ["PlatformIdentity:Provider"] = providerOverride ?? (keycloak ? "Keycloak" : "Entra"),
+                ["PlatformIdentity:ClientId"] = clientOverride ?? (keycloak ? PlatformAuthentication.KeycloakClientId : Client),
+                ["PlatformIdentity:ClientSecret"] = "synthetic-secret"
             }) builder.UseSetting(key, value);
             builder.ConfigureTestServices(services =>
             {
@@ -230,14 +350,15 @@ public sealed class LocalPlatformOpenIdTests
                 services.AddSingleton<IStartupFilter>(new Loopback(remote));
                 services.PostConfigure<OpenIdConnectOptions>("LocalPlatformOidc", options =>
                 {
+                    if (!useSyntheticMetadata) return;
                     options.Authority = null;
                     options.Configuration = new OpenIdConnectConfiguration
                     {
-                        Issuer = Issuer, AuthorizationEndpoint = "https://identity.example.test/authorize",
+                        Issuer = Provider.ExpectedIssuer, AuthorizationEndpoint = Provider.AuthorizationEndpoint,
                         TokenEndpoint = "https://identity.example.test/token", SigningKeys = { Provider.Key }
                     };
                     options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(options.Configuration);
-                    options.TokenValidationParameters.ValidIssuer = Issuer;
+                    options.TokenValidationParameters.ValidIssuer = Provider.ExpectedIssuer;
                     options.Backchannel = new HttpClient(Provider, disposeHandler: false);
                     options.PushedAuthorizationBehavior = PushedAuthorizationBehavior.Disable;
                 });
@@ -248,7 +369,9 @@ public sealed class LocalPlatformOpenIdTests
                     services.AddSingleton<IPlatformGarageDirectory, EmptyDirectory>();
                     services.PostConfigure<AuthorizationOptions>(options => options.AddPolicy("platform.garages.read", policy =>
                         policy.AddAuthenticationSchemes("LocalPlatformSession").RequireAuthenticatedUser()
-                            .RequireAssertion(c => Assigned && c.User.FindFirstValue("tid") == Tenant && c.User.FindFirstValue("oid") == ObjectId)));
+                            .RequireAssertion(c => Assigned && (keycloak
+                                ? c.User.FindFirstValue("platform-provider-issuer") == PlatformAuthentication.KeycloakIssuer && c.User.FindFirstValue("sub") == ObjectId
+                                : c.User.FindFirstValue("tid") == Tenant && c.User.FindFirstValue("oid") == ObjectId))));
                 }
             });
         }
@@ -290,10 +413,14 @@ public sealed class LocalPlatformOpenIdTests
         public Task<PlatformGarageDetail?> FindAsync(Guid garageId, int pageNumber, int pageSize, CancellationToken ct) => Task.FromResult<PlatformGarageDetail?>(null);
     }
 
-    private sealed class Provider : HttpMessageHandler
+    private sealed class Provider(bool keycloak) : HttpMessageHandler
     {
         private readonly RSA rsa = RSA.Create(2048);
         public RsaSecurityKey Key => new(rsa) { KeyId = "synthetic-test-key" };
+        public string ExpectedIssuer => keycloak ? PlatformAuthentication.KeycloakIssuer : Issuer;
+        public bool BadAuthorizationEndpoint { get; set; }
+        public string AuthorizationEndpoint => BadAuthorizationEndpoint ? "https://untrusted.example/authorize" :
+            keycloak ? PlatformAuthentication.KeycloakIssuer + "/protocol/openid-connect/auth" : "https://identity.example.test/authorize";
         public string Nonce { get; set; } = "";
         public string Challenge { get; set; } = "";
         public string State { get; set; } = "";
@@ -311,12 +438,21 @@ public sealed class LocalPlatformOpenIdTests
             var now = DateTime.UtcNow;
             using var wrongRsa = Failure == "signature" ? RSA.Create(2048) : null;
             var signingKey = wrongRsa is null ? Key : new RsaSecurityKey(wrongRsa) { KeyId = "synthetic-test-key" };
-            var token = new JwtSecurityToken(Failure == "issuer" ? "https://wrong.example.test" : Issuer,
-                Failure == "audience" ? "wrong-client" : Client,
-                [new Claim("sub", ObjectId), new Claim("oid", Failure == "object" ? Guid.Empty.ToString("D") : ObjectId),
-                 new Claim("tid", Failure == "tenant" ? Client : Tenant),
-                 new Claim(JwtRegisteredClaimNames.Iat, EpochTime.GetIntDate(now).ToString(System.Globalization.CultureInfo.InvariantCulture), ClaimValueTypes.Integer64),
-                 new Claim("nonce", Failure == "nonce" ? "wrong" : Nonce)],
+            var claims = new List<Claim>
+            {
+                new(JwtRegisteredClaimNames.Iat, EpochTime.GetIntDate(now).ToString(System.Globalization.CultureInfo.InvariantCulture), ClaimValueTypes.Integer64),
+                new("nonce", Failure == "nonce" ? "wrong" : Nonce)
+            };
+            if (Failure != "missing-sub") claims.Add(new Claim("sub", Failure == "bad-sub" ? "  " : ObjectId));
+            if (Failure == "duplicate-sub") claims.Add(new Claim("sub", "other-synthetic-subject"));
+            if (!keycloak)
+            {
+                claims.Add(new Claim("oid", Failure == "object" ? Guid.Empty.ToString("D") : ObjectId));
+                claims.Add(new Claim("tid", Failure == "tenant" ? Client : Tenant));
+            }
+            var token = new JwtSecurityToken(Failure == "issuer" ? "https://wrong.example.test" : ExpectedIssuer,
+                Failure == "audience" ? "wrong-client" : keycloak ? PlatformAuthentication.KeycloakClientId : Client,
+                claims,
                 now.AddMinutes(-10), Failure == "expired" ? now.AddMinutes(-5) : now.AddMinutes(5),
                 new SigningCredentials(signingKey, SecurityAlgorithms.RsaSha256));
             IdToken = new JwtSecurityTokenHandler().WriteToken(token);

@@ -4,7 +4,7 @@ namespace AutoCare360.Application.Users;
 // Internal and not wired to any authentication scheme or production policy.
 internal enum PlatformAssignmentEligibility { Ineligible = 0, Eligible = 1 }
 
-internal sealed class PlatformAssignmentEvaluator(string trustedIssuer, Guid trustedDirectoryId,
+internal sealed class PlatformAssignmentEvaluator(string trustedIssuer,
     IPlatformAssignmentReader assignments, IPlatformAuditSink audit, TimeProvider clock)
 {
     public async Task<PlatformAssignmentEligibility> EvaluateDirectoryAssignmentAsync(PlatformIdentityKey? identity,
@@ -48,10 +48,12 @@ internal sealed class PlatformAssignmentEvaluator(string trustedIssuer, Guid tru
     }
 
     private bool IsTrusted(PlatformIdentityKey? identity) =>
-        identity is not null && trustedDirectoryId != Guid.Empty && identity.DirectoryId == trustedDirectoryId &&
-        !string.IsNullOrWhiteSpace(trustedIssuer) && trustedIssuer.Length <= 512 &&
+        identity is not null && !string.IsNullOrWhiteSpace(trustedIssuer) && trustedIssuer.Length <= 512 &&
         string.Equals(trustedIssuer, trustedIssuer.Trim(), StringComparison.Ordinal) &&
+        Uri.TryCreate(trustedIssuer, UriKind.Absolute, out var issuerUri) && issuerUri.Scheme == Uri.UriSchemeHttps &&
+        issuerUri.UserInfo.Length == 0 && issuerUri.Query.Length == 0 && issuerUri.Fragment.Length == 0 &&
         string.Equals(identity.Issuer, trustedIssuer, StringComparison.Ordinal) &&
         !string.IsNullOrWhiteSpace(identity.SubjectId) && identity.SubjectId.Length <= 256 &&
-        string.Equals(identity.SubjectId, identity.SubjectId.Trim(), StringComparison.Ordinal);
+        string.Equals(identity.SubjectId, identity.SubjectId.Trim(), StringComparison.Ordinal) &&
+        !identity.SubjectId.Any(char.IsControl);
 }

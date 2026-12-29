@@ -1,7 +1,8 @@
 namespace AutoCare360.Application.Users;
 
 // An identifier only: constructing or matching this key never proves authentication.
-public sealed record PlatformIdentityKey(string Issuer, Guid DirectoryId, string SubjectId);
+// The exact validated issuer identifies the Entra tenant or Keycloak realm.
+public sealed record PlatformIdentityKey(string Issuer, string SubjectId);
 
 public enum PlatformPermission { GarageDirectoryRead = 1 }
 

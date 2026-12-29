@@ -11,7 +11,7 @@ public sealed class PlatformIdentityFoundationTests
     private static readonly Guid DirectoryId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid AssignmentId = Guid.Parse("22222222-2222-2222-2222-222222222222");
     private static readonly Guid CorrelationId = Guid.Parse("33333333-3333-3333-3333-333333333333");
-    private static readonly PlatformIdentityKey Identity = new(Issuer, DirectoryId, "synthetic-subject");
+    private static readonly PlatformIdentityKey Identity = new(Issuer, "synthetic-subject");
 
     [Fact]
     public async Task ActiveExactAssignmentAllowsOnlyTheDirectoryPermission()
@@ -33,7 +33,7 @@ public sealed class PlatformIdentityFoundationTests
             [], [Active() with { IsActive = false }], [Active(), Active()],
             [Active(), Active() with { IsActive = false }],
             [Active() with { Identity = Identity with { SubjectId = "other" } }],
-            [Active() with { Identity = Identity with { DirectoryId = Guid.NewGuid() } }],
+            [Active() with { Identity = Identity with { Issuer = "https://issuer.example.test/another-tenant" } }],
             [Active() with { Identity = Identity with { Issuer = Issuer + "/wrong" } }],
             [Active() with { Permission = (PlatformPermission)999 }], [Active() with { Id = Guid.Empty }], [null!]
         ];
@@ -64,8 +64,9 @@ public sealed class PlatformIdentityFoundationTests
     public async Task WrongIssuerDirectoryOrInvalidIdentityNeverQueriesAssignments()
     {
         PlatformIdentityKey?[] identities = [null, Identity with { Issuer = Issuer + "/wrong" },
-            Identity with { DirectoryId = Guid.NewGuid() }, Identity with { SubjectId = " " },
-            Identity with { SubjectId = " synthetic-subject" }, Identity with { SubjectId = new string('x', 257) }];
+            Identity with { Issuer = "https://issuer.example.test/another-tenant" }, Identity with { SubjectId = " " },
+            Identity with { SubjectId = " synthetic-subject" }, Identity with { SubjectId = "sub\u0000ject" },
+            Identity with { SubjectId = new string('x', 257) }];
         foreach (var identity in identities)
         {
             var reader = new AssignmentReader([Active()]);
@@ -75,13 +76,28 @@ public sealed class PlatformIdentityFoundationTests
     }
 
     [Fact]
+    public async Task KeycloakAssignmentUsesIssuerAndSubjectWithoutEntraDirectoryGuid()
+    {
+        const string keycloakIssuer = "https://localhost:8443/realms/autocare360";
+        var key = new PlatformIdentityKey(keycloakIssuer, "keycloak-subject");
+        var assignment = new PlatformAccessAssignment(AssignmentId, key, PlatformPermission.GarageDirectoryRead, true);
+        var reader = new AssignmentReader([assignment]);
+        var evaluator = new PlatformAssignmentEvaluator(keycloakIssuer, reader, new AuditSink(), TimeProvider.System);
+        Assert.Equal(PlatformAssignmentEligibility.Eligible, await evaluator.EvaluateDirectoryAssignmentAsync(key, CorrelationId, default));
+        Assert.Equal(PlatformAssignmentEligibility.Ineligible, await evaluator.EvaluateDirectoryAssignmentAsync(
+            key with { Issuer = "https://localhost:8443/realms/other" }, CorrelationId, default));
+        Assert.Equal(PlatformAssignmentEligibility.Ineligible, await evaluator.EvaluateDirectoryAssignmentAsync(
+            key with { SubjectId = "other-subject" }, CorrelationId, default));
+    }
+
+    [Fact]
     public async Task ClaimDerivedKeyCanMatchButDoesNotProveAuthentication()
     {
         var employee = new ClaimsPrincipal(new ClaimsIdentity(
             [new Claim("tenant-id", DirectoryId.ToString()), new Claim(ClaimTypes.Role, "administrator"),
              new Claim("platform.garages.read", "true"), new Claim("iss", Issuer),
              new Claim("sub", Identity.SubjectId)], "EmployeeSession"));
-        var forgedKey = new PlatformIdentityKey(employee.FindFirstValue("iss")!, DirectoryId,
+        var forgedKey = new PlatformIdentityKey(employee.FindFirstValue("iss")!,
             employee.FindFirstValue("sub")!);
         // Identifiers can be forged; assignment eligibility is not an authorization decision.
         Assert.Equal(PlatformAssignmentEligibility.Eligible, await Decision(new AssignmentReader([Active()]), new AuditSink())
@@ -127,7 +143,7 @@ public sealed class PlatformIdentityFoundationTests
 
     private static PlatformAccessAssignment Active() => new(AssignmentId, Identity, PlatformPermission.GarageDirectoryRead, true);
     private static PlatformAssignmentEvaluator Decision(AssignmentReader reader, AuditSink audit) =>
-        new(Issuer, DirectoryId, reader, audit, TimeProvider.System);
+        new(Issuer, reader, audit, TimeProvider.System);
 
     private sealed class AssignmentReader(IReadOnlyList<PlatformAccessAssignment> initial) : IPlatformAssignmentReader
     {

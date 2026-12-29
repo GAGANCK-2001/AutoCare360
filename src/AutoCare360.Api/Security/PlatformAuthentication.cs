@@ -1,5 +1,7 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
+using System.Net;
+using System.Net.Sockets;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -17,15 +19,30 @@ internal static class PlatformAuthentication
     internal const string CookieName = "__Host-AutoCare360-Platform";
     internal const string Callback = "/api/v1/auth/platform/callback";
     internal const int LocalPort = 55643;
+    internal const string KeycloakIssuer = "https://localhost:8443/realms/autocare360";
+    internal const string KeycloakClientId = "autocare360-platform";
 
     internal static void AddLocalPlatformSignIn(this WebApplicationBuilder builder)
     {
         var config = builder.Configuration.GetSection("PlatformIdentity");
-        if (!Guid.TryParse(config["TenantId"], out var tenant) || tenant == Guid.Empty ||
-            !Guid.TryParse(config["ClientId"], out var client) || client == Guid.Empty ||
-            string.IsNullOrWhiteSpace(config["ClientSecret"]))
+        var provider = config["Provider"] ?? "Entra";
+        var tenant = Guid.Empty;
+        string issuer;
+        string clientId;
+        if (provider == "Entra" && Guid.TryParse(config["TenantId"], out tenant) && tenant != Guid.Empty &&
+            Guid.TryParse(config["ClientId"], out var client) && client != Guid.Empty)
+        {
+            issuer = $"https://login.microsoftonline.com/{tenant:D}/v2.0";
+            clientId = client.ToString("D");
+        }
+        else if (provider == "Keycloak" && config["ClientId"] == KeycloakClientId)
+        {
+            issuer = KeycloakIssuer;
+            clientId = KeycloakClientId;
+        }
+        else throw new InvalidOperationException("Local platform sign-in configuration is incomplete.");
+        if (string.IsNullOrWhiteSpace(config["ClientSecret"]))
             throw new InvalidOperationException("Local platform sign-in configuration is incomplete.");
-        var issuer = $"https://login.microsoftonline.com/{tenant:D}/v2.0";
         // The callback URL contains an authorization code and state. Do not log request
         // URLs or provider-handler details in this local sign-in mode.
         builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
@@ -48,7 +65,7 @@ internal static class PlatformAuthentication
             .AddOpenIdConnect(OidcScheme, options =>
             {
                 options.Authority = issuer;
-                options.ClientId = client.ToString("D");
+                options.ClientId = clientId;
                 options.ClientSecret = config["ClientSecret"];
                 options.SignInScheme = CookieScheme;
                 options.CallbackPath = Callback;
@@ -59,15 +76,41 @@ internal static class PlatformAuthentication
                 options.SaveTokens = false;
                 options.MapInboundClaims = false;
                 options.GetClaimsFromUserInfoEndpoint = false;
+                if (provider == "Keycloak")
+                {
+                    options.Backchannel = new HttpClient(new LocalKeycloakBackchannel());
+                    options.PushedAuthorizationBehavior = PushedAuthorizationBehavior.Disable;
+                    options.Events.OnRedirectToIdentityProvider = async context =>
+                    {
+                        if (!string.Equals(context.ProtocolMessage.IssuerAddress, KeycloakIssuer + "/protocol/openid-connect/auth", StringComparison.Ordinal))
+                        {
+                            context.HandleResponse();
+                            await Results.Problem(statusCode: 503, title: "Local identity provider is unavailable.").ExecuteAsync(context.HttpContext);
+                        }
+                    };
+                }
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
                     ValidateIssuer = true, ValidIssuer = issuer,
-                    ValidateAudience = true, ValidAudience = client.ToString("D"),
+                    ValidateAudience = true, ValidAudience = clientId,
                     ValidateLifetime = true, ClockSkew = TimeSpan.FromMinutes(1)
                 };
                 options.Events.OnTokenValidated = context =>
                 {
                     var principal = context.Principal;
+                    if (provider == "Keycloak")
+                    {
+                        var subjects = principal?.FindAll("sub").Select(c => c.Value).Take(2).ToArray();
+                        if (subjects is not { Length: 1 } || string.IsNullOrWhiteSpace(subjects[0]) ||
+                            subjects[0].Length > 256 || subjects[0] != subjects[0].Trim() || subjects[0].Any(char.IsControl))
+                        {
+                            context.Fail("Invalid platform identity.");
+                            return Task.CompletedTask;
+                        }
+                        context.Principal = new ClaimsPrincipal(new ClaimsIdentity(
+                            [new Claim("platform-provider-issuer", KeycloakIssuer), new Claim("sub", subjects[0])], CookieScheme));
+                        return Task.CompletedTask;
+                    }
                     if (!Guid.TryParse(principal?.FindFirstValue("tid"), out var tid) || tid != tenant ||
                         !Guid.TryParse(principal?.FindFirstValue("oid"), out var oid) || oid == Guid.Empty)
                     {
@@ -89,6 +132,39 @@ internal static class PlatformAuthentication
         builder.Services.AddOptions<CookieAuthenticationOptions>(CookieScheme)
             .Configure<LocalPlatformTicketStore>((options, store) => options.SessionStore = store);
     }
+}
+
+// Keycloak discovery, keys and token exchange are limited to fixed local HTTPS
+// endpoints. TLS certificate validation remains enabled and redirects are disabled.
+internal sealed class LocalKeycloakBackchannel : DelegatingHandler
+{
+    internal LocalKeycloakBackchannel() : base(new SocketsHttpHandler
+    {
+        UseProxy = false,
+        AllowAutoRedirect = false,
+        ConnectCallback = async (context, ct) =>
+        {
+            if (context.DnsEndPoint.Host != "localhost" || context.DnsEndPoint.Port != 8443)
+                throw new HttpRequestException("Local identity provider address rejected.");
+            var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            try
+            {
+                await socket.ConnectAsync(new IPEndPoint(IPAddress.Loopback, 8443), ct);
+                return new NetworkStream(socket, ownsSocket: true);
+            }
+            catch { socket.Dispose(); throw; }
+        }
+    }) { }
+
+    internal static bool IsAllowed(Uri? uri) => uri is not null && uri.IsAbsoluteUri &&
+        uri.Scheme == Uri.UriSchemeHttps && uri.Host == "localhost" && uri.Port == 8443 &&
+        uri.UserInfo.Length == 0 && uri.Query.Length == 0 && uri.Fragment.Length == 0 &&
+        uri.AbsolutePath is "/realms/autocare360/.well-known/openid-configuration" or
+            "/realms/autocare360/protocol/openid-connect/certs" or "/realms/autocare360/protocol/openid-connect/token";
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+        IsAllowed(request.RequestUri) ? base.SendAsync(request, ct) :
+        Task.FromException<HttpResponseMessage>(new HttpRequestException("Local identity provider endpoint rejected."));
 }
 
 // Bounded, process-local sessions for the loopback demonstration only. Restart revokes all.
