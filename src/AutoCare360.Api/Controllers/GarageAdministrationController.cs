@@ -11,9 +11,13 @@ namespace AutoCare360.Api.Controllers;
 public sealed class GarageAdministrationController(IGarageAdministrationReader reader) : ControllerBase
 {
     [HttpGet("garage")]
-    public async Task<ActionResult<GarageOverview>> Garage(CancellationToken ct)
+    public async Task<ActionResult<GarageOverview>> Garage(CancellationToken ct,
+        [FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 10)
     {
-        var garage = await reader.ReadGarageAsync(ct);
+        var query = new WorkshopDirectoryQuery(pageNumber, pageSize);
+        if (!query.IsValid)
+            return Problem(statusCode: 400, title: "Invalid workshop directory query.");
+        var garage = await reader.ReadGarageAsync(query, ct);
         return garage is null ? NotFound() : Ok(garage);
     }
 

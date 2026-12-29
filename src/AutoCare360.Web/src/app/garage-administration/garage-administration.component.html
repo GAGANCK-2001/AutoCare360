@@ -8,14 +8,20 @@
       <div><dt>Status</dt><dd>{{ details.isActive ? 'Active' : 'Inactive' }}</dd></div>
     </dl>
     <h3>Workshops</h3>
+    <p>{{ details.workshops.totalCount }} workshops</p>
     <ul>
-      @for (workshop of details.workshops; track workshop.id) {
+      @for (workshop of details.workshops.items; track workshop.id) {
         <li>{{ workshop.name }} ({{ workshop.code }}) @if (workshop.timeZoneId) { · {{ workshop.timeZoneId }} }</li>
-      } @empty { <li>No workshops configured.</li> }
+      } @empty { <li>{{ details.workshops.totalCount === 0 ? 'No workshops configured.' : 'No workshops on this page.' }}</li> }
     </ul>
-  } @else if (garageError()) {
-    <p role="alert">Garage information could not be loaded.</p>
-  } @else { <p role="status">Loading garage…</p> }
+    <div class="pagination" aria-label="Workshop pages">
+      <button type="button" (click)="moveWorkshops(-1)" [disabled]="garageLoading() || details.workshops.pageNumber === 1">Previous workshops</button>
+      <span>Workshop page {{ details.workshops.pageNumber }}</span>
+      <button type="button" (click)="moveWorkshops(1)" [disabled]="garageLoading() || details.workshops.pageNumber * details.workshops.pageSize >= details.workshops.totalCount">Next workshops</button>
+    </div>
+  }
+  @if (garageLoading()) { <p role="status">Loading garage…</p> }
+  @if (garageError()) { <p role="alert">Garage information could not be loaded. <button type="button" (click)="retryGarage()">Retry</button></p> }
 </section>
 
 <section class="panel" aria-labelledby="employees-title">

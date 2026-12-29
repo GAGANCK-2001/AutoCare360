@@ -12,7 +12,7 @@
 
 ## Implemented in this slice
 
-`GET /api/v1/garage-administration/garage` returns only the authenticated tenant's name, code, active status, timestamps and workshop summaries.
+`GET /api/v1/garage-administration/garage` returns only the authenticated tenant's name, code, active status, timestamps and a page of workshop summaries. `pageNumber` defaults to 1 and accepts 1–1,000,000; `pageSize` defaults to 10 and accepts 1–100. The `workshops` object contains `items`, `pageNumber`, `pageSize` and `totalCount`. It is ordered by workshop code and ID; a page beyond the end has no items and retains the count. Count and page are separate reads and may change with concurrent edits. This replaces the former unbounded `workshops` array.
 
 `GET /api/v1/garage-administration/employees` supports `pageNumber` (1–1,000,000), `pageSize` (1–100), optional `search` (up to 150 characters), `state` (PendingActivation, Active, Inactive), `sortBy` (login, name), and `descending` (boolean). Both handlers require the existing `users.read` policy, which is granted only to the tenant Administrator in the approved matrix. The reader resolves the authenticated tenant server-side; no tenant-ID argument is accepted. Explicit predicates scope account lists, counts, workshops and role assignments. The result never selects password hashes, challenge verifiers, session tickets or security versions.
 
@@ -24,6 +24,7 @@ This slice introduces no schema changes, real credentials, or external host chan
 
 - HTTP regression tests exercise anonymous and technician denial, authenticated tenant resolution, invalid pagination and revoked-session rejection with synthetic storage.
 - The opt-in SQL Server tenant-isolation harness passed on `MSI\SQLEXPRESS` in the fresh, isolated synthetic test database `AutoCare360_AC004D_Rerun_Integration`. It applied 13 existing migrations through `20261220051131_AddVehicleDeliveries` and verified both garages, spoofed tenant identifiers, tenant-specific counts and role-safe projection, search, and operational isolation. No application data was migrated. The run also included the separate platform-directory changes present in the working tree. The test database was retained; future runs require explicit approval and a fresh isolated catalog.
+- The later workshop-pagination changes add multi-page and cross-tenant SQL harness assertions; those new assertions have not yet been run against SQL Server.
 - Browser regression tests cover directory filtering, no client-supplied tenant, and administrator-only menu/route access.
 - The normal PR CI checks compile/test .NET and Angular; database and production readiness are separate gates.
 

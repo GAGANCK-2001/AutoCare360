@@ -194,8 +194,13 @@ try
     await Expect(await anonymous.Raw(garageAdministration + "/garage"), 401);
     await Expect(await t.Raw(garageAdministration + "/employees"), 403);
     await Expect(await s.Raw(garageAdministration + "/garage"), 403);
-    await GarageScope(a, north.Id, ["NORTH", "NORTH-2"], south.Id);
-    await GarageScope(b, south.Id, ["SOUTH"], north.Id);
+    await GarageScope(a, north.Id, ["NORTH"], south.Id, 1, 1, 2);
+    await GarageScope(a, north.Id, ["NORTH-2"], south.Id, 2, 1, 2);
+    await GarageScope(a, north.Id, [], south.Id, 3, 1, 2);
+    await GarageScope(b, south.Id, ["SOUTH"], north.Id, 1, 2, 1);
+    await GarageScope(b, south.Id, [], north.Id, 2, 2, 1);
+    await Expect(await a.Raw(garageAdministration + "/garage?pageNumber=0"), 400);
+    await Expect(await a.Raw(garageAdministration + "/garage?pageSize=101"), 400);
     await EmployeeScope(a, [adminA.Account.Id, advisor.Account.Id, technician.Account.Id], south.Id);
     await EmployeeScope(b, [adminB.Account.Id], north.Id);
     await Page(a, garageAdministration + "/employees?search=advisor&state=Active&pageSize=1", advisor.Account.Id, 1);
@@ -342,16 +347,19 @@ static async Task PageResponse(HttpResponseMessage response, Guid? id, int count
     if (id.HasValue) Ensure(items.GetArrayLength() == 1 && items[0].GetProperty("id").GetGuid() == id,"only expected tenant record was returned");
     else if (requireEmpty) Ensure(items.GetArrayLength() == 0,"no matching records in scope");
 }
-static async Task GarageScope(Browser browser, Guid expectedTenant, string[] workshopCodes, Guid foreignTenant)
+static async Task GarageScope(Browser browser, Guid expectedTenant, string[] workshopCodes, Guid foreignTenant,
+    int pageNumber, int pageSize, int totalCount)
 {
-    using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/garage-administration/garage?tenantId=" + foreignTenant);
+    using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/garage-administration/garage?pageNumber={pageNumber}&pageSize={pageSize}&tenantId={foreignTenant}");
     request.Headers.Add("X-Tenant-Id", foreignTenant.ToString());
     using var response = await browser.Send(request);
     await Expect(response, 200);
     using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
     Ensure(doc.RootElement.GetProperty("id").GetGuid() == expectedTenant, "only authenticated tenant is visible");
     var workshops = doc.RootElement.GetProperty("workshops");
-    Ensure(workshops.EnumerateArray().Select(w => w.GetProperty("code").GetString()).SequenceEqual(workshopCodes), "workshops are isolated and ordered");
+    Ensure(workshops.GetProperty("pageNumber").GetInt32() == pageNumber && workshops.GetProperty("pageSize").GetInt32() == pageSize &&
+        workshops.GetProperty("totalCount").GetInt32() == totalCount, "workshop page metadata is tenant-scoped");
+    Ensure(workshops.GetProperty("items").EnumerateArray().Select(w => w.GetProperty("code").GetString()).SequenceEqual(workshopCodes), "workshops are isolated and ordered");
 }
 
 static async Task EmployeeScope(Browser browser, Guid[] expectedIds, Guid foreignTenant)

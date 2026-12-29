@@ -668,18 +668,44 @@ public sealed class AuthenticationHttpTests
         using var anonymous = north.Browser();
         using var missing = await anonymous.GetRawAsync(endpoint + "/garage");
         await AssertProblem(missing, HttpStatusCode.Unauthorized);
+        using var missingPage = await anonymous.GetRawAsync(endpoint + "/garage?pageNumber=2&pageSize=1");
+        await AssertProblem(missingPage, HttpStatusCode.Unauthorized);
         await a.LoginAsync(north);
         await b.LoginAsync(south);
         await t.LoginAsync(technician);
         using var denied = await t.GetRawAsync(endpoint + "/employees");
         await AssertProblem(denied, HttpStatusCode.Forbidden);
+        using var deniedPage = await t.GetRawAsync(endpoint + "/garage?pageNumber=2&pageSize=1");
+        await AssertProblem(deniedPage, HttpStatusCode.Forbidden);
 
         // Separate synthetic tenant identities; a supplied ID cannot change the verified context.
-        using var own = await a.GetRawAsync(endpoint + "/garage?tenantId=" + south.Data.Employee.TenantId);
+        using var own = await a.GetRawAsync(endpoint + "/garage?pageNumber=1&pageSize=2&tenantId=" + south.Data.Employee.TenantId);
         Assert.Equal(HttpStatusCode.OK, own.StatusCode);
         var overview = await own.Content.ReadFromJsonAsync<GarageOverview>();
         Assert.Equal(north.Data.Employee.TenantId, overview!.Id);
         Assert.NotEqual(south.Data.Employee.TenantId, overview.Id);
+        Assert.Equal(3, overview.Workshops.TotalCount);
+        Assert.Equal(1, overview.Workshops.PageNumber);
+        Assert.Equal(2, overview.Workshops.PageSize);
+        Assert.Equal(new[] { "OWN-1", "OWN-2" }, overview.Workshops.Items.Select(x => x.Code));
+        using var next = await a.GetRawAsync(endpoint + "/garage?pageNumber=2&pageSize=2");
+        var nextGarage = await next.Content.ReadFromJsonAsync<GarageOverview>();
+        Assert.Equal(HttpStatusCode.OK, next.StatusCode);
+        Assert.Equal(3, nextGarage!.Workshops.TotalCount);
+        Assert.Equal("OWN-3", Assert.Single(nextGarage.Workshops.Items).Code);
+        using var past = await a.GetRawAsync(endpoint + "/garage?pageNumber=3&pageSize=2");
+        Assert.Equal(HttpStatusCode.OK, past.StatusCode);
+        var pastGarage = await past.Content.ReadFromJsonAsync<GarageOverview>();
+        Assert.Empty(pastGarage!.Workshops.Items);
+        Assert.Equal(3, pastGarage.Workshops.TotalCount);
+        Assert.DoesNotContain("FOREIGN", await next.Content.ReadAsStringAsync());
+        foreach (var query in new[] { "?pageNumber=0", "?pageNumber=1000001", "?pageSize=0", "?pageSize=101", "?pageSize=bad", "?pageNumber=2147483648" })
+        {
+            using var invalidGarage = await a.GetRawAsync(endpoint + "/garage" + query);
+            await AssertProblem(invalidGarage, HttpStatusCode.BadRequest);
+        }
+        using var boundary = await a.GetRawAsync(endpoint + "/garage?pageNumber=1000000&pageSize=100");
+        Assert.Equal(HttpStatusCode.OK, boundary.StatusCode);
         using var other = await b.GetRawAsync(endpoint + "/garage");
         Assert.Equal(south.Data.Employee.TenantId, (await other.Content.ReadFromJsonAsync<GarageOverview>())!.Id);
         using var invalid = await a.GetRawAsync(endpoint + "/employees?pageSize=101");
@@ -695,8 +721,16 @@ public sealed class AuthenticationHttpTests
 
     private sealed class DirectoryStub(AutoCare360.Application.Tenancy.ICurrentTenant tenant) : IGarageAdministrationReader
     {
-        public Task<GarageOverview?> ReadGarageAsync(CancellationToken ct) =>
-            Task.FromResult<GarageOverview?>(new(tenant.TenantId, "SYNTHETIC", "Fixture", true, DateTime.UtcNow, null, []));
+        public Task<GarageOverview?> ReadGarageAsync(WorkshopDirectoryQuery query, CancellationToken ct)
+        {
+            var own = tenant.TenantId;
+            var rows = new[] { (own, "OWN-1"), (own, "OWN-2"), (own, "OWN-3"), (Guid.Empty, "FOREIGN") };
+            var scoped = rows.Where(row => row.Item1 == own).OrderBy(row => row.Item2).ToArray();
+            var items = scoped.Skip((query.PageNumber - 1) * query.PageSize).Take(query.PageSize)
+                .Select(row => new WorkshopOverview(Guid.NewGuid(), row.Item2, row.Item2, null)).ToArray();
+            return Task.FromResult<GarageOverview?>(new(own, "SYNTHETIC", "Fixture", true, DateTime.UtcNow, null,
+                new(items, query.PageNumber, query.PageSize, scoped.Length)));
+        }
 
         public Task<EmployeeDirectoryPage> ListEmployeesAsync(EmployeeDirectoryQuery query, CancellationToken ct) =>
             Task.FromResult(new EmployeeDirectoryPage([], query.PageNumber, query.PageSize, 0));

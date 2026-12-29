@@ -16,6 +16,7 @@ export class GarageAdministrationComponent {
   private readonly fb = inject(FormBuilder);
   readonly garage = signal<GarageOverview | null>(null);
   readonly garageError = signal(false);
+  readonly garageLoading = signal(false);
   readonly page = signal<EmployeeDirectoryPage | null>(null);
   readonly loading = signal(false);
   readonly error = signal(false);
@@ -23,13 +24,32 @@ export class GarageAdministrationComponent {
     search: ['', Validators.maxLength(150)], state: '', sortBy: 'login', descending: false,
   });
   private lastQuery: EmployeeDirectoryQuery = { ...this.filters.getRawValue(), pageNumber: 1, pageSize: 10 };
+  private requestedWorkshopPage = 1;
 
   constructor() {
-    this.api.garage().pipe(takeUntilDestroyed(this.destroy)).subscribe({
+    this.loadGarage(1);
+    this.load(this.lastQuery);
+  }
+
+  moveWorkshops(delta: number): void {
+    const workshops = this.garage()?.workshops;
+    if (!workshops || this.garageLoading()) return;
+    const target = workshops.pageNumber + delta;
+    if (target < 1 || target > Math.max(1, Math.ceil(workshops.totalCount / workshops.pageSize))) return;
+    this.loadGarage(target);
+  }
+
+  retryGarage(): void { this.loadGarage(this.requestedWorkshopPage); }
+
+  private loadGarage(pageNumber: number): void {
+    if (this.garageLoading()) return;
+    this.requestedWorkshopPage = pageNumber;
+    this.garageLoading.set(true);
+    this.garageError.set(false);
+    this.api.garage(pageNumber).pipe(takeUntilDestroyed(this.destroy), finalize(() => this.garageLoading.set(false))).subscribe({
       next: garage => this.garage.set(garage),
       error: () => this.garageError.set(true),
     });
-    this.load(this.lastQuery);
   }
 
   search(): void {
