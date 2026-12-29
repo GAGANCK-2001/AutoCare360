@@ -11,8 +11,9 @@ public sealed class GarageAdministrationReader(
     private Guid TenantId => currentTenant.TenantId is var id && id != Guid.Empty
         ? id : throw new TenantContextUnavailableException();
 
-    public async Task<GarageOverview?> ReadGarageAsync(CancellationToken ct)
+    public async Task<GarageOverview?> ReadGarageAsync(WorkshopDirectoryQuery query, CancellationToken ct)
     {
+        if (!query.IsValid) throw new ArgumentException("Invalid workshop directory query.", nameof(query));
         var tenantId = TenantId;
         await using var db = await factory.CreateDbContextAsync(ct);
         var tenant = await db.Set<Tenant>().AsNoTracking()
@@ -20,13 +21,21 @@ public sealed class GarageAdministrationReader(
             .Select(t => new { t.Id, t.Code, t.Name, t.IsActive, t.CreatedAtUtc, t.UpdatedAtUtc })
             .SingleOrDefaultAsync(ct);
         if (tenant is null) return null;
-        var workshops = await db.Set<Workshop>().AsNoTracking().Where(w => w.TenantId == tenantId)
-            .OrderBy(w => w.Code)
+        var workshops = ScopedWorkshops(db.Set<Workshop>().AsNoTracking(), tenantId);
+        var total = await workshops.CountAsync(ct);
+        var items = await WorkshopPage(workshops, query)
             .Select(w => new WorkshopOverview(w.Id, w.Code, w.Name, w.TimeZoneId))
             .ToListAsync(ct);
         return new(tenant.Id, tenant.Code, tenant.Name, tenant.IsActive,
-            tenant.CreatedAtUtc, tenant.UpdatedAtUtc, workshops);
+            tenant.CreatedAtUtc, tenant.UpdatedAtUtc, new(items, query.PageNumber, query.PageSize, total));
     }
+
+    internal static IQueryable<Workshop> ScopedWorkshops(IQueryable<Workshop> source, Guid tenantId) =>
+        source.Where(w => w.TenantId == tenantId);
+
+    internal static IQueryable<Workshop> WorkshopPage(IQueryable<Workshop> source, WorkshopDirectoryQuery query) =>
+        source.OrderBy(w => w.Code).ThenBy(w => w.Id)
+            .Skip((query.PageNumber - 1) * query.PageSize).Take(query.PageSize);
 
     public async Task<EmployeeDirectoryPage> ListEmployeesAsync(EmployeeDirectoryQuery query, CancellationToken ct)
     {

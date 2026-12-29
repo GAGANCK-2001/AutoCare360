@@ -5,14 +5,19 @@ namespace AutoCare360.Application.Users;
 // Reads deliberately accept no tenant identifier. The adapter uses the verified request context.
 public interface IGarageAdministrationReader
 {
-    Task<GarageOverview?> ReadGarageAsync(CancellationToken cancellationToken);
+    Task<GarageOverview?> ReadGarageAsync(WorkshopDirectoryQuery query, CancellationToken cancellationToken);
     Task<EmployeeDirectoryPage> ListEmployeesAsync(EmployeeDirectoryQuery query, CancellationToken cancellationToken);
 }
 
 public sealed record GarageOverview(Guid Id, string Code, string Name, bool IsActive,
-    DateTime CreatedAtUtc, DateTime? UpdatedAtUtc, IReadOnlyList<WorkshopOverview> Workshops);
+    DateTime CreatedAtUtc, DateTime? UpdatedAtUtc, WorkshopDirectoryPage Workshops);
 
 public sealed record WorkshopOverview(Guid Id, string Code, string Name, string? TimeZoneId);
+public sealed record WorkshopDirectoryPage(IReadOnlyList<WorkshopOverview> Items, int PageNumber, int PageSize, int TotalCount);
+public sealed record WorkshopDirectoryQuery(int PageNumber = 1, int PageSize = 10)
+{
+    public bool IsValid => PageNumber is >= 1 and <= 1000000 && PageSize is >= 1 and <= 100;
+}
 
 public sealed record EmployeeDirectoryQuery(int PageNumber = 1, int PageSize = 10,
     string? Search = null, AccountState? State = null, string SortBy = "login", bool Descending = false)
