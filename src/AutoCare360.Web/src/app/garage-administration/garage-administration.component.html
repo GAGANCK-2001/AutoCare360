@@ -1,0 +1,60 @@
+<h1>Garage administration</h1>
+<section class="panel" aria-labelledby="garage-title">
+  <h2 id="garage-title">My garage</h2>
+  @if (garage(); as details) {
+    <dl class="details">
+      <div><dt>Garage name</dt><dd>{{ details.name }}</dd></div>
+      <div><dt>Tenant code</dt><dd>{{ details.code }}</dd></div>
+      <div><dt>Status</dt><dd>{{ details.isActive ? 'Active' : 'Inactive' }}</dd></div>
+    </dl>
+    <h3>Workshops</h3>
+    <p>{{ details.workshops.totalCount }} workshops</p>
+    <ul>
+      @for (workshop of details.workshops.items; track workshop.id) {
+        <li>{{ workshop.name }} ({{ workshop.code }}) @if (workshop.timeZoneId) { · {{ workshop.timeZoneId }} }</li>
+      } @empty { <li>{{ details.workshops.totalCount === 0 ? 'No workshops configured.' : 'No workshops on this page.' }}</li> }
+    </ul>
+    <div class="pagination" aria-label="Workshop pages">
+      <button type="button" (click)="moveWorkshops(-1)" [disabled]="garageLoading() || details.workshops.pageNumber === 1">Previous workshops</button>
+      <span>Workshop page {{ details.workshops.pageNumber }}</span>
+      <button type="button" (click)="moveWorkshops(1)" [disabled]="garageLoading() || details.workshops.pageNumber * details.workshops.pageSize >= details.workshops.totalCount">Next workshops</button>
+    </div>
+  }
+  @if (garageLoading()) { <p role="status">Loading garage…</p> }
+  @if (garageError()) { <p role="alert">Garage information could not be loaded. <button type="button" (click)="retryGarage()">Retry</button></p> }
+</section>
+
+<section class="panel" aria-labelledby="employees-title">
+  <h2 id="employees-title">Employee directory</h2>
+  <form [formGroup]="filters" (ngSubmit)="search()">
+    <label>Search employees<input formControlName="search" maxlength="150" placeholder="Name or login"></label>
+    <label>Account status<select formControlName="state">
+      <option value="">All statuses</option><option value="Active">Active</option>
+      <option value="PendingActivation">Pending activation</option><option value="Inactive">Inactive</option>
+    </select></label>
+    <label>Sort by<select formControlName="sortBy"><option value="login">Login</option><option value="name">Name</option></select></label>
+    <label class="checkbox"><input type="checkbox" formControlName="descending"> Descending</label>
+    <button type="submit" [disabled]="loading() || filters.invalid">Search</button>
+  </form>
+  @if (loading()) { <p role="status">Loading employees…</p> }
+  @if (error()) { <p role="alert">Employees could not be loaded. Try searching again.</p> }
+  @if (page(); as results) {
+    <p>{{ results.totalCount }} matching employees</p>
+    @if (results.items.length) {
+      <div class="table-scroll">
+        <table><thead><tr><th scope="col">Name</th><th scope="col">Login</th><th scope="col">Roles</th><th scope="col">Status</th></tr></thead>
+          <tbody>@for (employee of results.items; track employee.id) {
+            <tr><td>{{ employee.displayName }}</td><td>{{ employee.userLogin }}</td>
+              <td>{{ employee.roles.join(', ') || 'No roles assigned' }}</td>
+              <td>{{ employee.state === 'PendingActivation' ? 'Pending activation' : employee.state }}</td></tr>
+          }</tbody>
+        </table>
+      </div>
+    } @else { <p>No employees match the selected filters.</p> }
+    <div class="pagination">
+      <button type="button" (click)="move(-1)" [disabled]="results.pageNumber === 1">Previous</button>
+      <span>Page {{ results.pageNumber }}</span>
+      <button type="button" (click)="move(1)" [disabled]="results.pageNumber * results.pageSize >= results.totalCount">Next</button>
+    </div>
+  }
+</section>

@@ -108,6 +108,8 @@ sealed class ApiHost(string root,TestCertificate certificate,int port,string env
         if(database.StartsWith("AutoCare360_AC004F_Followup_", StringComparison.Ordinal) || database.StartsWith("AutoCare360_AC013B_Integration_", StringComparison.Ordinal) || database.StartsWith("AutoCare360_AC012B_Integration_", StringComparison.Ordinal) || database.StartsWith("AutoCare360_AC011C_Integration_",StringComparison.Ordinal) || database.StartsWith("AutoCare360_AC010B_Integration_",StringComparison.Ordinal) || database=="AutoCare360_AC005B_Integration" || database.StartsWith("AutoCare360_AC006B_Integration_",StringComparison.Ordinal) || database.StartsWith("AutoCare360_AC007B_Integration_",StringComparison.Ordinal) || database.StartsWith("AutoCare360_AC008B_Integration_",StringComparison.Ordinal) || database.StartsWith("AutoCare360_AC009B_Integration_",StringComparison.Ordinal)) start.Environment["AuthenticationTesting__ServiceRequestValidation"]="true";
         if(enabled) start.Environment["AuthenticationTesting__Enabled"]="true";
         start.Environment["AuthenticationTesting__EnableOperations"]="true";
+        if(database == "AutoCare360_AC004D_Rerun_Integration")
+            start.Environment["AuthenticationTesting__TenantIsolationRerun"]="true";
         if(serveAngular) start.Environment["AuthenticationTesting__ServeAngular"]="true";
         start.Environment["AuthenticationTesting__Port"]=port.ToString();
         start.Environment["AuthenticationTesting__KeyDirectory"]=key;

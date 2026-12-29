@@ -24,6 +24,7 @@ export const routes: Routes = [
   { path: 'service-history', component: DashboardComponent, canActivate: [requirePermission('service-history.read')], data: { module: 'Service history' }, title: 'Service history | AutoCare360' },
   { path: 'vehicle-deliveries', component: DashboardComponent, canActivate: [requirePermission('vehicle-delivery.read')], data: { module: 'Vehicle delivery' }, title: 'Vehicle delivery | AutoCare360' },
   { path: 'billing', component: DashboardComponent, canActivate: [requirePermission('billing.read')], data: { module: 'Billing' }, title: 'Billing | AutoCare360' },
+  { path: 'garage-administration', component: DashboardComponent, canActivate: [requirePermission('users.read')], data: { module: 'Garage administration' }, title: 'Garage administration | AutoCare360' },
   { path: 'account', component: DashboardComponent, canActivate: [requirePermission('account.self')], data: { module: 'Account' }, title: 'Account | AutoCare360' },
   { path: 'access-denied', component: AccessDeniedComponent, title: 'Access denied | AutoCare360' },
   { path: '**', redirectTo: '' },

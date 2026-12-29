@@ -35,7 +35,9 @@ var angularEnabled = localRequested || operationalEnabled && builder.Configurati
 if (localRequested) builder.Configuration["AuthenticationTesting:Port"] = "55643";
 var localDatabase = localRequested ? new LocalDevelopmentDatabase(builder.Configuration.GetConnectionString("AutoCare360")) : null;
 var authDatabase = authEnabled && !localRequested
-    ? new SqlAuthenticationDatabase(builder.Configuration.GetConnectionString("AuthenticationTesting"), operationalEnabled, angularEnabled, builder.Environment.IsEnvironment("Test") && builder.Configuration.GetValue("AuthenticationTesting:ServiceRequestValidation", false))
+    ? new SqlAuthenticationDatabase(builder.Configuration.GetConnectionString("AuthenticationTesting"), operationalEnabled, angularEnabled,
+        builder.Environment.IsEnvironment("Test") && builder.Configuration.GetValue("AuthenticationTesting:ServiceRequestValidation", false),
+        builder.Environment.IsEnvironment("Test") && builder.Configuration.GetValue("AuthenticationTesting:TenantIsolationRerun", false))
     : null;
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentTenant, SessionTenant>();
@@ -73,6 +75,7 @@ builder.Services.AddSingleton<IEstimatePricingPolicies, ConfigurationEstimatePri
 builder.Services.AddScoped<ICurrentActor, SessionActor>();
 
 builder.Services.AddScoped<IAccountStore, AccountStore>();
+builder.Services.AddScoped<IGarageAdministrationReader, GarageAdministrationReader>();
 builder.Services.AddSingleton<IAccountPasswords, FrameworkAccountPasswords>();
 builder.Services.AddSingleton<IChallengeSecrets, ChallengeSecrets>();
 builder.Services.AddSingleton(TimeProvider.System);

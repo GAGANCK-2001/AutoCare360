@@ -26,7 +26,7 @@ for (const role of ['administrator', 'workshop-manager', 'service-advisor', 'tec
     await signIn(page, role);
     await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
     const nav = page.getByRole('navigation');
-    await expect(nav.getByRole('button', { name: 'Administration' })).toHaveCount(0);
+    await expect(nav.getByRole('button', { name: 'Garage administration', exact: true })).toHaveCount(role === 'administrator' ? 1 : 0);
     if (role === 'technician') {
       await expect(nav.getByRole('button', { name: 'Customers' })).toHaveCount(0);
       await page.goto('/customers');

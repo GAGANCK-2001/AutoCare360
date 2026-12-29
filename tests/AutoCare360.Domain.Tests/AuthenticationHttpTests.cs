@@ -11,6 +11,12 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Options;
+using System.Security.Claims;
+using System.Text.Encodings.Web;
 using Xunit;
 
 namespace AutoCare360.Domain.Tests;
@@ -349,6 +355,30 @@ public sealed class AuthenticationHttpTests
         Assert.Contains("dedicated local SQL Express catalog", error?.ToString());
     }
 
+    [Theory]
+    [InlineData("Test", true)]
+    [InlineData("Development", false)]
+    public async Task RerunCatalogSwitchIsHonoredOnlyInTestEnvironment(string environment, bool accepted)
+    {
+        using var host = new Host(environment: environment, operational: true,
+            database: HarnessTarget.Rerun, tenantIsolationRerun: true);
+        if (accepted)
+        {
+            using var browser = host.Browser();
+            using var csrf = await browser.GetAsync("csrf");
+            Assert.Equal(HttpStatusCode.NoContent, csrf.StatusCode);
+        }
+        else
+        {
+            var error = await Record.ExceptionAsync(async () =>
+            {
+                using var browser = host.Browser();
+                using var response = await browser.GetAsync("csrf");
+            });
+            Assert.Contains("dedicated local SQL Express catalog", error?.ToString());
+        }
+    }
+
     [Fact]
     public async Task InvalidFieldsReturn400AndMissingSessionReturns401WithoutRedirect()
     {
@@ -625,6 +655,87 @@ public sealed class AuthenticationHttpTests
         using var payment = await browser.GetRawAsync("/api/v1/invoices/00000000-0000-4000-8000-000000000001/payments");
         await AssertProblem(payment, HttpStatusCode.Forbidden);
     }
+    [Fact]
+    public async Task GarageDirectoryRequiresAdministratorAndUsesVerifiedTenant()
+    {
+        const string endpoint = "/api/v1/garage-administration";
+        using var north = new Host(operational: true, role: RoleCatalog.Administrator, garageDirectory: true);
+        using var south = new Host(operational: true, role: RoleCatalog.Administrator, garageDirectory: true);
+        using var technician = new Host(operational: true, role: "technician", garageDirectory: true);
+        using var a = north.Browser();
+        using var b = south.Browser();
+        using var t = technician.Browser();
+        using var anonymous = north.Browser();
+        using var missing = await anonymous.GetRawAsync(endpoint + "/garage");
+        await AssertProblem(missing, HttpStatusCode.Unauthorized);
+        using var missingPage = await anonymous.GetRawAsync(endpoint + "/garage?pageNumber=2&pageSize=1");
+        await AssertProblem(missingPage, HttpStatusCode.Unauthorized);
+        await a.LoginAsync(north);
+        await b.LoginAsync(south);
+        await t.LoginAsync(technician);
+        using var denied = await t.GetRawAsync(endpoint + "/employees");
+        await AssertProblem(denied, HttpStatusCode.Forbidden);
+        using var deniedPage = await t.GetRawAsync(endpoint + "/garage?pageNumber=2&pageSize=1");
+        await AssertProblem(deniedPage, HttpStatusCode.Forbidden);
+
+        // Separate synthetic tenant identities; a supplied ID cannot change the verified context.
+        using var own = await a.GetRawAsync(endpoint + "/garage?pageNumber=1&pageSize=2&tenantId=" + south.Data.Employee.TenantId);
+        Assert.Equal(HttpStatusCode.OK, own.StatusCode);
+        var overview = await own.Content.ReadFromJsonAsync<GarageOverview>();
+        Assert.Equal(north.Data.Employee.TenantId, overview!.Id);
+        Assert.NotEqual(south.Data.Employee.TenantId, overview.Id);
+        Assert.Equal(3, overview.Workshops.TotalCount);
+        Assert.Equal(1, overview.Workshops.PageNumber);
+        Assert.Equal(2, overview.Workshops.PageSize);
+        Assert.Equal(new[] { "OWN-1", "OWN-2" }, overview.Workshops.Items.Select(x => x.Code));
+        using var next = await a.GetRawAsync(endpoint + "/garage?pageNumber=2&pageSize=2");
+        var nextGarage = await next.Content.ReadFromJsonAsync<GarageOverview>();
+        Assert.Equal(HttpStatusCode.OK, next.StatusCode);
+        Assert.Equal(3, nextGarage!.Workshops.TotalCount);
+        Assert.Equal("OWN-3", Assert.Single(nextGarage.Workshops.Items).Code);
+        using var past = await a.GetRawAsync(endpoint + "/garage?pageNumber=3&pageSize=2");
+        Assert.Equal(HttpStatusCode.OK, past.StatusCode);
+        var pastGarage = await past.Content.ReadFromJsonAsync<GarageOverview>();
+        Assert.Empty(pastGarage!.Workshops.Items);
+        Assert.Equal(3, pastGarage.Workshops.TotalCount);
+        Assert.DoesNotContain("FOREIGN", await next.Content.ReadAsStringAsync());
+        foreach (var query in new[] { "?pageNumber=0", "?pageNumber=1000001", "?pageSize=0", "?pageSize=101", "?pageSize=bad", "?pageNumber=2147483648" })
+        {
+            using var invalidGarage = await a.GetRawAsync(endpoint + "/garage" + query);
+            await AssertProblem(invalidGarage, HttpStatusCode.BadRequest);
+        }
+        using var boundary = await a.GetRawAsync(endpoint + "/garage?pageNumber=1000000&pageSize=100");
+        Assert.Equal(HttpStatusCode.OK, boundary.StatusCode);
+        using var other = await b.GetRawAsync(endpoint + "/garage");
+        Assert.Equal(south.Data.Employee.TenantId, (await other.Content.ReadFromJsonAsync<GarageOverview>())!.Id);
+        using var invalid = await a.GetRawAsync(endpoint + "/employees?pageSize=101");
+        await AssertProblem(invalid, HttpStatusCode.BadRequest);
+        using var valid = await a.GetRawAsync(endpoint + "/employees?state=Active&sortBy=name&pageSize=1");
+        Assert.Equal(HttpStatusCode.OK, valid.StatusCode);
+        Assert.Equal("no-store", valid.Headers.CacheControl?.ToString());
+        Assert.DoesNotContain("passwordHash", await valid.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+        north.Data.ChangeState("account");
+        using var revoked = await a.GetRawAsync(endpoint + "/employees");
+        await AssertProblem(revoked, HttpStatusCode.Unauthorized);
+    }
+
+    private sealed class DirectoryStub(AutoCare360.Application.Tenancy.ICurrentTenant tenant) : IGarageAdministrationReader
+    {
+        public Task<GarageOverview?> ReadGarageAsync(WorkshopDirectoryQuery query, CancellationToken ct)
+        {
+            var own = tenant.TenantId;
+            var rows = new[] { (own, "OWN-1"), (own, "OWN-2"), (own, "OWN-3"), (Guid.Empty, "FOREIGN") };
+            var scoped = rows.Where(row => row.Item1 == own).OrderBy(row => row.Item2).ToArray();
+            var items = scoped.Skip((query.PageNumber - 1) * query.PageSize).Take(query.PageSize)
+                .Select(row => new WorkshopOverview(Guid.NewGuid(), row.Item2, row.Item2, null)).ToArray();
+            return Task.FromResult<GarageOverview?>(new(own, "SYNTHETIC", "Fixture", true, DateTime.UtcNow, null,
+                new(items, query.PageNumber, query.PageSize, scoped.Length)));
+        }
+
+        public Task<EmployeeDirectoryPage> ListEmployeesAsync(EmployeeDirectoryQuery query, CancellationToken ct) =>
+            Task.FromResult(new EmployeeDirectoryPage([], query.PageNumber, query.PageSize, 0));
+    }
+
     private sealed class Host : WebApplicationFactory<Program>
     {
         private readonly string environment;
@@ -634,6 +745,8 @@ public sealed class AuthenticationHttpTests
         private readonly string database;
         private readonly bool operational;
         private readonly IServiceHistoryReader? history;
+        private readonly bool garageDirectory;
+        private readonly bool tenantIsolationRerun;
         private readonly string root = Directory.CreateTempSubdirectory("autocare360-auth-tests-").FullName;
         public string Password { get; } = Guid.NewGuid().ToString("N");
         public string Blocked { get; } = Guid.NewGuid().ToString("N");
@@ -642,7 +755,7 @@ public sealed class AuthenticationHttpTests
         public CapturingLogger Logs { get; } = new();
         public TestStorage Data { get; }
 
-        public Host(string environment = "Test", bool enabled = true, int sourceLimit = 1000, int globalLimit = 1000, string? database = null, bool operational = false, string role = "service-advisor", IServiceHistoryReader? history = null)
+        public Host(string environment = "Test", bool enabled = true, int sourceLimit = 1000, int globalLimit = 1000, string? database = null, bool operational = false, string role = "service-advisor", IServiceHistoryReader? history = null, bool garageDirectory = false, bool tenantIsolationRerun = false)
         {
             this.environment = environment;
             this.enabled = enabled;
@@ -652,6 +765,8 @@ public sealed class AuthenticationHttpTests
             this.database = database ?? (operational ? "AutoCare360_AC004D_Integration" : "AutoCare360_AC004C_Integration");
             Data = new TestStorage(Clock, Password, role);
             this.history = history;
+            this.garageDirectory = garageDirectory;
+            this.tenantIsolationRerun = tenantIsolationRerun;
             File.WriteAllText(Path.Combine(root, "blocklist.txt"), Blocked);
         }
 
@@ -663,8 +778,10 @@ public sealed class AuthenticationHttpTests
             builder.UseEnvironment(environment);
             foreach (var (key, value) in new Dictionary<string, string?>
             {
+                ["LocalDevelopment:Enabled"] = "false",
                 ["AuthenticationTesting:Enabled"] = enabled.ToString(),
                 ["AuthenticationTesting:EnableOperations"] = operational.ToString(),
+                ["AuthenticationTesting:TenantIsolationRerun"] = tenantIsolationRerun.ToString(),
                 ["AuthenticationTesting:KeyDirectory"] = root,
                 ["AuthenticationTesting:PasswordBlocklist"] = Path.Combine(root, "blocklist.txt"),
                 ["AuthenticationTesting:RequestsPerSourcePerMinute"] = sourceLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -680,6 +797,8 @@ public sealed class AuthenticationHttpTests
                 services.AddSingleton<IEmployeeSessionStore>(Data);
                 services.AddSingleton<IAccountPasswords>(Data);
                 if (history is not null) services.AddSingleton(history);
+                if (garageDirectory) services.AddScoped<IGarageAdministrationReader>(sp =>
+                    new DirectoryStub(sp.GetRequiredService<AutoCare360.Application.Tenancy.ICurrentTenant>()));
             });
         }
 

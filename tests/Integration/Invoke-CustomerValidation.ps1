@@ -1,5 +1,5 @@
 # The historical AC-001B harness is kept for its original revision. On AC-004D use the secured suite.
-param([int]$Port = 52568, [switch]$ShowSql, [switch]$IncludeVehicles, [switch]$CreateTenantIsolationDatabase)
+param([int]$Port = 52568, [switch]$ShowSql, [switch]$IncludeVehicles, [switch]$CreateTenantIsolationDatabase, [switch]$TenantIsolationRerun)
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path "$PSScriptRoot\..\..").Path
@@ -11,7 +11,9 @@ if (Test-Path -LiteralPath (Join-Path $repo 'tests/Integration/TenantIsolation/T
 
     Push-Location -LiteralPath $repo
     try {
-        dotnet run --project tests/Integration/TenantIsolation/TenantIsolation.Validation.csproj --configuration Release -- --create-fresh
+        $harnessArgs = @('--create-fresh')
+        if ($TenantIsolationRerun) { $harnessArgs += '--catalog-rerun' }
+        dotnet run --project tests/Integration/TenantIsolation/TenantIsolation.Validation.csproj --configuration Release -- @harnessArgs
         if ($LASTEXITCODE -ne 0) { throw 'The secured Customer and Vehicle validation failed.' }
     } finally {
         Pop-Location
