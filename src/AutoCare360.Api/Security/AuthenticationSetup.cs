@@ -133,6 +133,16 @@ internal static class AuthenticationSetup
                 return;
             }
 
+            // The local OIDC redirect URI is fixed. Never derive a different redirect URI
+            // from a caller-supplied loopback alias or port in the Host header.
+            if (context.RequestServices.GetRequiredService<PlatformLocalMode>().Enabled &&
+                context.Request.Path.StartsWithSegments("/api/v1/auth/platform") &&
+                (!context.Request.Host.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || context.Request.Host.Port != PlatformAuthentication.LocalPort))
+            {
+                await Results.Problem(statusCode: 403).ExecuteAsync(context);
+                return;
+            }
+
             // Swagger describes the contracts without enabling operational endpoints.
             var localSwagger = context.Request.Path.StartsWithSegments("/swagger") &&
                 app.Environment.IsDevelopment() && context.Request.IsHttps && IsLoopback(context) &&

@@ -30,9 +30,13 @@ if (localRequested && (!builder.Environment.IsDevelopment() || testingRequested)
     throw new InvalidOperationException("Local development mode requires Development and cannot be combined with authentication testing.");
 var authRequested = localRequested || testingRequested;
 var authEnabled = localRequested || testingRequested && (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Test"));
+var platformLoginRequested = builder.Configuration.GetValue("PlatformIdentity:LocalSignInEnabled", false);
+if (platformLoginRequested && !localRequested)
+    throw new InvalidOperationException("Platform sign-in requires the guarded local development host.");
+builder.Services.AddSingleton(new PlatformLocalMode(platformLoginRequested));
 var operationalEnabled = localRequested || authEnabled && builder.Configuration.GetValue("AuthenticationTesting:EnableOperations", false);
 var angularEnabled = localRequested || operationalEnabled && builder.Configuration.GetValue("AuthenticationTesting:ServeAngular", false);
-if (localRequested) builder.Configuration["AuthenticationTesting:Port"] = "55643";
+if (localRequested) builder.Configuration["AuthenticationTesting:Port"] = PlatformAuthentication.LocalPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
 var localDatabase = localRequested ? new LocalDevelopmentDatabase(builder.Configuration.GetConnectionString("AutoCare360")) : null;
 var authDatabase = authEnabled && !localRequested
     ? new SqlAuthenticationDatabase(builder.Configuration.GetConnectionString("AuthenticationTesting"), operationalEnabled, angularEnabled,
@@ -81,6 +85,7 @@ builder.Services.AddSingleton<IAccountPasswords, FrameworkAccountPasswords>();
 builder.Services.AddSingleton<IChallengeSecrets, ChallengeSecrets>();
 builder.Services.AddSingleton(TimeProvider.System);
 if (authEnabled) builder.AddEmployeeAuthentication();
+if (platformLoginRequested) builder.AddLocalPlatformSignIn();
 
 var app = builder.Build();
 
