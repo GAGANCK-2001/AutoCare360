@@ -23,13 +23,19 @@ public sealed class RepairOrderService(IRepairOrderRepository repository, ICurre
 {
     public Task<RepairOrderDto> ConvertAsync(Guid id, string? version, string? key, CancellationToken ct)
     {
+        var normalized = ValidateConversion(version, key);
+        return repository.ConvertAsync(id, normalized, key!, actor.EmployeeId, ct);
+    }
+
+    internal static string ValidateConversion(string? version, string? key)
+    {
         if (string.IsNullOrWhiteSpace(key) || key.Length is < 16 or > 128 || key.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_')))
             throw Invalid("Idempotency-Key", "A random key of 16 to 128 URL-safe characters is required.");
         byte[] token;
         try { token = Convert.FromBase64String(version ?? ""); }
         catch (FormatException) { throw Invalid("version", "A valid version is required."); }
         if (token.Length != 8) throw Invalid("version", "A valid version is required.");
-        return repository.ConvertAsync(id, Convert.ToBase64String(token), key, actor.EmployeeId, ct);
+        return Convert.ToBase64String(token);
     }
 
     public async Task<RepairOrderDto> GetAsync(Guid id, CancellationToken ct) =>

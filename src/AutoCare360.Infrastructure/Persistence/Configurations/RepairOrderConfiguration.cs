@@ -22,7 +22,7 @@ public sealed class RepairOrderConfiguration : IEntityTypeConfiguration<RepairOr
         b.HasOne<ServiceRequest>().WithMany()
             .HasForeignKey(x => new { x.TenantId, x.SourceRequestId, x.CustomerId, x.VehicleId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id, x.CustomerId, x.VehicleId }).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<UserAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.CreatedById })
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.CreatedById })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasMany(x => x.Items).WithOne().HasForeignKey(x => new { x.TenantId, x.OrderId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
@@ -59,7 +59,7 @@ public sealed class ConversionReplayConfiguration : IEntityTypeConfiguration<Con
         b.HasIndex(x => x.ExpiresAtUtc);
         b.HasOne<RepairOrder>().WithMany().HasForeignKey(x => new { x.TenantId, x.OrderId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<UserAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId })
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }

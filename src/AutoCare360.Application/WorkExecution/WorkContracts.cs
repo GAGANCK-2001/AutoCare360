@@ -39,6 +39,12 @@ public sealed class WorkService(IWorkRepository repository, AutoCare360.Applicat
         await repository.AuthorizationHistoryAsync(id, actor.EmployeeId, manager, ct) ?? throw new WorkNotFoundException();
     public Task<WorkDetail> ExecuteAsync(WorkCommand c, CancellationToken ct)
     {
+        ValidateCommand(c);
+        return repository.ExecuteAsync(c, actor.EmployeeId, ct);
+    }
+    public static void ValidateCommand(WorkCommand c)
+    {
+        ArgumentNullException.ThrowIfNull(c);
         if (c.Action is not ("create" or "assign" or "authorize" or "revoke" or "start" or "pause" or "resume" or "task" or "complete-task" or "record" or "request-correction" or "correct" or "request-completion" or "inspect-approve" or "inspect-reject" or "close" or "cancel" or "issue" or "return" or "release")) throw new WorkValidationException("action","Unsupported operation.");
         if (c.Id == Guid.Empty) throw new WorkValidationException("id", "An ID is required.");
         if (c.Key is null || c.Key.Length is < 16 or > 128 || c.Key.Any(x => !char.IsAsciiLetterOrDigit(x) && x is not ('-' or '_')))
@@ -59,7 +65,6 @@ public sealed class WorkService(IWorkRepository repository, AutoCare360.Applicat
         if (c.Action == "record" && c.Kind is not ("labor" or "inspection-note" or "odometer" or "note")) throw new WorkValidationException("kind","Unsupported record kind.");
         if (c.Action == "record" && c.Kind is "labor" or "odometer" && (c.Quantity is null || c.Quantity < 0 || c.Quantity > 1000000 || decimal.Round(c.Quantity.Value, 4) != c.Quantity)) throw new WorkValidationException("quantity","Provide a bounded nonnegative reading or duration.");
         if (c.Action is "issue" or "return" or "release") WorkRules.Quantity(c.Quantity ?? 0);
-        return repository.ExecuteAsync(c, actor.EmployeeId, ct);
     }
     public Task<WorkDetail> GetAsync(Guid id, bool manager, CancellationToken ct) =>
         GetCore(id, manager, ct);

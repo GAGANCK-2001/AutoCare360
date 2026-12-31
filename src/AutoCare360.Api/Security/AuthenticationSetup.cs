@@ -97,6 +97,7 @@ internal static class AuthenticationSetup
             options.HeaderName = CsrfHeader;
             options.SuppressReadingTokenFromFormBody = true;
         });
+        builder.Services.AddSingleton<IAntiforgeryAdditionalDataProvider, PlatformAntiforgeryAdditionalData>();
 
         var perSource = ReadLimit(config, "RequestsPerSourcePerMinute", 20, 1, 10000);
         var global = ReadLimit(config, "RequestsGloballyPerMinute", 100, 1, 10000);

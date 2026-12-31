@@ -24,6 +24,12 @@ public sealed class EstimateService(IEstimateRepository repository, ICurrentActo
 {
     public Task<EstimateDto> ExecuteAsync(EstimateCommand command, CancellationToken ct)
     {
+        ValidateCommand(command);
+        return repository.ExecuteAsync(command, actor.EmployeeId, ct);
+    }
+
+    internal static void ValidateCommand(EstimateCommand command)
+    {
         if (command.Id == Guid.Empty) throw new EstimateValidationException("id", "An ID is required.");
         if (command.Action is not ("create" or "draft" or "submit" or "approve" or "decline" or "revise" or "cancel"))
             throw new EstimateValidationException("action", "Invalid operation.");
@@ -45,7 +51,6 @@ public sealed class EstimateService(IEstimateRepository repository, ICurrentActo
             throw new EstimateValidationException("evidence", "Verified consent evidence is required.");
         if (command.Action is "decline" or "cancel" && (string.IsNullOrWhiteSpace(command.Reason) || command.Reason.Trim().Length > 500))
             throw new EstimateValidationException("reason", "A reason of at most 500 characters is required.");
-        return repository.ExecuteAsync(command, actor.EmployeeId, ct);
     }
     public async Task<EstimateDto> GetAsync(Guid id, CancellationToken ct) =>
         await repository.GetAsync(id, ct) ?? throw new EstimateNotFoundException();

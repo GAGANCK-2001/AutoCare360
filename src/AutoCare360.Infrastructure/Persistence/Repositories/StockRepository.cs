@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using AutoCare360.Application.Inventory;
 using AutoCare360.Application.Tenancy;
+using AutoCare360.Application.Users;
 using AutoCare360.Domain.Inventory;
 using AutoCare360.Domain.Service;
 using AutoCare360.Domain.Users;
@@ -42,10 +43,25 @@ public sealed class StockRepository(AutoCare360DbContext db, ICurrentTenant tena
     {
         if (Version(version) != supplied) throw new StockConflictException("Stock changed. Reload before retrying.");
     }
-    public async Task<StockResult> ExecuteAsync(StockCommand c, Guid actor, CancellationToken ct)
+    public async Task<StockResult> ExecuteAsync(StockCommand c, Guid actor, CancellationToken ct) =>
+        (await ExecuteWithReplayAsync(c, actor, ct)).Result;
+
+    // platformActor is set only by a protected, unregistered boundary that
+    // authenticates the cookie and locks/revalidates session and assignment.
+    internal async Task<(StockResult Result, bool Replayed, bool SelfApproval)> ExecuteWithReplayAsync(
+        StockCommand c, Guid actor, CancellationToken ct, bool platformActor = false)
     {
         if (db.Database.CurrentTransaction is null) throw new InvalidOperationException("Protected transaction required.");
         var tid = Tenant;
+        if (platformActor)
+        {
+            var platform = await db.Set<GarageActorRecord>().SingleOrDefaultAsync(x => x.TenantId == tid && x.Id == actor &&
+                x.Kind == 2 && x.EmployeeId == null && x.PlatformAssignmentId != null, ct);
+            if (platform?.PlatformAssignmentId is not { } assignmentId ||
+                !await db.Set<PlatformAssignmentRecord>().AnyAsync(x => x.Id == assignmentId && x.IsActive &&
+                    x.Permission == (int)PlatformPermission.SuperAdministrator, ct))
+                throw new StockConflictException("Platform stock attribution is unavailable.");
+        }
         var resource = "stock:" + tid.ToString("N");
         await db.Database.ExecuteSqlInterpolatedAsync($"DECLARE @r int; EXEC @r = sp_getapplock @Resource={resource}, @LockMode='Exclusive', @LockOwner='Transaction', @LockTimeout=10000; IF @r < 0 THROW 51005, 'Stock lock unavailable.', 1;", ct);
         var fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(c with { Key = null }))));
@@ -54,10 +70,11 @@ public sealed class StockRepository(AutoCare360DbContext db, ICurrentTenant tena
         if (replay is not null)
         {
             if (replay.Fingerprint != fingerprint) throw new StockConflictException("The key was used for a different operation.");
-            return JsonSerializer.Deserialize<StockResult>(replay.Response)!;
+            return (JsonSerializer.Deserialize<StockResult>(replay.Response)!, true, false);
         }
         var location = await Location(ct);
         StockResult result;
+        var selfApproval = false;
         if (c.Action == "part")
         {
             if (await db.Set<StockPart>().AnyAsync(x => x.TenantId == tid && x.Sku == StockRules.Sku(c.Sku), ct))
@@ -102,6 +119,7 @@ public sealed class StockRepository(AutoCare360DbContext db, ICurrentTenant tena
             {
                 b = await Balance(c.Id,location.Id,ct); CheckVersion(b.RowVersion,c.Version);
                 adjustment = new(tid,b.Id,c.Quantity,c.Damaged,StockRules.Text(c.Reason,"reason",500),actor,Now,c.Version!); db.Add(adjustment);
+                if (platformActor) adjustment.MarkPlatformRequester();
             }
             else
             {
@@ -109,7 +127,8 @@ public sealed class StockRepository(AutoCare360DbContext db, ICurrentTenant tena
                     ?? throw new StockNotFoundException();
                 b = await Balance(adjustment.BalanceId,location.Id,ct); CheckVersion(adjustment.RowVersion,c.Version);
                 CheckVersion(b.RowVersion,adjustment.BalanceVersion);
-                adjustment.Approve(actor,Now);
+                selfApproval = platformActor && adjustment.RequestedBy == actor;
+                if (platformActor) adjustment.ApproveByPlatform(actor,Now); else adjustment.Approve(actor,Now);
                 b.Apply(adjustment.Delta,0,adjustment.Damaged ? adjustment.Delta : 0);
                 movement = new(tid,b.Id,"adjustment",adjustment.Delta,actor,Now,adjustment.Reason,null,adjustment.Id); db.Add(movement);
             }
@@ -121,7 +140,7 @@ public sealed class StockRepository(AutoCare360DbContext db, ICurrentTenant tena
         if (c.Action == "part") await db.SaveChangesAsync(ct);
         db.Add(new StockReplay(tid,actor,c.Key!,fingerprint,JsonSerializer.Serialize(result)));
         await db.SaveChangesAsync(ct);
-        return result;
+        return (result, false, selfApproval);
     }
     public async Task<StockPage<StockPartDto>> PartsAsync(int page, int size, string? search, CancellationToken ct)
     {

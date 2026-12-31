@@ -4,10 +4,10 @@ namespace AutoCare360.Application.Users;
 // The exact validated issuer identifies the Entra tenant or Keycloak realm.
 public sealed record PlatformIdentityKey(string Issuer, string SubjectId);
 
-public enum PlatformPermission { GarageDirectoryRead = 1 }
+public enum PlatformPermission { GarageDirectoryRead = 1, SuperAdministrator = 2 }
 
 public sealed record PlatformAccessAssignment(Guid Id, PlatformIdentityKey Identity,
-    PlatformPermission Permission, bool IsActive);
+    PlatformPermission Permission, bool IsActive, string? Revision = null);
 
 // Return all matches, including inactive ones, so duplicates cannot be hidden.
 public interface IPlatformAssignmentReader
@@ -29,8 +29,8 @@ public interface IPlatformSessionStore
     Task RevokeAssignmentSessionsAsync(Guid assignmentId, CancellationToken ct);
 }
 
-public enum PlatformAuditAction { DirectoryAssignmentEvaluation = 1 }
-public enum PlatformAuditOutcome { Ineligible = 1, Eligible = 2 }
+public enum PlatformAuditAction { DirectoryAssignmentEvaluation = 1, AssignmentGranted = 2, AssignmentRevoked = 3, AssignmentReactivated = 4, SessionCreated = 5, SessionRevoked = 6 }
+public enum PlatformAuditOutcome { Ineligible = 1, Eligible = 2, Succeeded = 3 }
 
 // No tokens, claims, email, raw provider identity, exception messages, or request data.
 // AssignmentId is an internal opaque identifier, never a provider subject or session token.

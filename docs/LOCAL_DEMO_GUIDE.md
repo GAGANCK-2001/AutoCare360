@@ -1,5 +1,10 @@
 # Local developer demo on Windows
 
+The employee sign-in page links to the separate `/platform` entry page. It can
+start guarded local provider sign-in when configured, but platform operations
+are not yet available: signing in does not itself grant access. Garage selection,
+platform operation screens and a normal-app platform grant remain unfinished.
+
 ## Persistent local development (under validation)
 
 The separate persistent local path targets **only** `MSI\SQLEXPRESS / AutoCare360` using Windows authentication. It is restricted to Development and loopback HTTPS at `https://localhost:55643`; the integration-test guard is unchanged. The Angular shell, administrator sign-in, authenticated customer view, Inventory permission denial and retained session after host restart were verified on this address. Existing records with unknown tenant ownership must not be assigned without the owner's explicit mapping.
@@ -56,6 +61,23 @@ Pop-Location
 The repository pins SDK 10.0.405 with latest-feature roll-forward. The selected version appears in `dotnet --version`. The Angular build updates the API's local `wwwroot` output.
 
 ## Create and open a fresh demo
+
+For the current uncommitted actor-foundation tree, build the API and the demo
+launcher first, then run the already-built launcher from the repository root:
+
+```powershell
+dotnet build src/AutoCare360.Api/AutoCare360.Api.csproj -c Release -m:1
+dotnet build tests/Integration/AngularAuth/AngularAuth.Validation.csproj -c Release -m:1
+dotnet tests/Integration/AngularAuth/bin/Release/net10.0/AngularAuth.Validation.dll --demo-fresh
+```
+
+This is an **employee** demonstration. It creates and retains a new synthetic
+database, prompts privately for a demo-only password, and opens the browser as
+the synthetic North workshop manager. It does not grant platform access. The
+browser uses the harness's temporary test certificate and is configured to
+accept it; this does not validate normal browser certificate trust. Do not use
+real customer or employee data. Close the browser to stop the host; verify the
+listener has stopped if the launcher is interrupted.
 
 ```powershell
 dotnet run --project tests/Integration/AngularAuth/AngularAuth.Validation.csproj -c Release -- --demo-fresh

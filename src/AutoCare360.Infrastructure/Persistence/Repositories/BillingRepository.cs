@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using AutoCare360.Application.Billing;
 using AutoCare360.Application.Tenancy;
+using AutoCare360.Application.Users;
 using AutoCare360.Domain.Billing;
 using AutoCare360.Domain.Estimates;
 using AutoCare360.Domain.Inventory;
@@ -85,7 +86,13 @@ public sealed class BillingRepository(AutoCare360DbContext db, ICurrentTenant te
         }
         return BillingRules.Snapshot(order, w.Id, auth.Id, estimate.Id, revision.Id, inspection.Sequence, pricing, lines);
     }
-    public async Task<InvoiceDto> ExecuteAsync(BillingCommand c, Guid actor, CancellationToken ct)
+    public async Task<InvoiceDto> ExecuteAsync(BillingCommand c, Guid actor, CancellationToken ct) =>
+        (await ExecuteWithReplayAsync(c, actor, ct)).Result;
+
+    // platformActor is used only by a protected unregistered boundary after
+    // authenticating and locking the platform session and assignment.
+    internal async Task<(InvoiceDto Result, bool Replayed, bool SelfReversal)> ExecuteWithReplayAsync(
+        BillingCommand c, Guid actor, CancellationToken ct, bool platformActor = false)
     {
         if (db.Database.CurrentTransaction is null) throw new InvalidOperationException("Protected transaction required.");
         foreach (var prefix in new[] { "estimates:", "work:", "stock:", "billing:" })
@@ -98,10 +105,11 @@ public sealed class BillingRepository(AutoCare360DbContext db, ICurrentTenant te
         if (replay is not null)
         {
             if (replay.Fingerprint != fp) throw new BillingConflictException("The key was used for another command.");
-            return JsonSerializer.Deserialize<InvoiceDto>(replay.Response)!;
+            return (JsonSerializer.Deserialize<InvoiceDto>(replay.Response)!, true, false);
         }
         var now = Now;
         Invoice invoice;
+        var selfReversal = false;
         if (c.Action == "create")
         {
             var snapshot = await Sources(c.Id, ct);
@@ -154,7 +162,17 @@ public sealed class BillingRepository(AutoCare360DbContext db, ICurrentTenant te
                         throw new BillingConflictException("A completed handover requires a reviewed financial correction workflow.");
                     var original = await db.Set<Payment>().SingleOrDefaultAsync(x => x.TenantId == T && x.InvoiceId == invoice.Id && x.Id == c.PaymentId, ct)
                         ?? throw new BillingNotFoundException();
-                    if (original.ActorId == actor) throw new BillingConflictException("A different employee must reverse the payment.");
+                    selfReversal = original.ActorId == actor;
+                    if (selfReversal)
+                    {
+                        if (!platformActor) throw new BillingConflictException("A different employee must reverse the payment.");
+                        var platform = await db.Set<GarageActorRecord>().SingleOrDefaultAsync(x => x.TenantId == T && x.Id == actor &&
+                            x.Kind == 2 && x.EmployeeId == null && x.PlatformAssignmentId != null, ct);
+                        if (platform?.PlatformAssignmentId is not { } assignmentId ||
+                            !await db.Set<PlatformAssignmentRecord>().AnyAsync(x => x.Id == assignmentId && x.IsActive &&
+                                x.Permission == (int)PlatformPermission.SuperAdministrator, ct))
+                            throw new BillingConflictException("Platform reversal attribution is unavailable.");
+                    }
                     if (await db.Set<PaymentReversal>().AnyAsync(x => x.TenantId == T && x.PaymentId == original.Id, ct))
                         throw new BillingConflictException("Payment already reversed.");
                     invoice.Reverse(original.Amount);
@@ -170,7 +188,7 @@ public sealed class BillingRepository(AutoCare360DbContext db, ICurrentTenant te
             var result = await Detail(invoice, ct);
             db.Add(new BillingReplay(T, actor, c.Key!, fp, JsonSerializer.Serialize(result)));
             await db.SaveChangesAsync(ct);
-            return result;
+            return (result, false, selfReversal);
         }
         catch (DbUpdateConcurrencyException) { throw new BillingConflictException("Invoice changed. Reload before retrying."); }
     }

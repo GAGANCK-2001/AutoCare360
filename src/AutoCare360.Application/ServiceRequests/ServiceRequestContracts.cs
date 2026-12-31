@@ -61,11 +61,16 @@ public sealed class ServiceRequestService(IServiceRequestRepository repository, 
 {
     public Task<ServiceRequestDto> CreateAsync(CreateServiceRequest request, string? key, CancellationToken ct)
     {
+        ValidateCreate(request, key);
+        return repository.CreateAsync(request, key!, actor.EmployeeId, ct);
+    }
+
+    internal static void ValidateCreate(CreateServiceRequest request, string? key)
+    {
         if (string.IsNullOrWhiteSpace(key) || key.Length is < 16 or > 128 || key.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_')))
             throw new ServiceRequestValidationException(new Dictionary<string, string[]> { ["Idempotency-Key"] = ["A random key of 16 to 128 URL-safe characters is required."] });
         if (request.CustomerId == Guid.Empty || request.VehicleId == Guid.Empty)
             throw new ServiceRequestValidationException(new Dictionary<string, string[]> { ["references"] = ["Customer and vehicle are required."] });
-        return repository.CreateAsync(request, key, actor.EmployeeId, ct);
     }
 
     public async Task<ServiceRequestDto> GetAsync(Guid id, CancellationToken ct) =>

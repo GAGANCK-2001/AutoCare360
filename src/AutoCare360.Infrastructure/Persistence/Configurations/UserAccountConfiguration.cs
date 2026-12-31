@@ -8,7 +8,9 @@ public sealed class UserAccountConfiguration : IEntityTypeConfiguration<UserAcco
 {
     public void Configure(EntityTypeBuilder<UserAccount> builder)
     {
-        builder.ToTable("EmployeeAccounts");
+        // Employee actor creation is enforced by an INSERT trigger. SQL Server
+        // cannot use the direct OUTPUT form on a table with an enabled trigger.
+        builder.ToTable("EmployeeAccounts", table => table.UseSqlOutputClause(false));
         builder.HasAlternateKey(account => new { account.TenantId, account.Id });
         builder.HasIndex(account => new { account.TenantId, account.NormalizedLogin }).IsUnique();
         builder.Property(account => account.UserLogin).HasMaxLength(100);

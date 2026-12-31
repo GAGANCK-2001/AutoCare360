@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using AutoCare360.Application.Claims;
 using AutoCare360.Application.Tenancy;
+using AutoCare360.Application.Users;
 using AutoCare360.Domain.Claims;
 using AutoCare360.Domain.Estimates;
 using AutoCare360.Domain.Service;
@@ -37,7 +38,14 @@ public sealed class ClaimRepository(AutoCare360DbContext db, ICurrentTenant tena
         return (match.Estimate, match.Revision, snapshot.Total, snapshot.Policy.Currency, approvedAt);
     }
 
-    public async Task<ClaimDto> ExecuteAsync(ClaimCommand c, Guid actor, CancellationToken ct)
+    public async Task<ClaimDto> ExecuteAsync(ClaimCommand c, Guid actor, CancellationToken ct) =>
+        (await ExecuteWithReplayAsync(c, actor, ct)).Result;
+
+    // platformSelfReview is only for the unregistered platform boundary, which
+    // authenticates the cookie and locks/revalidates session and assignment.
+    // Actor identity alone is never proof of a platform login.
+    internal async Task<(ClaimDto Result, bool Replayed)> ExecuteWithReplayAsync(ClaimCommand c, Guid actor, CancellationToken ct,
+        bool preserveExpiredReplays = false, bool platformSelfReview = false)
     {
         if (db.Database.CurrentTransaction is null) throw new InvalidOperationException("A protected write transaction is required.");
         var tid = tenant.TenantId;
@@ -52,9 +60,13 @@ public sealed class ClaimRepository(AutoCare360DbContext db, ICurrentTenant tena
             if (replay is not null && replay.ExpiresAtUtc > Now)
             {
                 if (replay.Fingerprint != fingerprint) throw new ClaimConflictException("The key was used for a different request.");
-                return JsonSerializer.Deserialize<ClaimDto>(replay.Response, Json)!;
+                return (JsonSerializer.Deserialize<ClaimDto>(replay.Response, Json)!, true);
             }
-            if (replay is not null) { db.Remove(replay); await db.SaveChangesAsync(ct); }
+            if (replay is not null)
+            {
+                if (preserveExpiredReplays) throw new ClaimConflictException("The expired idempotency key cannot be reused.");
+                db.Remove(replay); await db.SaveChangesAsync(ct);
+            }
         }
         var orderForDelivery = c.Action == "create" ? c.Id : await db.Set<InsuranceClaim>().Where(x => x.TenantId == tid && x.Id == c.Id).Select(x => (Guid?)x.RepairOrderId).SingleOrDefaultAsync(ct);
         if (orderForDelivery.HasValue && await db.Set<AutoCare360.Domain.Delivery.VehicleDelivery>().AnyAsync(x => x.TenantId == tid && x.OrderId == orderForDelivery && x.State == AutoCare360.Domain.Delivery.DeliveryState.Completed, ct))
@@ -103,7 +115,19 @@ public sealed class ClaimRepository(AutoCare360DbContext db, ICurrentTenant tena
                     db.Add(new ClaimSubmission(tid, claim.Id, claim.RepairOrderId, approved.Estimate, approved.Revision,
                         claim.CurrentSequence, approved.Amount, approved.Currency, c.Consent, actor, now));
                     break;
-                case "review": claim.Review(actor, now); break;
+                case "review":
+                    if (platformSelfReview && claim.SubmittedById == actor)
+                    {
+                        var platformActor = await db.Set<GarageActorRecord>().SingleOrDefaultAsync(x =>
+                            x.TenantId == tid && x.Id == actor && x.Kind == 2 && x.EmployeeId == null && x.PlatformAssignmentId != null, ct);
+                        if (platformActor?.PlatformAssignmentId is not { } assignmentId ||
+                            !await db.Set<PlatformAssignmentRecord>().AnyAsync(x => x.Id == assignmentId && x.IsActive &&
+                                x.Permission == (int)PlatformPermission.SuperAdministrator, ct))
+                            throw new ClaimConflictException("Platform review attribution is unavailable.");
+                        claim.ReviewBySamePlatformActor(actor, now);
+                    }
+                    else claim.Review(actor, now);
+                    break;
                 case "decide":
                     var submission = await db.Set<ClaimSubmission>().SingleOrDefaultAsync(x => x.TenantId == tid &&
                         x.ClaimId == claim.Id && x.Sequence == claim.CurrentSequence && x.Id == c.SubmissionId, ct)
@@ -130,7 +154,7 @@ public sealed class ClaimRepository(AutoCare360DbContext db, ICurrentTenant tena
                 db.Add(new ClaimReplay(tid, actor, c.Key!, fingerprint, JsonSerializer.Serialize(dto, Json), now.AddHours(24)));
                 await db.SaveChangesAsync(ct);
             }
-            return dto;
+            return (dto, false);
         }
         catch (DbUpdateConcurrencyException) { throw new ClaimConflictException("The claim changed. Reload before retrying."); }
     }

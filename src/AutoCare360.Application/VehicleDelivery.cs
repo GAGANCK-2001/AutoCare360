@@ -22,6 +22,12 @@ public sealed class DeliveryService(IDeliveryRepository repository, AutoCare360.
 {
     public Task<DeliveryDto> ExecuteAsync(DeliveryCommand c, CancellationToken ct)
     {
+        ValidateCommand(c);
+        return repository.ExecuteAsync(c, actor.EmployeeId, ct);
+    }
+    public static void ValidateCommand(DeliveryCommand c)
+    {
+        ArgumentNullException.ThrowIfNull(c);
         if (c.Id == Guid.Empty || c.Action is not ("prepare" or "complete" or "cancel"))
             throw new DeliveryValidationException("command", "A valid resource and action are required.");
         if (c.Key is null || c.Key.Length is < 16 or > 128 || c.Key.Any(x => !char.IsAsciiLetterOrDigit(x) && x is not ('-' or '_')))
@@ -41,7 +47,6 @@ public sealed class DeliveryService(IDeliveryRepository repository, AutoCare360.
                 throw new DeliveryValidationException("handover", "Handover details are required.");
             if (c.Action == "cancel") DeliveryRules.Reason(c.Reason);
         }
-        return repository.ExecuteAsync(c, actor.EmployeeId, ct);
     }
     public async Task<DeliveryDto> GetAsync(Guid id, CancellationToken ct) =>
         await repository.GetAsync(id, ct) ?? throw new DeliveryNotFoundException();

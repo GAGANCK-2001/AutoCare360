@@ -61,9 +61,15 @@ public sealed class ServiceHistoryReader(AutoCare360DbContext db, ICurrentTenant
                       AND later.ExecutionId = w.Id AND later.Action = 'authorize' AND later.Sequence > ae.Sequence))
               AND a.RecordedAtUtc <= inspection.AtUtc AND a.VerifiedAtUtc <= inspection.AtUtc
               AND inspection.AtUtc <= i.IssuedAtUtc
-              AND w.TechnicianId IS NOT NULL AND inspection.ActorId <> w.TechnicianId
-              AND NOT EXISTS (SELECT 1 FROM WorkTasks t WHERE t.TenantId = d.TenantId AND t.ExecutionId = w.Id AND t.CreatedBy = inspection.ActorId)
-              AND NOT EXISTS (SELECT 1 FROM WorkRecords r2 WHERE r2.TenantId = d.TenantId AND r2.ExecutionId = w.Id AND r2.ActorId = inspection.ActorId)
+              AND w.TechnicianId IS NOT NULL AND (
+                  (inspection.ActorId <> w.TechnicianId
+                   AND NOT EXISTS (SELECT 1 FROM WorkTasks t WHERE t.TenantId = d.TenantId AND t.ExecutionId = w.Id AND t.CreatedBy = inspection.ActorId)
+                   AND NOT EXISTS (SELECT 1 FROM WorkRecords r2 WHERE r2.TenantId = d.TenantId AND r2.ExecutionId = w.Id AND r2.ActorId = inspection.ActorId))
+                  OR EXISTS (SELECT 1 FROM PlatformOperationAuditEvents pa
+                      JOIN GarageActors ga ON ga.TenantId = pa.TenantId AND ga.Id = pa.ActorId AND ga.Kind = 2
+                      WHERE pa.TenantId = d.TenantId AND pa.TargetId = w.Id AND pa.ActorId = inspection.ActorId
+                          AND pa.RelatedWorkSequence = inspection.Sequence AND pa.Operation = 155 AND pa.Outcome = 1)
+              )
               AND NOT EXISTS (SELECT 1 FROM WorkEvents later WHERE later.TenantId = d.TenantId AND later.ExecutionId = w.Id
                   AND later.Sequence > inspection.Sequence AND later.Action <> 'close')
               AND EXISTS (SELECT 1 FROM WorkEvents closed WHERE closed.TenantId = d.TenantId AND closed.ExecutionId = w.Id
@@ -93,6 +99,17 @@ public sealed class ServiceHistoryReader(AutoCare360DbContext db, ICurrentTenant
             return await ReadConsistentAsync(t, vehicleId, page, size, rcsi == 1, ct);
         }
         catch (DbException) { throw new HistoryUnavailableException(); }
+    }
+
+    // Used only by a caller that already holds the protected serializable
+    // transaction; starting a nested transaction would fail and releasing it
+    // early would break session/assignment revalidation.
+    internal Task<ServiceHistoryPage> ReadWithinSerializableTransactionAsync(Guid vehicleId, int page, int size, CancellationToken ct)
+    {
+        if (db.Database.CurrentTransaction?.GetDbTransaction().IsolationLevel != IsolationLevel.Serializable)
+            throw new InvalidOperationException("A serializable read transaction is required.");
+        if (page < 1 || size is < 1 or > 100) throw new HistoryPagingException();
+        return ReadPageAsync(tenant.TenantId, vehicleId, page, size, ct);
     }
 
     private async Task<ServiceHistoryPage> ReadConsistentAsync(Guid t, Guid vehicleId, int page, int size, bool rcsi, CancellationToken ct)

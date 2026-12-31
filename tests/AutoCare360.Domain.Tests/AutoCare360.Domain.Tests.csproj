@@ -20,5 +20,15 @@
   <ItemGroup>
     <Compile Include="../Integration/TenantIsolation/HarnessDiagnostics.cs" Link="HarnessDiagnostics.cs" />
     <Compile Include="../Integration/TenantIsolation/HarnessTarget.cs" Link="HarnessTarget.cs" />
+    <Compile Include="../Integration/PlatformDemo/PlatformDemoTarget.cs" Link="PlatformDemoTarget.cs" />
+    <Compile Include="../Integration/PlatformDemo/SyntheticFixtures.cs" Link="PlatformDemoSyntheticFixtures.cs" />
+    <Compile Include="../Integration/KeycloakSqlDemo/DemoTarget.cs" Link="KeycloakSqlDemoTarget.cs" />
+    <Compile Include="../Integration/KeycloakSqlDemo/DemoSession.cs" Link="KeycloakSqlDemoSession.cs" />
+    <Compile Include="../Integration/KeycloakSqlDemo/DemoDirectory.cs" Link="KeycloakSqlDemoDirectory.cs" />
+    <Compile Include="../Integration/KeycloakSqlDemo/DemoHost.cs" Link="KeycloakSqlDemoHost.cs" />
+    <Compile Include="../Integration/KeycloakSqlDemo/DemoCallbackDiagnostics.cs" Link="KeycloakSqlDemoCallbackDiagnostics.cs" />
+    <Compile Include="../Integration/KeycloakSqlDemo/BoundSessionSql.cs" Link="KeycloakBoundSessionSql.cs" />
+    <Compile Include="../Integration/KeycloakSqlDemo/KeycloakRequestSql.cs" Link="KeycloakRequestSql.cs" />
+    <Compile Include="../Integration/KeycloakSqlDemo/KeycloakRequestCleanup.cs" Link="KeycloakRequestCleanup.cs" />
   </ItemGroup>
 </Project>

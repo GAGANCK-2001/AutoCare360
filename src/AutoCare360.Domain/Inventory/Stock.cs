@@ -121,15 +121,26 @@ public sealed class StockAdjustment : Entity, ITenantOwned
     public bool Damaged { get; private set; }
     public string Reason { get; private set; } = "";
     public Guid RequestedBy { get; private set; }
+    public int RequestedActorKind { get; private set; } = 1;
     public DateTime RequestedAtUtc { get; private set; }
     public Guid? ApprovedBy { get; private set; }
+    public int? ApprovedActorKind { get; private set; }
     public DateTime? ApprovedAtUtc { get; private set; }
     public byte[] RowVersion { get; private set; } = [];
     public void Approve(Guid actor, DateTime now)
     {
         if (actor == Guid.Empty || actor == RequestedBy || ApprovedBy is not null)
             throw new StockConflictException("A different manager must approve a pending adjustment.");
-        ApprovedBy = actor; ApprovedAtUtc = now;
+        ApprovedBy = actor; ApprovedActorKind = 1; ApprovedAtUtc = now;
+    }
+    // The caller must authenticate and revalidate the platform actor within the
+    // same protected transaction. Actor kind by itself is not authorization.
+    internal void MarkPlatformRequester() => RequestedActorKind = 2;
+    internal void ApproveByPlatform(Guid actor, DateTime now)
+    {
+        if (actor == Guid.Empty || ApprovedBy is not null || (actor == RequestedBy && RequestedActorKind != 2))
+            throw new StockConflictException("Platform approval attribution is unavailable.");
+        ApprovedBy = actor; ApprovedActorKind = 2; ApprovedAtUtc = now;
     }
 }
 public sealed class StockMovement : Entity, ITenantOwned

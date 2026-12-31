@@ -9,6 +9,9 @@ using System.Text.Json;
 using AutoCare360.Api.Security;
 using AutoCare360.Application.Users;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
@@ -36,6 +39,176 @@ public sealed class LocalPlatformOpenIdTests
     private const string PlatformCookie = "__Host-AutoCare360-Platform";
 
     [Fact]
+    public async Task DatabaseBoundTicketRequiresValidatedCookieAndLiveMatchingState()
+    {
+        using var host = new Host(keycloak: true, boundSessions: true);
+        using var client = host.Browser();
+        var callback = await SignIn(client, host.Provider);
+        Assert.Equal(HttpStatusCode.Redirect, callback.StatusCode);
+        Assert.Equal(1, host.BoundSessions.Created);
+        var cookie = Assert.Single(callback.Headers.GetValues("Set-Cookie"), x => x.StartsWith(PlatformCookie + "="));
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/auth/platform/session")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/platform/garages")).StatusCode);
+        var csrf = await client.GetAsync("/api/v1/auth/csrf");
+        var xsrf = Assert.Single(csrf.Headers.GetValues("Set-Cookie"), x => x.StartsWith("XSRF-TOKEN="))
+            .Split(';')[0].Split('=', 2)[1];
+        using (var write = new HttpRequestMessage(HttpMethod.Post, "/api/v1/service-requests")
+               { Content = new StringContent("{}", Encoding.UTF8, "application/json") })
+        {
+            write.Headers.Add("X-XSRF-TOKEN", Uri.UnescapeDataString(xsrf));
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(write)).StatusCode);
+        }
+        using var forged = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost:55643"), HandleCookies = false, AllowAutoRedirect = false });
+        forged.DefaultRequestHeaders.Add("X-Platform-Session", host.BoundSessions.FirstId.ToString("D"));
+        forged.DefaultRequestHeaders.Add("X-Platform-Subject", ObjectId);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await forged.GetAsync("/api/v1/auth/platform/session")).StatusCode);
+        host.BoundSessions.RevokeAll();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/auth/platform/session")).StatusCode);
+        forged.DefaultRequestHeaders.Add("Cookie", cookie.Split(';')[0]);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await forged.GetAsync("/api/v1/auth/platform/session")).StatusCode);
+    }
+
+    [Fact]
+    public async Task PlatformAntiforgeryRequiresTheSameValidatedServerHeldSession()
+    {
+        using var host = new Host(keycloak: true, boundSessions: true);
+        using var first = host.Browser();
+        Assert.Equal(HttpStatusCode.Redirect, (await SignIn(first, host.Provider)).StatusCode);
+        var csrf = await first.GetAsync("/api/v1/auth/platform/csrf");
+        Assert.Equal(HttpStatusCode.NoContent, csrf.StatusCode);
+        Assert.Equal("no-store", csrf.Headers.CacheControl?.ToString());
+        var cookies = csrf.Headers.GetValues("Set-Cookie").Select(x => x.Split(';')[0]).ToArray();
+        var token = Uri.UnescapeDataString(Assert.Single(cookies, x => x.StartsWith("XSRF-TOKEN=")).Split('=', 2)[1]);
+        using var missing = new HttpRequestMessage(HttpMethod.Post, "/fixture/platform-csrf");
+        Assert.Equal(HttpStatusCode.BadRequest, (await first.SendAsync(missing)).StatusCode);
+        using var valid = new HttpRequestMessage(HttpMethod.Post, "/fixture/platform-csrf");
+        valid.Headers.Add("X-XSRF-TOKEN", token);
+        Assert.Equal(HttpStatusCode.NoContent, (await first.SendAsync(valid)).StatusCode);
+
+        using var second = host.Browser();
+        var secondLogin = await SignIn(second, host.Provider);
+        var secondCookie = Assert.Single(secondLogin.Headers.GetValues("Set-Cookie"), x => x.StartsWith(PlatformCookie + "=")).Split(';')[0];
+        using var crossSession = host.CreateClient(new WebApplicationFactoryClientOptions
+            { BaseAddress = new Uri("https://localhost:55643"), HandleCookies = false, AllowAutoRedirect = false });
+        using var replay = new HttpRequestMessage(HttpMethod.Post, "/fixture/platform-csrf");
+        replay.Headers.Add("Cookie", secondCookie + "; " + string.Join("; ", cookies));
+        replay.Headers.Add("X-XSRF-TOKEN", token);
+        Assert.Equal(HttpStatusCode.BadRequest, (await crossSession.SendAsync(replay)).StatusCode);
+        host.BoundSessions.RevokeAll();
+        using var revoked = new HttpRequestMessage(HttpMethod.Post, "/fixture/platform-csrf");
+        revoked.Headers.Add("X-XSRF-TOKEN", token);
+        Assert.Equal(HttpStatusCode.BadRequest, (await first.SendAsync(revoked)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("issuer")]
+    [InlineData("audience")]
+    [InlineData("nonce")]
+    [InlineData("expired")]
+    public async Task InvalidOidcResponsesCannotCreateBoundSessions(string failure)
+    {
+        using var host = new Host(keycloak: true, boundSessions: true);
+        host.Provider.Failure = failure;
+        using var client = host.Browser();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await SignIn(client, host.Provider)).StatusCode);
+        Assert.Equal(0, host.BoundSessions.Created);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task BoundTicketFailsClosedWhenStateIsUnavailableOrMismatched(bool unavailable)
+    {
+        using var host = new Host(keycloak: true, boundSessions: true);
+        using var client = host.Browser();
+        Assert.Equal(HttpStatusCode.Redirect, (await SignIn(client, host.Provider)).StatusCode);
+        if (unavailable) host.BoundSessions.Unavailable = true; else host.BoundSessions.ChangeSubject();
+        var response = await client.GetAsync("/api/v1/auth/platform/session");
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.DoesNotContain("sensitive backend error", await response.Content.ReadAsStringAsync());
+        Assert.DoesNotContain(host.Logs.Messages, x => x.Contains("sensitive backend error", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task UnavailableSessionStateCannotIssueACookieOrLeakBackendDetails()
+    {
+        using var host = new Host(keycloak: true, boundSessions: true);
+        host.BoundSessions.Unavailable = true;
+        using var client = host.Browser();
+        var response = await SignIn(client, host.Provider);
+        Assert.True(response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.InternalServerError);
+        Assert.False(response.Headers.TryGetValues("Set-Cookie", out var values) && values.Any(x => x.StartsWith(PlatformCookie + "=", StringComparison.Ordinal)));
+        Assert.Equal(0, host.BoundSessions.Created);
+        Assert.DoesNotContain("sensitive backend error", await response.Content.ReadAsStringAsync());
+        Assert.DoesNotContain(host.Logs.Messages, x => x.Contains("sensitive backend error", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task BoundTicketLogoutRevokesStateAndDeniesCookieReplay()
+    {
+        using var host = new Host(keycloak: true, boundSessions: true);
+        using var client = host.Browser();
+        var callback = await SignIn(client, host.Provider);
+        var cookie = Assert.Single(callback.Headers.GetValues("Set-Cookie"), x => x.StartsWith(PlatformCookie + "="));
+        var csrf = await client.GetAsync("/api/v1/auth/platform/csrf");
+        var xsrf = Assert.Single(csrf.Headers.GetValues("Set-Cookie"), x => x.StartsWith("XSRF-TOKEN="))
+            .Split(';')[0].Split('=', 2)[1];
+        using var logout = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/platform/logout");
+        logout.Headers.Add("X-XSRF-TOKEN", Uri.UnescapeDataString(xsrf));
+        Assert.Equal(HttpStatusCode.NoContent, (await client.SendAsync(logout)).StatusCode);
+        Assert.Equal(1, host.BoundSessions.Revoked);
+        using var replay = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost:55643"), HandleCookies = false, AllowAutoRedirect = false });
+        replay.DefaultRequestHeaders.Add("Cookie", cookie.Split(';')[0]);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await replay.GetAsync("/api/v1/auth/platform/session")).StatusCode);
+    }
+
+    [Fact]
+    public async Task ForgedTicketAndIdentityWithoutValidatedCallbackCannotCreateSessionState()
+    {
+        var state = new SyntheticTicketSessionState();
+        var store = new DatabaseBoundPlatformTicketStore(new LocalPlatformTicketStore(TimeProvider.System), state, TimeProvider.System);
+        var principal = new ClaimsPrincipal(new ClaimsIdentity([new Claim("platform-provider-issuer", PlatformAuthentication.KeycloakIssuer),
+            new Claim("sub", ObjectId)], PlatformAuthentication.CookieScheme));
+        var ticket = new AuthenticationTicket(principal, new AuthenticationProperties { ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(5) }, PlatformAuthentication.CookieScheme);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => store.StoreAsync(ticket, new Microsoft.AspNetCore.Http.DefaultHttpContext(), default));
+        Assert.Equal(0, state.Created);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TicketCapacityFailureFailsClosedAndAttemptsSessionCleanup(bool cleanupUnavailable)
+    {
+        var clock = TimeProvider.System;
+        var tickets = new LocalPlatformTicketStore(clock);
+        var expiry = clock.GetUtcNow().AddMinutes(5);
+        for (var i = 0; i < 100; i++)
+        {
+            var placeholder = new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity()),
+                new AuthenticationProperties { ExpiresUtc = expiry }, PlatformAuthentication.CookieScheme);
+            await tickets.StoreAsync(placeholder);
+        }
+
+        var state = new SyntheticTicketSessionState { FailRevocation = cleanupUnavailable };
+        var store = new DatabaseBoundPlatformTicketStore(tickets, state, clock);
+        var identity = new PlatformIdentityKey(PlatformAuthentication.KeycloakIssuer, ObjectId);
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim("platform-provider-issuer", identity.Issuer), new Claim("sub", identity.SubjectId)],
+            PlatformAuthentication.CookieScheme));
+        var ticket = new AuthenticationTicket(principal, new AuthenticationProperties { ExpiresUtc = expiry },
+            PlatformAuthentication.CookieScheme);
+        var context = new DefaultHttpContext();
+        context.Items[PlatformAuthentication.ValidatedKeycloakIdentity] = identity;
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => store.StoreAsync(ticket, context, default));
+        Assert.Equal("Platform session is unavailable.", failure.Message);
+        Assert.Equal(1, state.Created);
+        Assert.Equal(cleanupUnavailable ? 0 : 1, state.Revoked);
+        var live = await state.FindLiveAsync(state.FirstId, identity, clock, default);
+        if (cleanupUnavailable) Assert.NotNull(live); else Assert.Null(live);
+    }
+
+    [Fact]
     public async Task KeycloakIdentitySignsInButRealPolicyStillDeniesPlatformAccess()
     {
         using var host = new Host(keycloak: true);
@@ -56,6 +229,23 @@ public sealed class LocalPlatformOpenIdTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/auth/platform/session")).StatusCode);
         Assert.DoesNotContain(host.Logs.Messages, message => message.Contains("synthetic-secret", StringComparison.Ordinal) ||
             message.Contains(ObjectId, StringComparison.Ordinal) || message.Contains(host.Provider.IdToken, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task StalePlatformCookieFromPreviousHostDoesNotBreakNewSignIn()
+    {
+        using var previous = new Host(keycloak: true);
+        using var oldBrowser = previous.Browser();
+        var oldResponse = await SignIn(oldBrowser, previous.Provider);
+        var oldCookie = Assert.Single(oldResponse.Headers.GetValues("Set-Cookie"),
+            x => x.StartsWith(PlatformCookie + "=", StringComparison.Ordinal)).Split(';')[0];
+
+        using var restarted = new Host(keycloak: true);
+        using var browser = restarted.Browser();
+        browser.DefaultRequestHeaders.Add("Cookie", oldCookie);
+        var response = await SignIn(browser, restarted.Provider);
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/api/v1/auth/platform/session", response.Headers.Location?.OriginalString);
     }
 
     [Theory]
@@ -311,11 +501,13 @@ public sealed class LocalPlatformOpenIdTests
         private readonly string? clientOverride;
         private readonly string? providerOverride;
         private readonly bool useSyntheticMetadata;
+        private readonly bool boundSessions;
         public Provider Provider { get; }
+        public SyntheticTicketSessionState BoundSessions { get; } = new();
         public CaptureLogs Logs { get; } = new();
         public bool Assigned { get; set; }
         public Host(bool syntheticAuthorization = false, bool local = true, bool remote = false, bool keycloak = false,
-            string? clientOverride = null, string? providerOverride = null, bool useSyntheticMetadata = true)
+            string? clientOverride = null, string? providerOverride = null, bool useSyntheticMetadata = true, bool boundSessions = false)
         {
             this.syntheticAuthorization = syntheticAuthorization;
             this.local = local;
@@ -324,6 +516,7 @@ public sealed class LocalPlatformOpenIdTests
             this.clientOverride = clientOverride;
             this.providerOverride = providerOverride;
             this.useSyntheticMetadata = useSyntheticMetadata;
+            this.boundSessions = boundSessions;
             Provider = new Provider(keycloak);
             File.WriteAllText(Path.Combine(root, "blocklist.txt"), "synthetic-blocked-value");
         }
@@ -348,6 +541,10 @@ public sealed class LocalPlatformOpenIdTests
             {
                 services.AddLogging(logging => logging.AddProvider(Logs));
                 services.AddSingleton<IStartupFilter>(new Loopback(remote));
+                services.AddSingleton<IStartupFilter>(new PlatformCsrfProbe());
+                if (boundSessions)
+                    services.PostConfigure<CookieAuthenticationOptions>(PlatformAuthentication.CookieScheme, options =>
+                        options.SessionStore = new DatabaseBoundPlatformTicketStore(new LocalPlatformTicketStore(TimeProvider.System), BoundSessions, TimeProvider.System));
                 services.PostConfigure<OpenIdConnectOptions>("LocalPlatformOidc", options =>
                 {
                     if (!useSyntheticMetadata) return;
@@ -379,6 +576,57 @@ public sealed class LocalPlatformOpenIdTests
         {
             base.Dispose(disposing);
             if (disposing) { Provider.Dispose(); if (Directory.Exists(root)) Directory.Delete(root, true); }
+        }
+    }
+
+    private sealed class PlatformCsrfProbe : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use(async (context, following) =>
+            {
+                if (context.Request.Path == "/fixture/platform-csrf" && context.Request.Method == "POST")
+                {
+                    var antiforgery = context.RequestServices.GetRequiredService<IAntiforgery>();
+                    context.Response.StatusCode = await PlatformAntiforgery.ValidateAsync(context, antiforgery) ? 204 : 400;
+                    return;
+                }
+                await following(context);
+            });
+            next(app);
+        };
+    }
+
+    private sealed class SyntheticTicketSessionState : IPlatformTicketSessionState
+    {
+        private readonly Dictionary<Guid, (PlatformIdentityKey Identity, DateTimeOffset Expires, bool Revoked)> rows = [];
+        public bool Unavailable { get; set; }
+        public bool FailRevocation { get; set; }
+        public int Created { get; private set; }
+        public int Revoked { get; private set; }
+        public Guid FirstId => rows.Keys.Single();
+        public void RevokeAll() { foreach (var id in rows.Keys.ToArray()) { var row = rows[id]; rows[id] = (row.Identity, row.Expires, true); } }
+        public void ChangeSubject() { foreach (var id in rows.Keys.ToArray()) { var row = rows[id]; rows[id] = (row.Identity with { SubjectId = "other" }, row.Expires, row.Revoked); } }
+        public Task<(Guid Id, string Revision)> CreateForTicketAsync(PlatformIdentityKey identity, string trustedIssuer,
+            DateTimeOffset ticketExpiresAt, Guid correlationId, TimeProvider clock, CancellationToken ct)
+        {
+            if (Unavailable) throw new InvalidOperationException("synthetic sensitive backend error");
+            if (identity.Issuer != trustedIssuer || correlationId == Guid.Empty) throw new InvalidOperationException();
+            var id = Guid.NewGuid(); rows.Add(id, (identity, ticketExpiresAt, false)); Created++;
+            return Task.FromResult((id, "AAAAAAAAAAA="));
+        }
+        public Task<(string Revision, DateTimeOffset ExpiresAt)?> FindLiveAsync(Guid id, PlatformIdentityKey identity, TimeProvider clock, CancellationToken ct)
+        {
+            if (Unavailable) throw new InvalidOperationException("synthetic sensitive backend error");
+            return Task.FromResult<(string, DateTimeOffset)?>(rows.TryGetValue(id, out var row) && row.Identity == identity && !row.Revoked && row.Expires > clock.GetUtcNow()
+                ? ("AAAAAAAAAAA=", row.Expires) : null);
+        }
+        public Task<bool> RevokeAsync(Guid id, string expectedRevision, Guid correlationId, TimeProvider clock, CancellationToken ct)
+        {
+            if (FailRevocation) throw new InvalidOperationException("synthetic sensitive backend error");
+            if (Unavailable) throw new InvalidOperationException("synthetic sensitive backend error");
+            if (!rows.TryGetValue(id, out var row) || row.Revoked || expectedRevision != "AAAAAAAAAAA=") return Task.FromResult(false);
+            rows[id] = (row.Identity, row.Expires, true); Revoked++; return Task.FromResult(true);
         }
     }
 

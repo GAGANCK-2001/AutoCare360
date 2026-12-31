@@ -31,6 +31,12 @@ public sealed class ClaimService(IClaimRepository repository, ICurrentActor acto
 {
     public Task<ClaimDto> ExecuteAsync(ClaimCommand c, CancellationToken ct)
     {
+        ValidateCommand(c);
+        return repository.ExecuteAsync(c, actor.EmployeeId, ct);
+    }
+    public static void ValidateCommand(ClaimCommand c)
+    {
+        ArgumentNullException.ThrowIfNull(c);
         if (c.Id == Guid.Empty) throw new ClaimValidationException("id", "An ID is required.");
         if (c.Action is not ("create" or "draft" or "submit" or "amend" or "review" or "decide" or "close"))
             throw new ClaimValidationException("action", "Invalid operation.");
@@ -56,7 +62,6 @@ public sealed class ClaimService(IClaimRepository repository, ICurrentActor acto
             if (c.Outcome == "Rejected") ClaimRules.Reason(c.Reason);
         }
         if (c.Action == "close") ClaimRules.Reason(c.Reason);
-        return repository.ExecuteAsync(c, actor.EmployeeId, ct);
     }
     public async Task<ClaimDto> GetAsync(Guid id, CancellationToken ct) =>
         await repository.GetAsync(id, ct) ?? throw new ClaimNotFoundException();

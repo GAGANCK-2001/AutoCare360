@@ -2,6 +2,8 @@ using System.Data.Common;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using AutoCare360.Domain.Users;
+using AutoCare360.Domain.Service;
+using AutoCare360.Application.Tenancy;
 using AutoCare360.Infrastructure.Persistence;
 using AutoCare360.Infrastructure.Security;
 using Microsoft.Data.SqlClient;
@@ -45,11 +47,19 @@ try
     var south = new Tenant("SOUTH", "Synthetic South");
     var hasher = new FrameworkAccountPasswords();
     var replacement = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
-    db.AddRange(north, south, Account(north, "admin", RoleCatalog.Administrator),
-        Account(north, "advisor", RoleCatalog.ServiceAdvisor), Account(south, "tech", "technician"),
-        Account(south, "admin", RoleCatalog.Administrator), Account(north, "manager", RoleCatalog.WorkshopManager),
-        Account(north, "technician", "technician"), Account(north, "inventory", "inventory-manager"), Account(north, "accountant", "accountant"));
-    await db.SaveChangesAsync();
+    await using (var northDb = new AutoCare360DbContext(options, new TenantScope(north.Id)))
+    {
+        northDb.AddRange(north, new Workshop(north.Id, "SYNTH", "Synthetic workshop"),
+            Account(north, "admin", RoleCatalog.Administrator), Account(north, "advisor", RoleCatalog.ServiceAdvisor),
+            Account(north, "manager", RoleCatalog.WorkshopManager), Account(north, "technician", "technician"),
+            Account(north, "inventory", "inventory-manager"), Account(north, "accountant", "accountant"));
+        await northDb.SaveChangesAsync();
+    }
+    await using (var southDb = new AutoCare360DbContext(options, new TenantScope(south.Id)))
+    {
+        southDb.AddRange(south, Account(south, "tech", "technician"), Account(south, "admin", RoleCatalog.Administrator));
+        await southDb.SaveChangesAsync();
+    }
     if (security)
     {
         var trusted = await db.Database.SqlQueryRaw<int>("""
@@ -159,6 +169,7 @@ static void Require(bool condition, string message)
 }
 
 sealed class CheckFailure(string message) : Exception(message);
+sealed record TenantScope(Guid TenantId) : ICurrentTenant;
 
 sealed class AngularGuard(string expectedCatalog) : DbConnectionInterceptor
 {

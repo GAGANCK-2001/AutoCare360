@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using AutoCare360.Application.Tenancy;
+using AutoCare360.Application.Users;
 using AutoCare360.Application.WorkExecution;
 using AutoCare360.Domain.WorkExecution;
 using AutoCare360.Domain.Estimates;
@@ -95,7 +96,13 @@ public sealed class WorkRepository(AutoCare360DbContext db, ICurrentTenant tenan
         return new(result,page,size,count);
     }
 
-    public async Task<WorkDetail> ExecuteAsync(WorkCommand c, Guid actor, CancellationToken ct)
+    public async Task<WorkDetail> ExecuteAsync(WorkCommand c, Guid actor, CancellationToken ct) =>
+        (await ExecuteWithReplayAsync(c, actor, ct)).Result;
+
+    // platformActor is used only by the unregistered boundary after it has
+    // authenticated the cookie and locked/revalidated the session and assignment.
+    internal async Task<(WorkDetail Result, bool Replayed, bool SelfInspection)> ExecuteWithReplayAsync(
+        WorkCommand c, Guid actor, CancellationToken ct, bool platformActor = false)
     {
         if (db.Database.CurrentTransaction is null) throw new InvalidOperationException("Protected transaction required.");
         var tid = T;
@@ -104,16 +111,17 @@ public sealed class WorkRepository(AutoCare360DbContext db, ICurrentTenant tenan
         var resource = "work:" + tid.ToString("N");
         await db.Database.ExecuteSqlInterpolatedAsync($"DECLARE @r int; EXEC @r = sp_getapplock @Resource={resource}, @LockMode='Exclusive', @LockOwner='Transaction', @LockTimeout=10000; IF @r < 0 THROW 51007, 'Work lock unavailable.', 1;",ct);
         var fp = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(c with { Key = null }))));
-        bool manager = c.Action is not ("start" or "pause" or "resume" or "task" or "record" or "complete-task" or "request-completion" or "request-correction");
+        bool manager = platformActor || c.Action is not ("start" or "pause" or "resume" or "task" or "record" or "complete-task" or "request-completion" or "request-correction");
         var replay = await db.Set<WorkReplay>().SingleOrDefaultAsync(x => x.TenantId == tid && x.ActorId == actor && x.Key == c.Key,ct);
         if (replay is not null)
         {
             if (replay.Fingerprint != fp) throw new WorkConflictException("The key was used for a different command.");
             var current = await Find(replay.ExecutionId,actor,manager,ct);
-            return JsonSerializer.Deserialize<WorkDetail>(replay.Response)!;
+            return (JsonSerializer.Deserialize<WorkDetail>(replay.Response)!, true, false);
         }
 
         WorkExecution w;
+        var selfInspection = false;
         var now = Now;
         if (c.Action == "create")
         {
@@ -191,8 +199,17 @@ public sealed class WorkRepository(AutoCare360DbContext db, ICurrentTenant tenan
                 case "inspect-approve":
                 case "inspect-reject":
                     await Current(w,ct);
-                    if (w.TechnicianId == actor || await db.Set<WorkTask>().AnyAsync(x => x.TenantId == tid && x.ExecutionId == w.Id && x.CreatedBy == actor,ct) || await db.Set<WorkRecord>().AnyAsync(x => x.TenantId == tid && x.ExecutionId == w.Id && x.ActorId == actor,ct))
-                        throw new WorkConflictException("Inspection requires an independent manager.");
+                    selfInspection = w.TechnicianId == actor || await db.Set<WorkTask>().AnyAsync(x => x.TenantId == tid && x.ExecutionId == w.Id && x.CreatedBy == actor,ct) || await db.Set<WorkRecord>().AnyAsync(x => x.TenantId == tid && x.ExecutionId == w.Id && x.ActorId == actor,ct);
+                    if (selfInspection)
+                    {
+                        if (!platformActor) throw new WorkConflictException("Inspection requires an independent manager.");
+                        var platform = await db.Set<GarageActorRecord>().SingleOrDefaultAsync(x => x.TenantId == tid && x.Id == actor &&
+                            x.Kind == 2 && x.EmployeeId == null && x.PlatformAssignmentId != null, ct);
+                        if (platform?.PlatformAssignmentId is not { } assignmentId ||
+                            !await db.Set<PlatformAssignmentRecord>().AnyAsync(x => x.Id == assignmentId && x.IsActive &&
+                                x.Permission == (int)PlatformPermission.SuperAdministrator, ct))
+                            throw new WorkConflictException("Platform inspection attribution is unavailable.");
+                    }
                     w.Transition(c.Action == "inspect-approve" ? "inspection-approved" : "inspection-rejected"); break;
                 case "close":
                 case "cancel":
@@ -215,7 +232,7 @@ public sealed class WorkRepository(AutoCare360DbContext db, ICurrentTenant tenan
             var result = await Detail(w,manager,ct);
             db.Add(new WorkReplay(tid,actor,c.Key!,fp,w.Id,JsonSerializer.Serialize(result)));
             await db.SaveChangesAsync(ct);
-            return result;
+            return (result, false, selfInspection);
         }
         catch (DbUpdateConcurrencyException) { throw new WorkConflictException("Execution changed. Reload before retrying."); }
     }

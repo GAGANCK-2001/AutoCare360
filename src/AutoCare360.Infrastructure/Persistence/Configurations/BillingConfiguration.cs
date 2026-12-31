@@ -24,6 +24,7 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         b.HasOne<EstimateRevision>().WithMany().HasForeignKey(x => new { x.TenantId, x.EstimateId, x.RevisionId }).HasPrincipalKey(x => new { x.TenantId, x.EstimateId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<WorkAuthorization>().WithMany().HasForeignKey(x => new { x.TenantId, x.ExecutionId, x.AuthorizationId }).HasPrincipalKey(x => new { x.TenantId, x.ExecutionId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<WorkExecution>().WithMany().HasForeignKey(x => new { x.TenantId, x.ExecutionId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.CreatedBy }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
 public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
@@ -36,6 +37,7 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         b.Property(x => x.Reference).HasMaxLength(100);
         b.HasIndex(x => new { x.TenantId, x.Reference }).IsUnique();
         b.HasOne<Invoice>().WithMany().HasForeignKey(x => new { x.TenantId, x.InvoiceId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
 public sealed class ReversalConfiguration : IEntityTypeConfiguration<PaymentReversal>
@@ -45,6 +47,7 @@ public sealed class ReversalConfiguration : IEntityTypeConfiguration<PaymentReve
         b.ToTable("BillingPaymentReversals"); b.HasKey(x => x.Id); b.Property(x => x.TenantId).IsRequired();
         b.Property(x => x.Reason).HasMaxLength(500); b.HasIndex(x => new { x.TenantId, x.PaymentId }).IsUnique();
         b.HasOne<Payment>().WithMany().HasForeignKey(x => new { x.TenantId, x.InvoiceId, x.PaymentId }).HasPrincipalKey(x => new { x.TenantId, x.InvoiceId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
 public sealed class BillingEventConfiguration : IEntityTypeConfiguration<BillingEvent>
@@ -54,6 +57,7 @@ public sealed class BillingEventConfiguration : IEntityTypeConfiguration<Billing
         b.ToTable("BillingEvents"); b.HasKey(x => x.Id); b.Property(x => x.TenantId).IsRequired();
         b.Property(x => x.Action).HasMaxLength(32);
         b.HasOne<Invoice>().WithMany().HasForeignKey(x => new { x.TenantId, x.InvoiceId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
 public sealed class BillingReplayConfiguration : IEntityTypeConfiguration<BillingReplay>
@@ -63,6 +67,7 @@ public sealed class BillingReplayConfiguration : IEntityTypeConfiguration<Billin
         b.ToTable("BillingReplays"); b.HasKey(x => new { x.TenantId, x.ActorId, x.Key });
         b.Property(x => x.Key).HasMaxLength(128).UseCollation("Latin1_General_100_BIN2");
         b.Property(x => x.Fingerprint).HasMaxLength(64);
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
 public sealed class InvoiceCounterConfiguration : IEntityTypeConfiguration<InvoiceCounter>

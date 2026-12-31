@@ -61,17 +61,21 @@ public sealed class StockAdjustmentConfiguration : IEntityTypeConfiguration<Stoc
 {
     public void Configure(EntityTypeBuilder<StockAdjustment> b)
     {
-        b.ToTable("StockAdjustments", t => t.HasCheckConstraint("CK_StockAdjustments_Independent", "[ApprovedBy] IS NULL OR [ApprovedBy] <> [RequestedBy]"));
+        b.ToTable("StockAdjustments", t => t.HasCheckConstraint("CK_StockAdjustments_Independent",
+            "[RequestedActorKind] IN (1, 2) AND (([ApprovedBy] IS NULL AND [ApprovedActorKind] IS NULL) OR " +
+            "([ApprovedBy] IS NOT NULL AND [ApprovedActorKind] IS NOT NULL AND [ApprovedActorKind] IN (1, 2) AND " +
+            "([ApprovedBy] <> [RequestedBy] OR ([RequestedActorKind] = 2 AND [ApprovedActorKind] = 2))))"));
         b.HasKey(x => x.Id); b.HasAlternateKey(x => new { x.TenantId, x.Id });
         b.Property(x => x.BalanceVersion).HasMaxLength(12).IsRequired();
         b.Property(x => x.Delta).HasPrecision(19,4); b.Property(x => x.Reason).HasMaxLength(500).IsRequired();
         b.Property(x => x.RowVersion).IsRowVersion();
+        b.Property(x => x.RequestedActorKind).HasDefaultValue(1);
         b.HasOne<StockBalance>().WithMany().HasForeignKey(x => new { x.TenantId, x.BalanceId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<UserAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.RequestedBy })
-            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<UserAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.ApprovedBy })
-            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.RequestedBy, x.RequestedActorKind })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id, x.Kind }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.ApprovedBy, x.ApprovedActorKind })
+            .HasPrincipalKey(x => new { x.TenantId, Id = (Guid?)x.Id, Kind = (int?)x.Kind }).OnDelete(DeleteBehavior.Restrict);
     }
 }
 public sealed class StockMovementConfiguration : IEntityTypeConfiguration<StockMovement>
@@ -88,7 +92,7 @@ public sealed class StockMovementConfiguration : IEntityTypeConfiguration<StockM
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<StockAdjustment>().WithMany().HasForeignKey(x => new { x.TenantId, x.AdjustmentId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<UserAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId })
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
@@ -99,7 +103,7 @@ public sealed class StockReplayConfiguration : IEntityTypeConfiguration<StockRep
         b.ToTable("StockReplays"); b.HasKey(x => new { x.TenantId, x.ActorId, x.Key }); b.Ignore(x => x.Id);
         b.Property(x => x.Key).HasMaxLength(128).UseCollation("Latin1_General_100_BIN2");
         b.Property(x => x.Fingerprint).HasMaxLength(64).IsRequired(); b.Property(x => x.Response).IsRequired();
-        b.HasOne<UserAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId })
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }

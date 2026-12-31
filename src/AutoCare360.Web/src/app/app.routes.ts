@@ -3,6 +3,7 @@ import { RouterLink, Routes } from '@angular/router';
 import { LoginComponent } from './login/login.component';
 import { DashboardComponent } from './dashboard/dashboard.component';
 import { requirePermission } from './auth/auth.guard';
+import { PlatformSignInComponent } from './platform/platform-sign-in.component';
 
 @Component({
   imports: [RouterLink],
@@ -12,6 +13,7 @@ class AccessDeniedComponent {}
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', component: LoginComponent, title: 'Sign in | AutoCare360' },
+  { path: 'platform', component: PlatformSignInComponent, title: 'Platform sign in | AutoCare360' },
   { path: 'dashboard', component: DashboardComponent, canActivate: [requirePermission('workspace.read')], title: 'Dashboard | AutoCare360' },
   { path: 'customers', component: DashboardComponent, canActivate: [requirePermission('customers.read')], data: { module: 'Customers' }, title: 'Customers | AutoCare360' },
   { path: 'vehicles', component: DashboardComponent, canActivate: [requirePermission('vehicles.read')], data: { module: 'Vehicles' }, title: 'Vehicles | AutoCare360' },

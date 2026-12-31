@@ -132,7 +132,10 @@ public sealed class DeliveryRepository(AutoCare360DbContext db, ICurrentTenant t
         }
         return new(ready, page, size, count);
     }
-    public async Task<DeliveryDto> ExecuteAsync(DeliveryCommand c, Guid actor, CancellationToken ct)
+    public async Task<DeliveryDto> ExecuteAsync(DeliveryCommand c, Guid actor, CancellationToken ct) =>
+        (await ExecuteWithReplayAsync(c, actor, ct)).Result;
+
+    internal async Task<(DeliveryDto Result, bool Replayed)> ExecuteWithReplayAsync(DeliveryCommand c, Guid actor, CancellationToken ct)
     {
         await LockSources(ct);
         var fingerprint = Hash(JsonSerializer.Serialize(c with { Key = null }));
@@ -140,7 +143,7 @@ public sealed class DeliveryRepository(AutoCare360DbContext db, ICurrentTenant t
         if (replay is not null)
         {
             if (replay.Fingerprint != fingerprint) throw new DeliveryConflictException("The key was used for another command.");
-            return JsonSerializer.Deserialize<DeliveryDto>(replay.Response)!;
+            return (JsonSerializer.Deserialize<DeliveryDto>(replay.Response)!, true);
         }
         var now = clock.GetUtcNow().UtcDateTime;
         VehicleDelivery d;
@@ -175,7 +178,7 @@ public sealed class DeliveryRepository(AutoCare360DbContext db, ICurrentTenant t
             var result = await Detail(d, ct);
             db.Add(new DeliveryReplay(T, actor, c.Key!, fingerprint, JsonSerializer.Serialize(result)));
             await db.SaveChangesAsync(ct);
-            return result;
+            return (result, false);
         }
         catch (DbUpdateConcurrencyException) { throw new DeliveryConflictException("Delivery changed. Reload before retrying."); }
     }

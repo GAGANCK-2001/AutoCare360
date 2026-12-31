@@ -34,6 +34,7 @@
     </form>
     @if (error()) { <p class="login-feedback" role="alert">{{ error() }}</p> }
     @else if (auth.notice()) { <p class="login-feedback" role="status">{{ auth.notice() }}</p> }
+    <p><a href="/platform">Platform administration sign in</a></p>
   </section>
   <footer class="footer">Authorized repair shop personnel only</footer>
 </main>

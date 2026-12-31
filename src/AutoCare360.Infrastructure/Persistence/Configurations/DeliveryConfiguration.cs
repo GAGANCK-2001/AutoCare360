@@ -23,8 +23,8 @@ public sealed class DeliveryConfiguration : IEntityTypeConfiguration<VehicleDeli
         b.HasOne<Invoice>().WithMany().HasForeignKey(x => new { x.TenantId, x.InvoiceId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<WorkAuthorization>().WithMany().HasForeignKey(x => new { x.TenantId, x.ExecutionId, x.AuthorizationId }).HasPrincipalKey(x => new { x.TenantId, x.ExecutionId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<EstimateRevision>().WithMany().HasForeignKey(x => new { x.TenantId, x.EstimateId, x.RevisionId }).HasPrincipalKey(x => new { x.TenantId, x.EstimateId, x.Id }).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<UserAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.PreparedBy }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<UserAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.CompletedBy }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.PreparedBy }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.CompletedBy }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
 public sealed class DeliveryEventConfiguration : IEntityTypeConfiguration<DeliveryEvent>
@@ -34,7 +34,7 @@ public sealed class DeliveryEventConfiguration : IEntityTypeConfiguration<Delive
         b.ToTable("VehicleDeliveryEvents"); b.HasKey(x => x.Id); b.Property(x => x.TenantId).IsRequired();
         b.Property(x => x.Action).HasMaxLength(16); b.Property(x => x.Reason).HasMaxLength(500);
         b.HasOne<VehicleDelivery>().WithMany().HasForeignKey(x => new { x.TenantId, x.DeliveryId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<UserAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
 public sealed class DeliveryReplayConfiguration : IEntityTypeConfiguration<DeliveryReplay>
@@ -44,6 +44,6 @@ public sealed class DeliveryReplayConfiguration : IEntityTypeConfiguration<Deliv
         b.ToTable("VehicleDeliveryReplays"); b.HasKey(x => new { x.TenantId, x.ActorId, x.Key });
         b.Property(x => x.Key).HasMaxLength(128).UseCollation("Latin1_General_100_BIN2");
         b.Property(x => x.Fingerprint).HasMaxLength(64);
-        b.HasOne<UserAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId }).HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }

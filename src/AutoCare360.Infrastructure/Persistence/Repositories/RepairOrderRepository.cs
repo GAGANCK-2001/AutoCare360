@@ -17,6 +17,10 @@ public sealed class RepairOrderRepository(AutoCare360DbContext db, ICurrentTenan
     private static ServiceRequestConflictException Conflict() => new("The request has changed or was already converted. Reload before retrying.");
 
     public async Task<RepairOrderDto> ConvertAsync(Guid sourceId, string version, string key, Guid actor, CancellationToken ct)
+        => (await ConvertWithReplayAsync(sourceId, version, key, actor, ct)).Result;
+
+    internal async Task<(RepairOrderDto Result, bool Replayed)> ConvertWithReplayAsync(Guid sourceId, string version, string key, Guid actor,
+        CancellationToken ct, bool preserveExpiredReplays = false)
     {
         if (db.Database.CurrentTransaction is null) throw new InvalidOperationException("A protected write transaction is required.");
         var tid = tenant.TenantId;
@@ -31,9 +35,13 @@ public sealed class RepairOrderRepository(AutoCare360DbContext db, ICurrentTenan
             if (replay is not null && replay.ExpiresAtUtc > Now)
             {
                 if (replay.Fingerprint != fingerprint) throw new ServiceRequestConflictException("The idempotency key was used for a different conversion.");
-                return JsonSerializer.Deserialize<RepairOrderDto>(replay.Response, Json)!;
+                return (JsonSerializer.Deserialize<RepairOrderDto>(replay.Response, Json)!, true);
             }
-            if (replay is not null) { db.Remove(replay); await db.SaveChangesAsync(ct); }
+            if (replay is not null)
+            {
+                if (preserveExpiredReplays) throw new ServiceRequestConflictException("The expired idempotency key cannot be reused.");
+                db.Remove(replay); await db.SaveChangesAsync(ct);
+            }
             var request = await db.ServiceRequests.Include(x => x.Items).Include(x => x.History).AsSplitQuery()
                 .SingleOrDefaultAsync(x => x.Id == sourceId && x.TenantId == tid, ct) ?? throw new ServiceRequestNotFoundException();
             if (Convert.ToBase64String(request.RowVersion) != version || request.Status != ServiceRequestStatus.CheckedIn)
@@ -55,7 +63,7 @@ public sealed class RepairOrderRepository(AutoCare360DbContext db, ICurrentTenan
             var result = Map(order);
             db.Add(new ConversionReplay(tid, actor, key, fingerprint, order.Id, JsonSerializer.Serialize(result, Json), Now.AddHours(24)));
             await db.SaveChangesAsync(ct);
-            return result;
+            return (result, false);
         }
         catch (DbUpdateConcurrencyException) { throw Conflict(); }
         catch (Exception e) when (IsConversionRace(e)) { throw Conflict(); }

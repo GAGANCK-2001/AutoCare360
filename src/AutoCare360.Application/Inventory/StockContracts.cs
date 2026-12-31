@@ -36,6 +36,12 @@ public sealed class StockService(IStockRepository repository, ICurrentActor acto
 {
     public Task<StockResult> ExecuteAsync(StockCommand c, CancellationToken ct)
     {
+        ValidateCommand(c);
+        return repository.ExecuteAsync(c, actor.EmployeeId, ct);
+    }
+    public static void ValidateCommand(StockCommand c)
+    {
+        ArgumentNullException.ThrowIfNull(c);
         if (c.Action is not ("part" or "receipt" or "reserve" or "release" or "adjust" or "approve"))
             throw new StockValidationException("action", "Unsupported stock operation.");
         if (c.Key is null || c.Key.Length is < 16 or > 128 ||
@@ -51,7 +57,6 @@ public sealed class StockService(IStockRepository repository, ICurrentActor acto
             catch (FormatException) { throw new StockValidationException("version", "A valid version is required."); }
             if (version.Length != 8) throw new StockValidationException("version", "A valid version is required.");
         }
-        return repository.ExecuteAsync(c, actor.EmployeeId, ct);
     }
     public static void Page(int page, int size)
     {

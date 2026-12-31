@@ -17,7 +17,7 @@ public sealed class EstimateConfiguration : IEntityTypeConfiguration<Estimate>
         b.HasIndex(x => new { x.TenantId, x.RepairOrderId }).IsUnique();
         b.HasOne<RepairOrder>().WithMany().HasForeignKey(x => new { x.TenantId, x.RepairOrderId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<UserAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.CreatedById })
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.CreatedById })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
@@ -33,7 +33,7 @@ public sealed class EstimateRevisionConfiguration : IEntityTypeConfiguration<Est
         b.Property(x => x.Total).HasPrecision(19, 4);
         b.HasOne<Estimate>().WithMany().HasForeignKey(x => new { x.TenantId, x.EstimateId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<UserAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.CreatedById })
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.CreatedById })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
@@ -48,7 +48,7 @@ public sealed class EstimateEventConfiguration : IEntityTypeConfiguration<Estima
         b.Property(x => x.EvidenceMethod).HasMaxLength(16);
         b.HasOne<EstimateRevision>().WithMany().HasForeignKey(x => new { x.TenantId, x.EstimateId, x.RevisionId })
             .HasPrincipalKey(x => new { x.TenantId, x.EstimateId, x.Id }).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<UserAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId })
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
@@ -69,7 +69,7 @@ public sealed class EstimateReplayConfiguration : IEntityTypeConfiguration<Estim
         b.Property(x => x.Fingerprint).HasMaxLength(64).IsRequired();
         b.Property(x => x.Response).IsRequired();
         b.HasIndex(x => x.ExpiresAtUtc);
-        b.HasOne<UserAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId })
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -100,6 +100,14 @@ public sealed class InsuranceClaim : Entity, ITenantOwned
             throw new ClaimConflictException("The reviewer must be different from the submitter.");
         ReviewedById = actor; Status = InsuranceClaimStatus.UnderReview; UpdatedAtUtc = now;
     }
+    // This does not authenticate the caller. Only a protected platform write
+    // boundary may invoke it after checking the exact actor and assignment.
+    internal void ReviewBySamePlatformActor(Guid actor, DateTime now)
+    {
+        if (Status != InsuranceClaimStatus.Submitted || actor == Guid.Empty || actor != SubmittedById)
+            throw new ClaimConflictException("Only the submitting platform actor can use this review path.");
+        ReviewedById = actor; Status = InsuranceClaimStatus.UnderReview; UpdatedAtUtc = now;
+    }
     public void Decide(ClaimOutcome outcome, string? reason, DateTime now)
     {
         if (Status != InsuranceClaimStatus.UnderReview || !Enum.IsDefined(outcome))

@@ -34,7 +34,7 @@ public sealed class WorkAuthorizationConfiguration : IEntityTypeConfiguration<Wo
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<EstimateRevision>().WithMany().HasForeignKey(x => new { x.TenantId, x.EstimateId, x.RevisionId })
             .HasPrincipalKey(x => new { x.TenantId, x.EstimateId, x.Id }).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<UserAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId })
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
@@ -47,7 +47,7 @@ public sealed class WorkAssignmentConfiguration : IEntityTypeConfiguration<WorkA
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<UserAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.TechnicianId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<UserAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId })
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
@@ -63,6 +63,8 @@ public sealed class WorkTaskConfiguration : IEntityTypeConfiguration<WorkTask>
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<WorkAuthorization>().WithMany().HasForeignKey(x => new { x.TenantId, x.ExecutionId, x.AuthorizationId })
             .HasPrincipalKey(x => new { x.TenantId, x.ExecutionId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.CreatedBy })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
 public sealed class WorkRecordConfiguration : IEntityTypeConfiguration<WorkRecord>
@@ -75,7 +77,7 @@ public sealed class WorkRecordConfiguration : IEntityTypeConfiguration<WorkRecor
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<WorkAuthorization>().WithMany().HasForeignKey(x => new { x.TenantId, x.ExecutionId, x.AuthorizationId })
             .HasPrincipalKey(x => new { x.TenantId, x.ExecutionId, x.Id }).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<UserAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId })
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<WorkRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.OriginalId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
@@ -85,11 +87,11 @@ public sealed class WorkEventConfiguration : IEntityTypeConfiguration<WorkEvent>
 {
     public void Configure(EntityTypeBuilder<WorkEvent> b)
     {
-        b.ToTable("WorkEvents"); b.HasKey(x => x.Id); b.HasIndex(x => new { x.TenantId, x.ExecutionId, x.Sequence }).IsUnique();
+        b.ToTable("WorkEvents"); b.HasKey(x => x.Id); b.HasAlternateKey(x => new { x.TenantId, x.ExecutionId, x.Sequence });
         b.Property(x => x.Action).HasMaxLength(32); b.Property(x => x.Reason).HasMaxLength(500);
         b.HasOne<WorkExecution>().WithMany().HasForeignKey(x => new { x.TenantId, x.ExecutionId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<UserAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId })
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
@@ -112,6 +114,8 @@ public sealed class WorkStockConfiguration : IEntityTypeConfiguration<WorkStockE
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<WorkStockEntry>().WithMany().HasForeignKey(x => new { x.TenantId, x.IssueId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
 public sealed class WorkReplayConfiguration : IEntityTypeConfiguration<WorkReplay>
@@ -122,6 +126,8 @@ public sealed class WorkReplayConfiguration : IEntityTypeConfiguration<WorkRepla
         b.Property(x => x.Key).HasMaxLength(128).UseCollation("Latin1_General_100_BIN2");
         b.Property(x => x.Fingerprint).HasMaxLength(64);
         b.HasOne<WorkExecution>().WithMany().HasForeignKey(x => new { x.TenantId, x.ExecutionId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }

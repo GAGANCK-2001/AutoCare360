@@ -26,6 +26,12 @@ public sealed class BillingService(IBillingRepository repository, ICurrentActor 
 {
     public Task<InvoiceDto> ExecuteAsync(BillingCommand c, CancellationToken ct)
     {
+        ValidateCommand(c);
+        return repository.ExecuteAsync(c, actor.EmployeeId, ct);
+    }
+    public static void ValidateCommand(BillingCommand c)
+    {
+        ArgumentNullException.ThrowIfNull(c);
         if (c.Id == Guid.Empty || c.Action is not ("create" or "draft" or "issue" or "payment" or "reverse"))
             throw new BillingValidationException("command", "A valid resource and action are required.");
         if (c.Key is null || c.Key.Length is < 16 or > 128 || c.Key.Any(x => !char.IsAsciiLetterOrDigit(x) && x is not ('-' or '_')))
@@ -55,7 +61,6 @@ public sealed class BillingService(IBillingRepository repository, ICurrentActor 
             if (c.PaymentId is null || c.PaymentId == Guid.Empty) throw new BillingValidationException("paymentId", "Select a payment.");
             BillingRules.Reason(c.Reason);
         }
-        return repository.ExecuteAsync(c, actor.EmployeeId, ct);
     }
     public async Task<InvoiceDto> GetAsync(Guid id, CancellationToken ct) =>
         await repository.GetAsync(id, ct) ?? throw new BillingNotFoundException();

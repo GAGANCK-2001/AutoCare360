@@ -23,9 +23,9 @@ public sealed class ClaimConfiguration : IEntityTypeConfiguration<InsuranceClaim
             .HasPrincipalKey(x => new { x.TenantId, x.RepairOrderId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<EstimateRevision>().WithMany().HasForeignKey(x => new { x.TenantId, x.EstimateId, x.RevisionId })
             .HasPrincipalKey(x => new { x.TenantId, x.EstimateId, x.Id }).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<UserAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.SubmittedById })
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.SubmittedById })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<UserAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.ReviewedById })
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.ReviewedById })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
@@ -52,7 +52,7 @@ public sealed class ClaimSubmissionConfiguration : IEntityTypeConfiguration<Clai
             .HasPrincipalKey(x => new { x.TenantId, x.RepairOrderId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<EstimateRevision>().WithMany().HasForeignKey(x => new { x.TenantId, x.EstimateId, x.RevisionId })
             .HasPrincipalKey(x => new { x.TenantId, x.EstimateId, x.Id }).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<UserAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.SubmittedById })
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.SubmittedById })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
@@ -66,7 +66,7 @@ public sealed class ClaimDecisionConfiguration : IEntityTypeConfiguration<ClaimD
         b.HasIndex(x => new { x.TenantId, x.SubmissionId }).IsUnique();
         b.HasOne<ClaimSubmission>().WithMany().HasForeignKey(x => new { x.TenantId, x.SubmissionId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<UserAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId })
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
@@ -79,7 +79,7 @@ public sealed class ClaimEventConfiguration : IEntityTypeConfiguration<Insurance
         b.HasIndex(x => new { x.TenantId, x.ClaimId, x.Sequence }).IsUnique();
         b.HasOne<InsuranceClaim>().WithMany().HasForeignKey(x => new { x.TenantId, x.ClaimId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<UserAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId })
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }
@@ -99,7 +99,7 @@ public sealed class ClaimReplayConfiguration : IEntityTypeConfiguration<ClaimRep
         b.Property(x => x.Key).HasMaxLength(128).UseCollation("Latin1_General_100_BIN2");
         b.Property(x => x.Fingerprint).HasMaxLength(64).IsRequired(); b.Property(x => x.Response).IsRequired();
         b.HasIndex(x => x.ExpiresAtUtc);
-        b.HasOne<UserAccount>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId })
+        b.HasOne<GarageActorRecord>().WithMany().HasForeignKey(x => new { x.TenantId, x.ActorId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -21,6 +21,8 @@ internal static class PlatformAuthentication
     internal const int LocalPort = 55643;
     internal const string KeycloakIssuer = "https://localhost:8443/realms/autocare360";
     internal const string KeycloakClientId = "autocare360-platform";
+    // Request-local marker written only by the validated Keycloak OIDC callback.
+    internal static readonly object ValidatedKeycloakIdentity = new();
 
     internal static void AddLocalPlatformSignIn(this WebApplicationBuilder builder)
     {
@@ -109,6 +111,7 @@ internal static class PlatformAuthentication
                         }
                         context.Principal = new ClaimsPrincipal(new ClaimsIdentity(
                             [new Claim("platform-provider-issuer", KeycloakIssuer), new Claim("sub", subjects[0])], CookieScheme));
+                        context.HttpContext.Items[ValidatedKeycloakIdentity] = new AutoCare360.Application.Users.PlatformIdentityKey(KeycloakIssuer, subjects[0]);
                         return Task.CompletedTask;
                     }
                     if (!Guid.TryParse(principal?.FindFirstValue("tid"), out var tid) || tid != tenant ||

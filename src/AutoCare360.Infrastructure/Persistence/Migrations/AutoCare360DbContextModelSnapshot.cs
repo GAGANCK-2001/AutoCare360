@@ -56,6 +56,8 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("TenantId", "ActorId");
+
                     b.HasIndex("TenantId", "InvoiceId");
 
                     b.ToTable("BillingEvents", (string)null);
@@ -156,6 +158,8 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "CreatedBy");
 
                     b.HasIndex("TenantId", "Number")
                         .IsUnique()
@@ -281,6 +285,8 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("TenantId", "ActorId");
+
                     b.HasIndex("TenantId", "Reference")
                         .IsUnique();
 
@@ -320,6 +326,8 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "ActorId");
 
                     b.HasIndex("TenantId", "PaymentId")
                         .IsUnique();
@@ -1062,6 +1070,9 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int?>("ApprovedActorKind")
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("ApprovedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -1091,6 +1102,11 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<int>("RequestedActorKind")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.Property<DateTime>("RequestedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -1111,15 +1127,15 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId", "ApprovedBy");
-
                     b.HasIndex("TenantId", "BalanceId");
 
-                    b.HasIndex("TenantId", "RequestedBy");
+                    b.HasIndex("TenantId", "ApprovedBy", "ApprovedActorKind");
+
+                    b.HasIndex("TenantId", "RequestedBy", "RequestedActorKind");
 
                     b.ToTable("StockAdjustments", null, t =>
                         {
-                            t.HasCheckConstraint("CK_StockAdjustments_Independent", "[ApprovedBy] IS NULL OR [ApprovedBy] <> [RequestedBy]");
+                            t.HasCheckConstraint("CK_StockAdjustments_Independent", "[RequestedActorKind] IN (1, 2) AND (([ApprovedBy] IS NULL AND [ApprovedActorKind] IS NULL) OR ([ApprovedBy] IS NOT NULL AND [ApprovedActorKind] IS NOT NULL AND [ApprovedActorKind] IN (1, 2) AND ([ApprovedBy] <> [RequestedBy] OR ([RequestedActorKind] = 2 AND [ApprovedActorKind] = 2))))");
                         });
                 });
 
@@ -1957,6 +1973,8 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("EmployeeAccounts", (string)null);
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("AutoCare360.Domain.Users.UserRole", b =>
@@ -2216,9 +2234,6 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "ActorId");
 
-                    b.HasIndex("TenantId", "ExecutionId", "Sequence")
-                        .IsUnique();
-
                     b.ToTable("WorkEvents", (string)null);
                 });
 
@@ -2422,6 +2437,8 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("MovementId");
 
+                    b.HasIndex("TenantId", "ActorId");
+
                     b.HasIndex("TenantId", "IssueId");
 
                     b.HasIndex("TenantId", "MovementId")
@@ -2481,6 +2498,8 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "CreatedBy");
 
                     b.HasIndex("TenantId", "PartId");
 
@@ -2611,6 +2630,218 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
                     b.ToTable("ServiceRequestReplays", (string)null);
                 });
 
+            modelBuilder.Entity("AutoCare360.Infrastructure.Persistence.GarageActorRecord", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("EmployeeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("PlatformAssignmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("TenantId", "Id");
+
+                    b.HasIndex("PlatformAssignmentId");
+
+                    b.HasIndex("TenantId", "EmployeeId")
+                        .IsUnique()
+                        .HasFilter("[EmployeeId] IS NOT NULL");
+
+                    b.HasIndex("TenantId", "PlatformAssignmentId")
+                        .IsUnique()
+                        .HasFilter("[PlatformAssignmentId] IS NOT NULL");
+
+                    b.ToTable("GarageActors", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_GarageActors_Kind", "[Id] <> '00000000-0000-0000-0000-000000000000' AND (([Kind] = 1 AND [EmployeeId] IS NOT NULL AND [EmployeeId] = [Id] AND [PlatformAssignmentId] IS NULL) OR ([Kind] = 2 AND [EmployeeId] IS NULL AND [PlatformAssignmentId] IS NOT NULL))");
+                        });
+                });
+
+            modelBuilder.Entity("AutoCare360.Infrastructure.Persistence.PlatformAssignmentRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsActive")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Issuer")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<int>("Permission")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("SubjectId")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Issuer", "SubjectId", "Permission")
+                        .IsUnique();
+
+                    b.ToTable("PlatformAccessAssignments", (string)null);
+                });
+
+            modelBuilder.Entity("AutoCare360.Infrastructure.Persistence.PlatformAuditRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Action")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("AssignmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Outcome")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("SessionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CorrelationId");
+
+                    b.HasIndex("OccurredAt");
+
+                    b.HasIndex("SessionId");
+
+                    b.ToTable("PlatformAccessAuditEvents", (string)null);
+                });
+
+            modelBuilder.Entity("AutoCare360.Infrastructure.Persistence.PlatformOperationAuditRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ActorKind")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Operation")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Outcome")
+                        .HasColumnType("int");
+
+                    b.Property<long?>("RelatedWorkSequence")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid?>("SessionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("TargetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CorrelationId");
+
+                    b.HasIndex("SessionId");
+
+                    b.HasIndex("TenantId", "OccurredAt");
+
+                    b.HasIndex("TenantId", "ActorId", "ActorKind");
+
+                    b.HasIndex("TenantId", "TargetId", "RelatedWorkSequence");
+
+                    b.ToTable("PlatformOperationAuditEvents", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PlatformOperationAudit_Fields", "[ActorKind] = 2 AND [Operation] > 0 AND [Outcome] IN (1, 2) AND [CorrelationId] <> '00000000-0000-0000-0000-000000000000'");
+
+                            t.HasCheckConstraint("CK_PlatformOperationAudit_InspectionSequence", "[Operation] NOT IN (155, 156) OR [RelatedWorkSequence] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_PlatformOperationAudit_SelectionSession", "[Operation] <> 100 OR [SessionId] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_PlatformOperationAudit_ServiceRequest", "([Operation] NOT IN (101, 102, 103, 104, 105, 110, 111, 112, 113, 114, 115, 116, 117, 118, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129) AND [Operation] NOT BETWEEN 140 AND 178 AND [Operation] NOT BETWEEN 180 AND 196 AND [Operation] NOT BETWEEN 210 AND 212 AND [Operation] NOT BETWEEN 230 AND 232 AND [Operation] NOT BETWEEN 250 AND 265 AND [Operation] NOT BETWEEN 280 AND 292 AND [Operation] NOT BETWEEN 300 AND 302 AND [Operation] NOT BETWEEN 310 AND 315 AND [Operation] NOT BETWEEN 400 AND 499) OR ([SessionId] IS NOT NULL AND [TargetId] IS NOT NULL AND [TargetId] <> '00000000-0000-0000-0000-000000000000')");
+                        });
+                });
+
+            modelBuilder.Entity("AutoCare360.Infrastructure.Persistence.PlatformSessionRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Issuer")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("SubjectId")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.ToTable("PlatformSessions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PlatformSessions_Lifetime", "[Id] <> '00000000-0000-0000-0000-000000000000' AND [ExpiresAt] > [CreatedAt] AND ([RevokedAt] IS NULL OR [RevokedAt] >= [CreatedAt])");
+                        });
+                });
+
             modelBuilder.Entity("AutoCare360.Infrastructure.Persistence.RepairOrderCounter", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -2639,6 +2870,12 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AutoCare360.Domain.Billing.BillingEvent", b =>
                 {
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("AutoCare360.Domain.Billing.Invoice", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "InvoiceId")
@@ -2647,8 +2884,23 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("AutoCare360.Domain.Billing.BillingReplay", b =>
+                {
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AutoCare360.Domain.Billing.Invoice", b =>
                 {
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("AutoCare360.Domain.WorkExecution.WorkExecution", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ExecutionId")
@@ -2717,6 +2969,12 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AutoCare360.Domain.Billing.Payment", b =>
                 {
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("AutoCare360.Domain.Billing.Invoice", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "InvoiceId")
@@ -2727,6 +2985,12 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AutoCare360.Domain.Billing.PaymentReversal", b =>
                 {
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("AutoCare360.Domain.Billing.Payment", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "InvoiceId", "PaymentId")
@@ -2746,10 +3010,9 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AutoCare360.Domain.Claims.ClaimDecision", b =>
                 {
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ActorId")
-                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -2763,20 +3026,18 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AutoCare360.Domain.Claims.ClaimReplay", b =>
                 {
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ActorId")
-                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
             modelBuilder.Entity("AutoCare360.Domain.Claims.ClaimSubmission", b =>
                 {
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "SubmittedById")
-                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -2811,16 +3072,14 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ReviewedById")
-                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "SubmittedById")
-                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("AutoCare360.Domain.Estimates.EstimateRevision", null)
@@ -2840,10 +3099,9 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AutoCare360.Domain.Claims.InsuranceClaimEvent", b =>
                 {
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ActorId")
-                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -2865,10 +3123,9 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AutoCare360.Domain.Delivery.DeliveryEvent", b =>
                 {
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ActorId")
-                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -2882,20 +3139,18 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AutoCare360.Domain.Delivery.DeliveryReplay", b =>
                 {
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ActorId")
-                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
             modelBuilder.Entity("AutoCare360.Domain.Delivery.VehicleDelivery", b =>
                 {
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "CompletedBy")
-                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("AutoCare360.Domain.WorkExecution.WorkExecution", null)
@@ -2919,10 +3174,9 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "PreparedBy")
-                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -2943,10 +3197,9 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AutoCare360.Domain.Estimates.Estimate", b =>
                 {
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "CreatedById")
-                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -2969,10 +3222,9 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AutoCare360.Domain.Estimates.EstimateEvent", b =>
                 {
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ActorId")
-                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -2986,20 +3238,18 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AutoCare360.Domain.Estimates.EstimateReplay", b =>
                 {
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ActorId")
-                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
             modelBuilder.Entity("AutoCare360.Domain.Estimates.EstimateRevision", b =>
                 {
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "CreatedById")
-                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -3013,12 +3263,6 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AutoCare360.Domain.Inventory.StockAdjustment", b =>
                 {
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
-                        .WithMany()
-                        .HasForeignKey("TenantId", "ApprovedBy")
-                        .HasPrincipalKey("TenantId", "Id")
-                        .OnDelete(DeleteBehavior.Restrict);
-
                     b.HasOne("AutoCare360.Domain.Inventory.StockBalance", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "BalanceId")
@@ -3026,10 +3270,16 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
                         .WithMany()
-                        .HasForeignKey("TenantId", "RequestedBy")
-                        .HasPrincipalKey("TenantId", "Id")
+                        .HasForeignKey("TenantId", "ApprovedBy", "ApprovedActorKind")
+                        .HasPrincipalKey("TenantId", "Id", "Kind")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RequestedBy", "RequestedActorKind")
+                        .HasPrincipalKey("TenantId", "Id", "Kind")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -3063,10 +3313,9 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AutoCare360.Domain.Inventory.StockMovement", b =>
                 {
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ActorId")
-                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("AutoCare360.Domain.Inventory.StockAdjustment", null)
@@ -3099,10 +3348,9 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AutoCare360.Domain.Inventory.StockReplay", b =>
                 {
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ActorId")
-                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -3126,10 +3374,9 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AutoCare360.Domain.Service.RepairOrder", b =>
                 {
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "CreatedById")
-                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -3153,10 +3400,9 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AutoCare360.Domain.Service.RequestHistory", b =>
                 {
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ActorId")
-                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -3186,17 +3432,15 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "CreatedById")
-                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "UpdatedById")
-                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -3271,10 +3515,9 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AutoCare360.Domain.WorkExecution.WorkAssignment", b =>
                 {
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ActorId")
-                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -3295,10 +3538,9 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AutoCare360.Domain.WorkExecution.WorkAuthorization", b =>
                 {
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ActorId")
-                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -3319,10 +3561,9 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AutoCare360.Domain.WorkExecution.WorkEvent", b =>
                 {
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ActorId")
-                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -3365,10 +3606,9 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AutoCare360.Domain.WorkExecution.WorkRecord", b =>
                 {
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ActorId")
-                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -3395,6 +3635,12 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AutoCare360.Domain.WorkExecution.WorkReplay", b =>
                 {
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("AutoCare360.Domain.WorkExecution.WorkExecution", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ExecutionId")
@@ -3408,6 +3654,12 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
                     b.HasOne("AutoCare360.Domain.Inventory.StockMovement", null)
                         .WithMany()
                         .HasForeignKey("MovementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ActorId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -3447,6 +3699,12 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AutoCare360.Domain.WorkExecution.WorkTask", b =>
                 {
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("AutoCare360.Domain.WorkExecution.WorkExecution", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ExecutionId")
@@ -3470,10 +3728,9 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AutoCare360.Infrastructure.Persistence.ConversionReplay", b =>
                 {
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ActorId")
-                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -3487,10 +3744,9 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AutoCare360.Infrastructure.Persistence.CreateReplay", b =>
                 {
-                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ActorId")
-                        .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -3500,6 +3756,55 @@ namespace AutoCare360.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("AutoCare360.Infrastructure.Persistence.GarageActorRecord", b =>
+                {
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.PlatformAssignmentRecord", null)
+                        .WithMany()
+                        .HasForeignKey("PlatformAssignmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AutoCare360.Domain.Users.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AutoCare360.Domain.Users.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "EmployeeId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("AutoCare360.Infrastructure.Persistence.PlatformAuditRecord", b =>
+                {
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.PlatformSessionRecord", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("AutoCare360.Infrastructure.Persistence.PlatformOperationAuditRecord", b =>
+                {
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.PlatformSessionRecord", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AutoCare360.Infrastructure.Persistence.GarageActorRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ActorId", "ActorKind")
+                        .HasPrincipalKey("TenantId", "Id", "Kind")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AutoCare360.Domain.WorkExecution.WorkEvent", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TargetId", "RelatedWorkSequence")
+                        .HasPrincipalKey("TenantId", "ExecutionId", "Sequence")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("AutoCare360.Infrastructure.Persistence.RepairOrderCounter", b =>

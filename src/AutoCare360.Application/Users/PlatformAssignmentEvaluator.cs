@@ -50,6 +50,7 @@ internal sealed class PlatformAssignmentEvaluator(string trustedIssuer,
     private bool IsTrusted(PlatformIdentityKey? identity) =>
         identity is not null && !string.IsNullOrWhiteSpace(trustedIssuer) && trustedIssuer.Length <= 512 &&
         string.Equals(trustedIssuer, trustedIssuer.Trim(), StringComparison.Ordinal) &&
+        !trustedIssuer.Any(char.IsControl) &&
         Uri.TryCreate(trustedIssuer, UriKind.Absolute, out var issuerUri) && issuerUri.Scheme == Uri.UriSchemeHttps &&
         issuerUri.UserInfo.Length == 0 && issuerUri.Query.Length == 0 && issuerUri.Fragment.Length == 0 &&
         string.Equals(identity.Issuer, trustedIssuer, StringComparison.Ordinal) &&

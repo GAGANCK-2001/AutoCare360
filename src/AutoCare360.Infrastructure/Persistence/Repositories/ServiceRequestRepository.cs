@@ -15,6 +15,10 @@ public sealed class ServiceRequestRepository(AutoCare360DbContext db, ICurrentTe
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
     public async Task<ServiceRequestDto> CreateAsync(CreateServiceRequest input, string key, Guid actor, CancellationToken ct)
+        => (await CreateWithReplayAsync(input, key, actor, ct)).Result;
+
+    internal async Task<(ServiceRequestDto Result, bool Replayed)> CreateWithReplayAsync(CreateServiceRequest input, string key, Guid actor, CancellationToken ct,
+        bool preserveExpiredReplays = false)
     {
         if (db.Database.CurrentTransaction is null) throw new InvalidOperationException("A protected write transaction is required.");
         var tid = tenant.TenantId;
@@ -22,15 +26,20 @@ public sealed class ServiceRequestRepository(AutoCare360DbContext db, ICurrentTe
         var resource = "service-requests:" + tid.ToString("N");
         await db.Database.ExecuteSqlInterpolatedAsync($"DECLARE @result int; EXEC @result = sp_getapplock @Resource={resource}, @LockMode='Exclusive', @LockOwner='Transaction', @LockTimeout=10000; IF @result < 0 THROW 51001, 'Request allocation lock unavailable.', 1;", ct);
         var cutoff = Now;
-        await db.Set<CreateReplay>().Where(x => x.TenantId == tid && x.ExpiresAtUtc <= cutoff).ExecuteDeleteAsync(ct);
+        if (!preserveExpiredReplays)
+            await db.Set<CreateReplay>().Where(x => x.TenantId == tid && x.ExpiresAtUtc <= cutoff).ExecuteDeleteAsync(ct);
         var fingerprint = Fingerprint(input);
         var replay = await db.Set<CreateReplay>().SingleOrDefaultAsync(x => x.TenantId == tid && x.ActorId == actor && x.Key == key, ct);
         if (replay is not null && replay.ExpiresAtUtc > Now)
         {
             if (replay.Fingerprint != fingerprint) throw new ServiceRequestConflictException("The idempotency key was used for a different request.");
-            return JsonSerializer.Deserialize<ServiceRequestDto>(replay.Response, Json)!;
+            return (JsonSerializer.Deserialize<ServiceRequestDto>(replay.Response, Json)!, true);
         }
-        if (replay is not null) { db.Remove(replay); await db.SaveChangesAsync(ct); }
+        if (replay is not null)
+        {
+            if (preserveExpiredReplays) throw new ServiceRequestConflictException("The expired idempotency key cannot be reused.");
+            db.Remove(replay); await db.SaveChangesAsync(ct);
+        }
         if (!await db.Vehicles.AnyAsync(v => v.Id == input.VehicleId && v.CustomerId == input.CustomerId && v.TenantId == tid, ct)
             || !await db.Customers.AnyAsync(c => c.Id == input.CustomerId && c.TenantId == tid, ct))
             throw new ServiceRequestNotFoundException();
@@ -44,7 +53,7 @@ public sealed class ServiceRequestRepository(AutoCare360DbContext db, ICurrentTe
         var dto = Map(entity);
         db.Add(new CreateReplay(tid, actor, key, fingerprint, entity.Id, JsonSerializer.Serialize(dto, Json), Now.AddHours(24)));
         await db.SaveChangesAsync(ct);
-        return dto;
+        return (dto, false);
     }
 
     public async Task<ServiceRequestDto?> GetAsync(Guid id, CancellationToken ct)

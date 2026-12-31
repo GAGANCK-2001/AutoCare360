@@ -38,6 +38,8 @@ public sealed class AutoCare360DbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AutoCare360DbContext).Assembly);
+        modelBuilder.Entity<GarageActorRecord>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
+        modelBuilder.Entity<PlatformOperationAuditRecord>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
         modelBuilder.Entity<Customer>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
         modelBuilder.Entity<Vehicle>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
         modelBuilder.Entity<ServiceRequest>().HasQueryFilter(row => ScopedTenantId != null && row.TenantId == ScopedTenantId);
@@ -88,6 +90,19 @@ public sealed class AutoCare360DbContext : DbContext
 
     private void VerifyOperationalWrites()
     {
+        if (ChangeTracker.Entries<PlatformAuditRecord>().Any(e => e.State is EntityState.Modified or EntityState.Deleted))
+            throw new InvalidOperationException("Platform access audit history is immutable.");
+        foreach (var session in ChangeTracker.Entries<PlatformSessionRecord>())
+        {
+            if (session.State == EntityState.Deleted || session.State == EntityState.Modified &&
+                (session.Property(x => x.RevokedAt).OriginalValue is not null || session.Property(x => x.RevokedAt).CurrentValue is null ||
+                 session.Properties.Any(p => p.IsModified && p.Metadata.Name != nameof(PlatformSessionRecord.RevokedAt))))
+                throw new InvalidOperationException("Platform session identity and revocation history are immutable.");
+        }
+        if (ChangeTracker.Entries<GarageActorRecord>().Any(e => e.State is EntityState.Modified or EntityState.Deleted))
+            throw new InvalidOperationException("Garage actor attribution is immutable.");
+        if (ChangeTracker.Entries<PlatformOperationAuditRecord>().Any(e => e.State is EntityState.Modified or EntityState.Deleted))
+            throw new InvalidOperationException("Platform operation audit history is immutable.");
         if (ChangeTracker.Entries().Any(e => e.State is EntityState.Modified or EntityState.Deleted && e.Entity is DeliveryEvent or DeliveryReplay))
             throw new InvalidOperationException("Delivery history is immutable.");
         if (ChangeTracker.Entries<StockMovement>().Any(e => e.State is EntityState.Modified or EntityState.Deleted))

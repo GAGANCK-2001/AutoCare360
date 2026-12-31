@@ -22,6 +22,10 @@ public sealed class EstimateRepository(AutoCare360DbContext db, ICurrentTenant t
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
     private static string Version(Estimate e) => Convert.ToBase64String(e.RowVersion);
     public async Task<EstimateDto> ExecuteAsync(EstimateCommand c, Guid actor, CancellationToken ct)
+        => (await ExecuteWithReplayAsync(c, actor, ct)).Result;
+
+    internal async Task<(EstimateDto Result, bool Replayed)> ExecuteWithReplayAsync(EstimateCommand c, Guid actor, CancellationToken ct,
+        bool preserveExpiredReplays = false)
     {
         if (db.Database.CurrentTransaction is null) throw new InvalidOperationException("A protected write transaction is required.");
         var tid = tenant.TenantId;
@@ -35,9 +39,13 @@ public sealed class EstimateRepository(AutoCare360DbContext db, ICurrentTenant t
             if (replay is not null && replay.ExpiresAtUtc > Now)
             {
                 if (replay.Fingerprint != fingerprint) throw new EstimateConflictException("The key was used for a different request.");
-                return JsonSerializer.Deserialize<EstimateDto>(replay.Response, Json)!;
+                return (JsonSerializer.Deserialize<EstimateDto>(replay.Response, Json)!, true);
             }
-            if (replay is not null) { db.Remove(replay); await db.SaveChangesAsync(ct); }
+            if (replay is not null)
+            {
+                if (preserveExpiredReplays) throw new EstimateConflictException("The expired idempotency key cannot be reused.");
+                db.Remove(replay); await db.SaveChangesAsync(ct);
+            }
         }
         var now = Now;
         Estimate e;
@@ -108,7 +116,7 @@ public sealed class EstimateRepository(AutoCare360DbContext db, ICurrentTenant t
                 db.Add(new EstimateReplay(tid, actor, c.Key!, fingerprint, JsonSerializer.Serialize(dto, Json), now.AddHours(24)));
                 await db.SaveChangesAsync(ct);
             }
-            return dto;
+            return (dto, false);
         }
         catch (DbUpdateConcurrencyException) { throw new EstimateConflictException("The estimate changed. Reload before retrying."); }
     }

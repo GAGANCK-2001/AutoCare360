@@ -18,6 +18,12 @@ public sealed class LocalPlatformAuthenticationController(IAntiforgery antiforge
     public IActionResult SignInLocal() => !Enabled ? NotFound() : Challenge(
         new AuthenticationProperties { RedirectUri = "/api/v1/auth/platform/session" }, PlatformAuthentication.OidcScheme);
 
+    // A fixed same-origin destination for the platform UI; callers cannot
+    // supply a redirect target. The local host guard also covers this route.
+    [AllowAnonymous, HttpGet("sign-in-ui")]
+    public IActionResult SignInUi() => !Enabled ? NotFound() : Challenge(
+        new AuthenticationProperties { RedirectUri = "/platform" }, PlatformAuthentication.OidcScheme);
+
     [AllowAnonymous, HttpGet("session")]
     public async Task<IActionResult> Session()
     {
@@ -26,11 +32,21 @@ public sealed class LocalPlatformAuthenticationController(IAntiforgery antiforge
         return result.Succeeded ? Ok(new { authenticated = true }) : Unauthorized();
     }
 
+    [AllowAnonymous, HttpGet("csrf")]
+    public async Task<IActionResult> Csrf()
+    {
+        if (!Enabled) return NotFound();
+        return await PlatformAntiforgery.IssueAsync(HttpContext, antiforgery) ? NoContent() : Unauthorized();
+    }
+
     [AllowAnonymous, HttpPost("logout")]
     public async Task<IActionResult> Logout()
     {
         if (!Enabled) return NotFound();
-        if (!await antiforgery.IsRequestValidAsync(HttpContext)) return Problem(statusCode: 400, title: "Antiforgery validation failed.");
+        var authenticated = await HttpContext.AuthenticateAsync(PlatformAuthentication.CookieScheme);
+        var bound = authenticated.Succeeded && HttpContext.Items[DatabaseBoundPlatformTicketStore.Current] is DatabaseBoundPlatformTicketStore.BoundSession;
+        var valid = bound ? await PlatformAntiforgery.ValidateAsync(HttpContext, antiforgery) : await antiforgery.IsRequestValidAsync(HttpContext);
+        if (!valid) return Problem(statusCode: 400, title: "Antiforgery validation failed.");
         await HttpContext.SignOutAsync(PlatformAuthentication.CookieScheme);
         return NoContent();
     }
