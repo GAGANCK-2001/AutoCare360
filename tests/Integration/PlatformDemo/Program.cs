@@ -41,6 +41,7 @@ internal static class Program
             if (args is ["--cleanup-history-negative"]) return await CleanupHistoryNegativeAsync(PlatformDemoTarget.PlatformHistoryNegativeCatalog);
             if (args is ["--cleanup-test-fixture"]) return await CleanupHistoryNegativeAsync(PlatformDemoTarget.PlatformCleanupCatalog);
             if (args is ["--cleanup-history-mismatch"]) return await CleanupHistoryNegativeAsync(PlatformDemoTarget.PlatformHistoryMismatchCatalog);
+            if (args is ["--cleanup-stale-tab"]) return await CleanupHistoryNegativeAsync(PlatformDemoTarget.PlatformStaleTabCatalog);
             phase = "validate fixed target arguments";
             var catalog = PlatformDemoTarget.CheckArguments(args, Environment.MachineName);
             phase = "validate migration model";
@@ -307,7 +308,7 @@ internal static class Program
     {
         phase = "verify fixed synthetic cleanup target";
         Check(Environment.MachineName.Equals("MSI", StringComparison.OrdinalIgnoreCase), "cleanup machine");
-        Check(catalog is PlatformDemoTarget.PlatformHistoryNegativeCatalog or PlatformDemoTarget.PlatformCleanupCatalog or PlatformDemoTarget.PlatformHistoryMismatchCatalog,
+        Check(catalog is PlatformDemoTarget.PlatformHistoryNegativeCatalog or PlatformDemoTarget.PlatformCleanupCatalog or PlatformDemoTarget.PlatformHistoryMismatchCatalog or PlatformDemoTarget.PlatformStaleTabCatalog,
             "cleanup fixed catalog");
         var options = new DbContextOptionsBuilder<AutoCare360DbContext>()
             .UseSqlServer(Connection(catalog)).AddInterceptors(new Guard(catalog)).Options;

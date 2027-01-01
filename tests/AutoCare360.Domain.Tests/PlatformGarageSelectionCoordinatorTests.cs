@@ -71,6 +71,8 @@ public sealed class PlatformGarageSelectionCoordinatorTests
         using var first = Context(Session(Identity), new(id, Identity));
         using var second = Context(Session(Identity), new(id, Identity));
         Assert.True(await coordinator.SelectAsync(first.Http, North, default));
+        first.Http.Request.Path = "/api/v1/platform/workspace/customers";
+        first.Http.Request.Headers["X-Platform-Garage"] = North.ToString();
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var operation = coordinator.WithSelectedGarageAsync(first.Http, async (session, selection, _) =>
@@ -88,6 +90,31 @@ public sealed class PlatformGarageSelectionCoordinatorTests
         Assert.True(await operation);
         Assert.True(await change);
         Assert.Equal(South, await coordinator.SelectedGarageAsync(first.Http, default));
+        var calledAfterSwitch = false;
+        Assert.False(await coordinator.WithSelectedGarageAsync(first.Http, (_, _, _) => { calledAfterSwitch = true; return Task.FromResult(true); }, default));
+        Assert.False(calledAfterSwitch);
+    }
+
+    [Fact]
+    public async Task WorkspaceRejectsMissingAmbiguousAndStaleExpectedGarageUnderSelectionGate()
+    {
+        var coordinator = new PlatformGarageSelectionCoordinator(new Store(), TimeProvider.System);
+        var id = Guid.NewGuid();
+        using var first = Context(Session(Identity), new(id, Identity));
+        using var second = Context(Session(Identity), new(id, Identity));
+        first.Http.Request.Path = "/api/v1/platform/workspace/customers";
+        Assert.True(await coordinator.SelectAsync(first.Http, North, default));
+        var calls = 0;
+        Task<bool> Execute(DatabaseBoundPlatformTicketStore.BoundSession _, PlatformGarageSelection selected, CancellationToken __)
+        { calls++; Assert.Equal(North, selected.GarageId); return Task.FromResult(true); }
+        Assert.False(await coordinator.WithSelectedGarageAsync(first.Http, Execute, default));
+        first.Http.Request.Headers["X-Platform-Garage"] = new Microsoft.Extensions.Primitives.StringValues([North.ToString(), South.ToString()]);
+        Assert.False(await coordinator.WithSelectedGarageAsync(first.Http, Execute, default));
+        first.Http.Request.Headers["X-Platform-Garage"] = North.ToString();
+        Assert.True(await coordinator.WithSelectedGarageAsync(first.Http, Execute, default));
+        Assert.True(await coordinator.SelectAsync(second.Http, South, default));
+        Assert.False(await coordinator.WithSelectedGarageAsync(first.Http, Execute, default));
+        Assert.Equal(1, calls);
     }
 
     [Fact]

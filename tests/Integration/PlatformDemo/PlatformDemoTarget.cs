@@ -61,6 +61,11 @@ internal static class PlatformDemoTarget
     internal const string PlatformCleanupCatalog = "AutoCare360_PlatformCleanup_Integration";
     internal const string PlatformHistoryMismatchCatalog = "AutoCare360_PlatformHistoryMismatch_Integration";
     internal const string PlatformHistoryMismatchRerunCatalog = "AutoCare360_PlatformHistoryMismatchRerun_Integration";
+    internal const string PlatformDetailReadsCatalog = "AutoCare360_PlatformDetailReads_Integration";
+    internal const string PlatformLookupCatalog = "AutoCare360_PlatformLookup_Integration";
+    internal const string PlatformEligibilityLookupCatalog = "AutoCare360_PlatformEligibilityLookup_Integration";
+    internal const string PlatformStaleTabCatalog = "AutoCare360_PlatformStaleTab_Integration";
+    internal const string PlatformStaleTabRerunCatalog = "AutoCare360_PlatformStaleTabRerun_Integration";
     internal static bool CanCreateFresh(int? canViewAllCatalogs, int? exists) => canViewAllCatalogs == 1 && exists == 0;
 
     internal static string CheckArguments(string[] args, string machine)
@@ -125,6 +130,11 @@ internal static class PlatformDemoTarget
             ["--create-fresh", "--catalog-platform-cleanup"] => PlatformCleanupCatalog,
             ["--create-fresh", "--catalog-platform-history-mismatch"] => PlatformHistoryMismatchCatalog,
             ["--create-fresh", "--catalog-platform-history-mismatch-rerun"] => PlatformHistoryMismatchRerunCatalog,
+            ["--create-fresh", "--catalog-platform-detail-reads"] => PlatformDetailReadsCatalog,
+            ["--create-fresh", "--catalog-platform-lookups"] => PlatformLookupCatalog,
+            ["--create-fresh", "--catalog-platform-eligibility-lookups"] => PlatformEligibilityLookupCatalog,
+            ["--create-fresh", "--catalog-platform-stale-tab"] => PlatformStaleTabCatalog,
+            ["--create-fresh", "--catalog-platform-stale-tab-rerun"] => PlatformStaleTabRerunCatalog,
             _ => throw new InvalidOperationException("A fresh fixed local platform-demo target is required.")
         };
     }
@@ -187,10 +197,15 @@ internal static class PlatformDemoTarget
         PlatformCleanupCatalog => "CREATE DATABASE [AutoCare360_PlatformCleanup_Integration]",
         PlatformHistoryMismatchCatalog => "CREATE DATABASE [AutoCare360_PlatformHistoryMismatch_Integration]",
         PlatformHistoryMismatchRerunCatalog => "CREATE DATABASE [AutoCare360_PlatformHistoryMismatchRerun_Integration]",
+        PlatformDetailReadsCatalog => "CREATE DATABASE [AutoCare360_PlatformDetailReads_Integration]",
+        PlatformLookupCatalog => "CREATE DATABASE [AutoCare360_PlatformLookup_Integration]",
+        PlatformEligibilityLookupCatalog => "CREATE DATABASE [AutoCare360_PlatformEligibilityLookup_Integration]",
+        PlatformStaleTabCatalog => "CREATE DATABASE [AutoCare360_PlatformStaleTab_Integration]",
+        PlatformStaleTabRerunCatalog => "CREATE DATABASE [AutoCare360_PlatformStaleTabRerun_Integration]",
         _ => throw new InvalidOperationException("Unapproved platform-demo catalog.")
     };
 
-    internal static bool AllowedCatalog(string catalog) => catalog is Catalog or RerunCatalog or PlatformAdminCatalog or PlatformActorsCatalog or PlatformActorsRerunCatalog or PlatformActorStoreCatalog or PlatformSessionCatalog or PlatformTicketCatalog or PlatformSelectionCatalog or EmployeeActorCatalog or EmployeeActorRerunCatalog or ServiceRequestActorCatalog or PlatformRequestCatalog or PlatformRequestRaceCatalog or PlatformRequestIsolationCatalog or KeycloakRequestCatalog or KeycloakRequestFinalCatalog or RepairOrderActorCatalog or PlatformRepairCatalog or PlatformRepairRollbackCatalog or PlatformRepairRaceCatalog or PlatformCheckInCatalog or KeycloakFinal24Catalog or EstimateActorsCatalog or PlatformEstimateCatalog or PlatformEstimateFinalCatalog or KeycloakFinal26Catalog or PlatformEstimateDecisionsCatalog or PlatformEstimateRevisionCatalog or PlatformEstimateRevisionRollbackCatalog or PlatformWorkHistoryCatalog or PlatformClaimsCatalog or PlatformClaimsHistoryCatalog or PlatformWorkExecutionCatalog or PlatformWorkIsolationCatalog or PlatformStockCatalog or PlatformStockIsolationCatalog or PlatformWorkStockCatalog or PlatformWorkStockFinalCatalog or PlatformBillingDeliveryCatalog or PlatformBillingDeliveryRerunCatalog or PlatformBillingIsolationCatalog or PlatformRequestMutationCatalog or PlatformGarageReadsCatalog or PlatformGarageReadsFinalCatalog or KeycloakFinal33Catalog or PlatformReadExpansionCatalog or PlatformCustomerVehicleCatalog or PlatformCustomerVehicleRerunCatalog or PlatformWorkspaceReadsCatalog or PlatformHistoryLinkCatalog or PlatformHistoryNegativeCatalog or PlatformHistoryImmutableCatalog or PlatformCleanupCatalog or PlatformHistoryMismatchCatalog or PlatformHistoryMismatchRerunCatalog;
+    internal static bool AllowedCatalog(string catalog) => catalog is Catalog or RerunCatalog or PlatformAdminCatalog or PlatformActorsCatalog or PlatformActorsRerunCatalog or PlatformActorStoreCatalog or PlatformSessionCatalog or PlatformTicketCatalog or PlatformSelectionCatalog or EmployeeActorCatalog or EmployeeActorRerunCatalog or ServiceRequestActorCatalog or PlatformRequestCatalog or PlatformRequestRaceCatalog or PlatformRequestIsolationCatalog or KeycloakRequestCatalog or KeycloakRequestFinalCatalog or RepairOrderActorCatalog or PlatformRepairCatalog or PlatformRepairRollbackCatalog or PlatformRepairRaceCatalog or PlatformCheckInCatalog or KeycloakFinal24Catalog or EstimateActorsCatalog or PlatformEstimateCatalog or PlatformEstimateFinalCatalog or KeycloakFinal26Catalog or PlatformEstimateDecisionsCatalog or PlatformEstimateRevisionCatalog or PlatformEstimateRevisionRollbackCatalog or PlatformWorkHistoryCatalog or PlatformClaimsCatalog or PlatformClaimsHistoryCatalog or PlatformWorkExecutionCatalog or PlatformWorkIsolationCatalog or PlatformStockCatalog or PlatformStockIsolationCatalog or PlatformWorkStockCatalog or PlatformWorkStockFinalCatalog or PlatformBillingDeliveryCatalog or PlatformBillingDeliveryRerunCatalog or PlatformBillingIsolationCatalog or PlatformRequestMutationCatalog or PlatformGarageReadsCatalog or PlatformGarageReadsFinalCatalog or KeycloakFinal33Catalog or PlatformReadExpansionCatalog or PlatformCustomerVehicleCatalog or PlatformCustomerVehicleRerunCatalog or PlatformWorkspaceReadsCatalog or PlatformHistoryLinkCatalog or PlatformHistoryNegativeCatalog or PlatformHistoryImmutableCatalog or PlatformCleanupCatalog or PlatformHistoryMismatchCatalog or PlatformHistoryMismatchRerunCatalog or PlatformDetailReadsCatalog or PlatformLookupCatalog or PlatformEligibilityLookupCatalog or PlatformStaleTabCatalog or PlatformStaleTabRerunCatalog;
 
     internal static bool Matches(string server, string catalog, string connectionDatabase, string? identity) =>
         string.Equals(server, Server, StringComparison.OrdinalIgnoreCase) &&

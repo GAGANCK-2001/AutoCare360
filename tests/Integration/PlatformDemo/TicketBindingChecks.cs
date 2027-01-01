@@ -191,6 +191,16 @@ internal static class TicketBindingChecks
                         case "estimates": { var x = await reads.ListEstimatesAsync(bound.Id, bound.Identity, chosen, page, size, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
                         case "claims": { var x = await reads.ListClaimsAsync(bound.Id, bound.Identity, chosen, page, size, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
                         case "stock": { var x = await reads.ListStockAsync(bound.Id, bound.Identity, chosen, page, size, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
+                        case "parts": { var x = await reads.ListPartsAsync(bound.Id, bound.Identity, chosen, page, size, null, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
+                        case "reservations": { var x = await reads.ListReservationsAsync(bound.Id, bound.Identity, chosen, page, size, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
+                        case "adjustments": { var x = await reads.ListAdjustmentsAsync(bound.Id, bound.Identity, chosen, page, size, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
+                        case "stock-history": { var x = await reads.ListStockHistoryAsync(bound.Id, bound.Identity, chosen, page, size, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
+                        case "technicians": { var x = await reads.ListTechniciansAsync(bound.Id, bound.Identity, chosen, page, size, null, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
+                        case "stock-location": { var x = await reads.StockLocationAsync(bound.Id, bound.Identity, chosen, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
+                        case "stock-orders": { var x = await reads.StockOrdersAsync(bound.Id, bound.Identity, chosen, page, size, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
+                        case "claim-orders": { var x = await reads.ClaimOrdersAsync(bound.Id, bound.Identity, chosen, page, size, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
+                        case "billing-orders": { var x = await reads.BillingOrdersAsync(bound.Id, bound.Identity, chosen, page, size, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
+                        case "delivery-sources": { var x = await reads.DeliverySourcesAsync(bound.Id, bound.Identity, chosen, page, size, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
                         case "work": { var x = await reads.ListWorkAsync(bound.Id, bound.Identity, chosen, page, size, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
                         case "billing": { var x = await reads.ListInvoicesAsync(bound.Id, bound.Identity, chosen, page, size, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
                         case "delivery": { var x = await reads.ListDeliveriesAsync(bound.Id, bound.Identity, chosen, page, size, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
@@ -203,6 +213,8 @@ internal static class TicketBindingChecks
             catch (StockValidationException) { return Results.StatusCode(400); }
             catch (BillingValidationException) { return Results.StatusCode(400); }
             catch (DeliveryValidationException) { return Results.StatusCode(400); }
+            catch (WorkValidationException) { return Results.StatusCode(400); }
+            catch (ClaimValidationException) { return Results.StatusCode(400); }
         }).AllowAnonymous();
         app.MapGet("/fixture/history/{vehicle:guid}", async (HttpContext http, Guid vehicle,
             PlatformGarageSelectionCoordinator selection, PlatformGarageReadBoundary reads) =>
@@ -218,6 +230,34 @@ internal static class TicketBindingChecks
                 return permitted ? Results.Ok(result) : Results.StatusCode(403);
             }
             catch (AutoCare360.Application.ServiceHistory.HistoryNotFoundException) { return Results.StatusCode(404); }
+        }).AllowAnonymous();
+        app.MapGet("/fixture/detail/{area}/{id:guid}", async (HttpContext http, string area, Guid id,
+            PlatformGarageSelectionCoordinator selection, PlatformGarageReadBoundary reads) =>
+        {
+            try
+            {
+                object? result = null;
+                var permitted = await selection.WithSelectedGarageAsync(http, async (bound, chosen, ct) =>
+                {
+                    switch (area)
+                    {
+                        case "customer": { var x = await reads.GetCustomerAsync(bound.Id, bound.Identity, chosen, id, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
+                        case "vehicle": { var x = await reads.GetVehicleAsync(bound.Id, bound.Identity, chosen, id, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
+                        case "request": { var x = await reads.GetRequestAsync(bound.Id, bound.Identity, chosen, id, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
+                        case "order": { var x = await reads.GetOrderAsync(bound.Id, bound.Identity, chosen, id, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
+                        case "estimate": { var x = await reads.GetEstimateAsync(bound.Id, bound.Identity, chosen, id, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
+                        case "claim": { var x = await reads.GetClaimAsync(bound.Id, bound.Identity, chosen, id, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
+                        case "work": { var x = await reads.GetWorkAsync(bound.Id, bound.Identity, chosen, id, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
+                        case "invoice": { var x = await reads.GetInvoiceAsync(bound.Id, bound.Identity, chosen, id, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
+                        case "delivery": { var x = await reads.GetDeliveryAsync(bound.Id, bound.Identity, chosen, id, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
+                        default: return false;
+                    }
+                }, http.RequestAborted);
+                return permitted ? Results.Ok(result) : Results.StatusCode(403);
+            }
+            catch (Exception ex) when (ex is CustomerNotFoundException or VehicleNotFoundException or ServiceRequestNotFoundException or
+                EstimateNotFoundException or ClaimNotFoundException or WorkNotFoundException or BillingNotFoundException or DeliveryNotFoundException)
+            { return Results.StatusCode(404); }
         }).AllowAnonymous();
         app.MapPost("/fixture/customer-write", async (HttpContext http, CustomerWriteFixture command,
             PlatformGarageSelectionCoordinator selection, PlatformCustomerVehicleOperations operations) =>
@@ -280,6 +320,25 @@ internal static class TicketBindingChecks
             catch (VehicleValidationException) { return Results.StatusCode(400); }
         }).AllowAnonymous();
         app.MapPost("/fixture/service-requests", async (HttpContext http, CreateServiceRequest request,
+            PlatformGarageSelectionCoordinator selection, PlatformServiceRequestCreator creator) =>
+        {
+            try
+            {
+                ServiceRequestDto? result = null;
+                var permitted = await selection.WithSelectedGarageAsync(http, async (bound, chosen, ct) =>
+                {
+                    result = await creator.CreateAsync(bound.Id, bound.Identity, chosen, request,
+                        http.Request.Headers["Idempotency-Key"].ToString(), Guid.NewGuid(), ct);
+                    return result is not null;
+                }, http.RequestAborted);
+                return permitted ? Results.Ok(result) : Results.StatusCode(403);
+            }
+            catch (ServiceRequestValidationException) { return Results.StatusCode(400); }
+            catch (ServiceRequestConflictException) { return Results.StatusCode(409); }
+            catch (ServiceRequestNotFoundException) { return Results.StatusCode(404); }
+        }).AllowAnonymous();
+        // Test-only HTTP route uses the real workspace path and selection gate.
+        app.MapPost("/api/v1/platform/workspace/test-request", async (HttpContext http, CreateServiceRequest request,
             PlatformGarageSelectionCoordinator selection, PlatformServiceRequestCreator creator) =>
         {
             try
@@ -1152,6 +1211,18 @@ internal static class TicketBindingChecks
         var completed = await DeliveryRequest(browser, completeDelivery, cookie);
         Program.Check(completed.Status == HttpStatusCode.OK && completed.Result?.State == DeliveryState.Completed &&
             completed.Result.CompletedBy == created.Result!.CreatedById, "platform delivery completion actor");
+        var detailTargets = new (string Area, Guid Id)[] {
+            ("customer", fixtures.NorthCustomer.Id), ("vehicle", request.VehicleId), ("request", created.Result!.Id),
+            ("order", converted.Result!.Id), ("estimate", approved.Result!.Id), ("claim", claim.Result!.Id),
+            ("work", billingWorkId), ("invoice", invoice.Result!.Id), ("delivery", prepared.Result!.Id)
+        };
+        foreach (var detail in detailTargets)
+            Program.Check(await Status(browser, HttpMethod.Get, $"/fixture/detail/{detail.Area}/{detail.Id}", cookie) == HttpStatusCode.OK,
+                "selected garage detail " + detail.Area);
+        await using (var scoped = new AutoCare360DbContext(dbOptions, new TenantScope(fixtures.North.Id)))
+            Program.Check(await scoped.Set<PlatformOperationAuditRecord>().CountAsync(x => x.SessionId == first.Id &&
+                x.ActorId == created.Result!.CreatedById && x.Operation >= 411 && x.Operation <= 419) == detailTargets.Length,
+                "selected garage detail audit attribution");
         await using (var scoped = new AutoCare360DbContext(dbOptions, new TenantScope(fixtures.North.Id)))
             Program.Check(await scoped.Set<PlatformOperationAuditRecord>().CountAsync(x => x.TargetId == prepared.Result.Id && x.SessionId == first.Id &&
                 (x.Operation == PlatformOperationAuditCodes.DeliveryPrepared || x.Operation == PlatformOperationAuditCodes.DeliveryPrepared + 10 ||
@@ -1163,6 +1234,24 @@ internal static class TicketBindingChecks
             Program.Check((await ReadWorkspace(browser, area, 0, 10, cookie)).Status == HttpStatusCode.BadRequest,
                 "workspace pagination validation " + area);
         }
+        foreach (var area in new[] { "parts", "reservations", "adjustments", "stock-history", "technicians" })
+        {
+            Program.Check((await ReadWorkspace(browser, area, 1, 10, cookie)).Status == HttpStatusCode.OK,
+                "north lookup " + area);
+            Program.Check((await ReadWorkspace(browser, area, 0, 10, cookie)).Status == HttpStatusCode.BadRequest,
+                "lookup pagination validation " + area);
+        }
+        foreach (var area in new[] { "stock-orders", "claim-orders", "billing-orders", "delivery-sources" })
+        {
+            Program.Check((await ReadWorkspace(browser, area, 1, 10, cookie)).Status == HttpStatusCode.OK, "north eligible lookup " + area);
+            Program.Check((await ReadWorkspace(browser, area, 0, 10, cookie)).Status == HttpStatusCode.BadRequest, "eligible lookup pagination " + area);
+        }
+        Program.Check(await Status(browser, HttpMethod.Get, "/fixture/workspace-list/stock-location?page=1&size=10", cookie) == HttpStatusCode.OK,
+            "north stock location lookup");
+        await using (var scoped = new AutoCare360DbContext(dbOptions, new TenantScope(fixtures.North.Id)))
+            Program.Check(await scoped.Set<PlatformOperationAuditRecord>().CountAsync(x => x.SessionId == first.Id &&
+                x.ActorId == created.Result!.CreatedById && x.Operation >= 420 && x.Operation <= 429) == 10,
+                "lookup reads are attributed to the selected garage actor and session");
         var history = await ReadPage<AutoCare360.Application.ServiceHistory.ServiceHistoryPage>(browser,
             $"/fixture/history/{request.VehicleId}", cookie);
         Program.Check(history.Status == HttpStatusCode.OK && history.Result?.Items.Any(x => x.DeliveryId == prepared.Result.Id) == true,
@@ -1351,7 +1440,7 @@ internal static class TicketBindingChecks
         Program.Stage("platform write serializes assignment lock and garage switch");
         writeFault.PauseAudit();
         var entered = writeFault.AuditEntered!;
-        var pendingWrite = CreateRequest(browser, request, "synthetic-lock-test-key", cookie);
+        var pendingWrite = CreateExpectedRequest(browser, request, "synthetic-lock-test-key", cookie, fixtures.North.Id);
         Task<HttpStatusCode>? pendingSwitch = null;
         try
         {
@@ -1375,7 +1464,22 @@ internal static class TicketBindingChecks
         finally { writeFault.ResumeAudit(); }
         Program.Check((await pendingWrite).Status == HttpStatusCode.OK && pendingSwitch is not null &&
             await pendingSwitch == HttpStatusCode.NoContent, "write commits before switch");
+        Program.Check((await CreateExpectedRequest(browser, request, "synthetic-stale-tab-key", cookie, fixtures.North.Id)).Status == HttpStatusCode.Forbidden,
+            "stale tab cannot write to newly selected garage");
+        await using (var verifyStale = factory.CreateDbContext())
+            Program.Check(!await verifyStale.Set<CreateReplay>().IgnoreQueryFilters().AnyAsync(x => x.Key == "synthetic-stale-tab-key"),
+                "stale request creates no replay");
         var southRequest = request with { CustomerId = fixtures.SouthCustomer.Id, VehicleId = southVehicle.Id };
+        writeFault.Arm("PlatformOperationAuditEvents");
+        try
+        {
+            Program.Check((await CreateExpectedRequest(browser, southRequest, "synthetic-bound-rollback-key", cookie, fixtures.South.Id)).Status == HttpStatusCode.Forbidden && writeFault.Injected,
+                "expected garage audit failure denies write");
+        }
+        finally { writeFault.Disarm(); }
+        await using (var verifyRollback = factory.CreateDbContext())
+            Program.Check(!await verifyRollback.Set<CreateReplay>().IgnoreQueryFilters().AnyAsync(x => x.Key == "synthetic-bound-rollback-key"),
+                "expected garage write rolls back replay on audit failure");
         var southCreated = await CreateRequest(browser, southRequest, key, cookie);
         Program.Check(southCreated.Status == HttpStatusCode.OK && southCreated.Result is not null &&
             southCreated.Result.Id != created.Result!.Id && southCreated.Result.CreatedById != created.Result.CreatedById,
@@ -1402,6 +1506,13 @@ internal static class TicketBindingChecks
             var list = await ReadWorkspace(browser, area, 1, 10, cookie);
             Program.Check(list.Status == HttpStatusCode.OK && list.Count == 0, "south scoped workspace list " + area);
         }
+        foreach (var area in new[] { "parts", "reservations", "adjustments", "stock-history" })
+            Program.Check((await ReadWorkspace(browser, area, 1, 10, cookie)).Count == 0, "south scoped lookup " + area);
+        foreach (var area in new[] { "stock-orders", "claim-orders", "billing-orders", "delivery-sources" })
+            Program.Check((await ReadWorkspace(browser, area, 1, 10, cookie)).Count == 0, "south scoped eligible lookup " + area);
+        foreach (var detail in detailTargets)
+            Program.Check(await Status(browser, HttpMethod.Get, $"/fixture/detail/{detail.Area}/{detail.Id}", cookie) == HttpStatusCode.NotFound,
+                "cross-garage detail denied " + detail.Area);
         Program.Check((await ReadPage<AutoCare360.Application.ServiceHistory.ServiceHistoryPage>(browser,
             $"/fixture/history/{request.VehicleId}", cookie)).Status == HttpStatusCode.NotFound, "cross-garage service history denied");
         var assignment = (await assignments.FindAsync(syntheticIdentity, PlatformPermission.SuperAdministrator, default)).Single();
@@ -1498,6 +1609,16 @@ internal static class TicketBindingChecks
         return (response.StatusCode, response.IsSuccessStatusCode ? await response.Content.ReadFromJsonAsync<ServiceRequestDto>() : null);
     }
 
+    private static async Task<(HttpStatusCode Status, ServiceRequestDto? Result)> CreateExpectedRequest(HttpClient client, CreateServiceRequest body, string key, string cookie, Guid expected)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/platform/workspace/test-request") { Content = JsonContent.Create(body) };
+        request.Headers.Add("Cookie", cookie);
+        request.Headers.Add("Idempotency-Key", key);
+        request.Headers.Add("X-Platform-Garage", expected.ToString("D"));
+        using var response = await client.SendAsync(request);
+        return (response.StatusCode, response.IsSuccessStatusCode ? await response.Content.ReadFromJsonAsync<ServiceRequestDto>() : null);
+    }
+
     private sealed record ConvertFixture(Guid Id, string Version);
     private sealed record CustomerWriteFixture(string Action, Guid Id, string First, string Last, string Email, string Phone);
     private sealed record VehicleWriteFixture(string Action, Guid Id, Guid CustomerId, VehicleDetails Details);
@@ -1536,7 +1657,7 @@ internal static class TicketBindingChecks
         using var response = await client.SendAsync(request);
         if (!response.IsSuccessStatusCode) return (response.StatusCode, null);
         var json = await response.Content.ReadFromJsonAsync<JsonElement>();
-        return (response.StatusCode, json.GetProperty("totalCount").GetInt32());
+        return (response.StatusCode, json.ValueKind == JsonValueKind.Array ? json.GetArrayLength() : json.GetProperty("totalCount").GetInt32());
     }
     private sealed record RequestMutationFixture(string Action, Guid Id, string Version, IntakeDetails? Details, DateTime? LocalTime, string? Reason);
     private static async Task<(HttpStatusCode Status, ServiceRequestDto? Result)> MutateRequest(HttpClient client, RequestMutationFixture body, string cookie)

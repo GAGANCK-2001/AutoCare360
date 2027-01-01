@@ -11,7 +11,8 @@ namespace AutoCare360.Api.Security;
 internal sealed class PlatformDirectoryAssignmentRequirement : IAuthorizationRequirement;
 
 internal sealed class PlatformDirectoryAssignmentAuthorization(
-    string trustedIssuer, IPlatformAssignmentReader assignments, IPlatformAuditSink audit, TimeProvider clock)
+    string trustedIssuer, IPlatformAssignmentReader assignments, IPlatformAuditSink audit, TimeProvider clock,
+    bool requireSuperAdministrator = false)
     : AuthorizationHandler<PlatformDirectoryAssignmentRequirement>
 {
     protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, PlatformDirectoryAssignmentRequirement requirement)
@@ -29,7 +30,10 @@ internal sealed class PlatformDirectoryAssignmentAuthorization(
         catch (Exception) when (!http.RequestAborted.IsCancellationRequested) { }
 
         var evaluator = new PlatformAssignmentEvaluator(trustedIssuer, assignments, audit, clock);
-        if (await evaluator.EvaluateDirectoryAssignmentAsync(identity, Guid.NewGuid(), http.RequestAborted) == PlatformAssignmentEligibility.Eligible)
+        var eligibility = requireSuperAdministrator
+            ? await evaluator.EvaluateSuperAdministratorDirectoryAssignmentAsync(identity, Guid.NewGuid(), http.RequestAborted)
+            : await evaluator.EvaluateDirectoryAssignmentAsync(identity, Guid.NewGuid(), http.RequestAborted);
+        if (eligibility == PlatformAssignmentEligibility.Eligible)
             context.Succeed(requirement);
     }
 

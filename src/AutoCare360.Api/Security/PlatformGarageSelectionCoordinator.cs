@@ -101,6 +101,13 @@ internal sealed class PlatformGarageSelectionCoordinator(IPlatformGarageSelectio
             var entry = slot.Entry;
             if (entry is null || entry.Identity != bound.Identity) return false;
             if (entry.Selection.SessionExpiresAt <= clock.GetUtcNow()) { slot.Entry = null; return false; }
+            // The header is an intent/scope check, never an authorization credential.
+            // Compare it while the selection gate is held so a concurrent switch
+            // cannot change the garage before the transactional boundary begins.
+            if (http.Request.Path.StartsWithSegments("/api/v1/platform/workspace") &&
+                (http.Request.Headers["X-Platform-Garage"].Count != 1 ||
+                 !Guid.TryParseExact(http.Request.Headers["X-Platform-Garage"][0], "D", out var expected) ||
+                 expected == Guid.Empty || expected != entry.Selection.GarageId)) return false;
             return await operation(bound, entry.Selection, ct);
         }
         catch (Exception ex) when (ex is ServiceRequestValidationException or ServiceRequestConflictException or ServiceRequestNotFoundException or ServiceRequestStateException or

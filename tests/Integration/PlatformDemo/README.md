@@ -176,6 +176,13 @@ only within a transaction, rolled it back, and verified the original link was
 preserved. The first attempt selected the wrong work order and failed; its
 retained `AutoCare360_PlatformHistoryMismatch_Integration` catalog was cleaned
 up by the guarded audited synthetic revocation path.
+
+The later fresh `AutoCare360_PlatformDetailReads_Integration` run applied 35
+migrations and passed synthetic OIDC/SQL detail reads for customers, vehicles,
+requests, orders, estimates, claims, work, invoices and deliveries. It checked
+the successful actor/session audit entries and denied the same IDs after
+switching to the other garage. It did not use real Keycloak or exercise the
+normal host's authorization policy. The catalog is retained.
 The failed negative-test catalog initially retained one active synthetic
 assignment and an unrevoked synthetic session. A sleeping SQL Server system
 session delayed cleanup. After the other session disappeared, the fixed-target

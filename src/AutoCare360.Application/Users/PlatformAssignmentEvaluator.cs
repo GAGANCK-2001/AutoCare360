@@ -8,7 +8,17 @@ internal sealed class PlatformAssignmentEvaluator(string trustedIssuer,
     IPlatformAssignmentReader assignments, IPlatformAuditSink audit, TimeProvider clock)
 {
     public async Task<PlatformAssignmentEligibility> EvaluateDirectoryAssignmentAsync(PlatformIdentityKey? identity,
-        Guid correlationId, CancellationToken ct)
+        Guid correlationId, CancellationToken ct) =>
+        await EvaluateDirectoryAssignmentAsync(identity, PlatformPermission.GarageDirectoryRead, correlationId, ct);
+
+    // The caller must separately authenticate the provider session. This
+    // evaluates the explicit Super Administrator assignment for directory use.
+    public async Task<PlatformAssignmentEligibility> EvaluateSuperAdministratorDirectoryAssignmentAsync(PlatformIdentityKey? identity,
+        Guid correlationId, CancellationToken ct) =>
+        await EvaluateDirectoryAssignmentAsync(identity, PlatformPermission.SuperAdministrator, correlationId, ct);
+
+    private async Task<PlatformAssignmentEligibility> EvaluateDirectoryAssignmentAsync(PlatformIdentityKey? identity,
+        PlatformPermission permission, Guid correlationId, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         var allowed = false;
@@ -17,11 +27,11 @@ internal sealed class PlatformAssignmentEvaluator(string trustedIssuer,
         {
             try
             {
-                var matches = await assignments.FindAsync(identity!, PlatformPermission.GarageDirectoryRead, ct);
+                var matches = await assignments.FindAsync(identity!, permission, ct);
                 ct.ThrowIfCancellationRequested();
                 if (matches is { Count: 1 } && matches[0] is { } assignment &&
                     assignment.Id != Guid.Empty && assignment.Identity == identity &&
-                    assignment.Permission == PlatformPermission.GarageDirectoryRead && assignment.IsActive)
+                    assignment.Permission == permission && assignment.IsActive)
                 {
                     allowed = true;
                     assignmentId = assignment.Id;

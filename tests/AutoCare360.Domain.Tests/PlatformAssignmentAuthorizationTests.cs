@@ -60,6 +60,45 @@ public sealed class PlatformAssignmentAuthorizationTests
     }
 
     [Fact]
+    public async Task SuperAdministratorDirectoryEligibilityRequiresExactlyOneActiveMatchingAssignmentAndAudit()
+    {
+        var super = Assignment with { Permission = PlatformPermission.SuperAdministrator };
+        var reader = new Reader { Values = [super] };
+        var audit = new Audit();
+        var evaluator = new PlatformAssignmentEvaluator(Issuer, reader, audit, TimeProvider.System);
+        Assert.Equal(PlatformAssignmentEligibility.Eligible,
+            await evaluator.EvaluateSuperAdministratorDirectoryAssignmentAsync(Identity, Guid.NewGuid(), default));
+        Assert.Equal(super.Id, Assert.Single(audit.Events).AssignmentId);
+        reader.Values = [super with { IsActive = false }];
+        Assert.Equal(PlatformAssignmentEligibility.Ineligible,
+            await evaluator.EvaluateSuperAdministratorDirectoryAssignmentAsync(Identity, Guid.NewGuid(), default));
+        reader.Values = [super, super];
+        Assert.Equal(PlatformAssignmentEligibility.Ineligible,
+            await evaluator.EvaluateSuperAdministratorDirectoryAssignmentAsync(Identity, Guid.NewGuid(), default));
+        reader.Values = [Assignment];
+        Assert.Equal(PlatformAssignmentEligibility.Ineligible,
+            await evaluator.EvaluateSuperAdministratorDirectoryAssignmentAsync(Identity, Guid.NewGuid(), default));
+        reader.Values = [super];
+        Assert.Equal(PlatformAssignmentEligibility.Ineligible,
+            await new PlatformAssignmentEvaluator(Issuer, reader, new Audit { Failure = true }, TimeProvider.System)
+                .EvaluateSuperAdministratorDirectoryAssignmentAsync(Identity, Guid.NewGuid(), default));
+        reader.Failure = true;
+        Assert.Equal(PlatformAssignmentEligibility.Ineligible,
+            await evaluator.EvaluateSuperAdministratorDirectoryAssignmentAsync(Identity, Guid.NewGuid(), default));
+    }
+
+    [Fact]
+    public async Task LocalWorkspacePolicyRequiresSuperAdministratorRatherThanDirectoryGrant()
+    {
+        var reader = new Reader { Values = [Assignment] };
+        Assert.False(await Check(Session(), reader, new Audit(), requireSuperAdministrator: true));
+        reader.Values = [Assignment with { Permission = PlatformPermission.SuperAdministrator }];
+        Assert.True(await Check(Session(), reader, new Audit(), requireSuperAdministrator: true));
+        reader.Values = [Assignment with { Permission = PlatformPermission.SuperAdministrator, IsActive = false }];
+        Assert.False(await Check(Session(), reader, new Audit(), requireSuperAdministrator: true));
+    }
+
+    [Fact]
     public async Task EntraSessionUsesValidatedDirectoryAndObjectIdentity()
     {
         var tenant = Guid.Parse("11111111-1111-1111-1111-111111111111");
@@ -142,13 +181,13 @@ public sealed class PlatformAssignmentAuthorizationTests
         return AuthenticateResult.Success(new AuthenticationTicket(principal, "LocalPlatformSession"));
     }
 
-    private static async Task<bool> Check(AuthenticateResult result, Reader reader, Audit audit, ClaimsPrincipal? caller = null, string trustedIssuer = Issuer)
+    private static async Task<bool> Check(AuthenticateResult result, Reader reader, Audit audit, ClaimsPrincipal? caller = null, string trustedIssuer = Issuer, bool requireSuperAdministrator = false)
     {
         using var services = new ServiceCollection().AddSingleton<IAuthenticationService>(new Auth(result)).BuildServiceProvider();
         var http = new DefaultHttpContext { RequestServices = services };
         var requirement = new PlatformDirectoryAssignmentRequirement();
         var context = new AuthorizationHandlerContext([requirement], caller ?? new ClaimsPrincipal(), http);
-        await new PlatformDirectoryAssignmentAuthorization(trustedIssuer, reader, audit, TimeProvider.System).HandleAsync(context);
+        await new PlatformDirectoryAssignmentAuthorization(trustedIssuer, reader, audit, TimeProvider.System, requireSuperAdministrator).HandleAsync(context);
         return context.HasSucceeded;
     }
 

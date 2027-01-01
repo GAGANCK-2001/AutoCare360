@@ -3,12 +3,13 @@ import { provideHttpClient, withInterceptors, withXsrfConfiguration } from '@ang
 import { provideRouter } from '@angular/router';
 import { routes } from './app.routes';
 import { authenticationInterceptor } from './auth/auth.interceptor';
+import { platformGarageInterceptor } from './platform/platform-garage-context';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes),
     provideHttpClient(withXsrfConfiguration({ cookieName: 'XSRF-TOKEN', headerName: 'X-XSRF-TOKEN' }),
-      withInterceptors([authenticationInterceptor])),
+      withInterceptors([authenticationInterceptor, platformGarageInterceptor])),
   ],
 };

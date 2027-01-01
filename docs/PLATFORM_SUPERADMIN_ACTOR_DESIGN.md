@@ -1,10 +1,88 @@
 # Platform actor and garage operations: proposed design
 
+Working-tree update: `PlatformIdentity:LocalWorkspaceEnabled` is an explicit,
+default-off opt-in restricted to the guarded local Keycloak host. It installs
+the SQL-bound ticket store and a Super Administrator assignment policy; it is
+not yet validated end to end in that host and must not be enabled for use yet.
+The selection coordinator shares one selected garage per platform session,
+while separate browser tabs retain independent displayed workspace state. The
+normal workspace routes now require an expected garage header and compare it
+with the selected garage under the selection gate before entering a transactional
+operation. The Angular client attaches its confirmed selection to workspace
+operations; a missing, ambiguous or stale value denies the operation. This value
+is a safety check, never an authorization credential. The isolated TestServer
+and SQL run on `AutoCare360_PlatformStaleTabRerun_Integration` paused an
+in-flight write, verified a garage switch waited for it, rejected a stale write
+after the switch, and checked replay rollback after injected audit failure. The
+earlier `AutoCare360_PlatformStaleTab_Integration` run is retained after a test
+fault remained armed and caused a later fixture failure. Its synthetic active
+assignment and session were subsequently revoked with audit records through
+the guarded cleanup. The corrected rerun
+does not establish the complete normal-host browser flow.
+The Angular workspace has customer and vehicle create/edit/delete forms, plus
+service-request creation, scheduling, check-in, cancellation and conversion,
+and inventory part registration, stock receipt, reservation, release,
+adjustment request and approval, plus estimate submit, approval, decline and
+cancellation controls. Estimate creation from repair orders, draft editing and
+revision creation now have line editors which load current versions and retain
+existing pricing inputs; creation and revision retries retain request keys;
+the vehicle list also provides paged service-history reads. Other operation
+forms and several lookups remain unfinished. Parts, reservations,
+adjustments, stock history, technicians, stock locations and eligible order
+lookups use distinct operation audit codes 420–429.
+
+The fresh synthetic `AutoCare360_PlatformLookup_Integration` SQL harness passed
+all 35 migrations, lookup pagination, selected-garage audit attribution and
+cross-garage stock lookup checks. A copy-only checksum backup of that catalog
+was verified and restored to the separate retained
+`AutoCare360_PlatformLookup_Restore_Integration` catalog; migration, customer
+and operation-audit counts matched and `DBCC CHECKDB ... PHYSICAL_ONLY` passed.
+This is a synthetic recovery rehearsal, not a current application backup.
+The later fresh `AutoCare360_PlatformEligibilityLookup_Integration` run passed
+the expanded lookup pagination, actor/session attribution and selected-garage
+isolation checks alongside the existing synthetic workflow harness.
+The application catalog was inspected read-only: it had 13 migrations, four
+customers (two with unknown tenant ownership) and no other catalog connections
+at the time. The two unassigned customers have no linked vehicles and predate
+the sole existing garage; these facts do not establish their ownership. A fresh
+copy-only checksum backup, `AutoCare360_preplatform_20270101.bak`, was created
+and passed `RESTORE VERIFYONLY`. A future migration still needs a current backup
+and recheck of writers and data immediately before it runs. No application
+migration or grant was applied in these stages.
+
+An isolated real-Keycloak browser run passed sign-in, callback replay denial,
+logout, synthetic assignment/revocation and employee-claim forgery checks with
+its database boundary blocked. This does not validate the SQL-backed normal
+host. Keycloak's client registers only the `localhost:55643` callback; the
+employee API was temporarily stopped and then restarted against the documented
+local application catalog with its existing Data Protection keys. Its home page
+and employee CSRF endpoint responded after restart. The reference catalog still
+contains one inactive directory-read assignment and 15 migrations; no new
+platform grant was made.
+
 Status: an actor/audit foundation and several operation paths are implemented
-and exercised only by isolated test hosts. No platform garage operation is
-enabled in the normal application. The platform directory policy remains
-deny-all, and selection is not an authorization credential. The design below
+and exercised by isolated test hosts. The normal application's platform
+policy remains deny-all unless the unvalidated local Keycloak workspace opt-in
+above is set. Selection is not an authorization credential. The design below
 must be completed and tested before a grant is usable in the normal application.
+
+The guarded local host now registers the workspace boundary services and shares
+one selection coordinator across requests, with a scoped database store for
+each selection operation. Some platform transport routes exist, but the
+SQL-bound platform ticket store and assignment policy are installed only by
+the default-off local Keycloak workspace opt-in. The default policy remains
+deny-all.
+Lifetime tests do not establish a successful normal-host or Keycloak workflow.
+The detail-read boundaries for nine record types now have synthetic SQL tests
+covering selected-garage results, actor/session audit attribution and
+cross-garage denial. They are not a real-Keycloak or normal-host test.
+The workspace transport now maps the existing scoped read boundaries and the
+implemented customer, vehicle, service-request, estimate, claim, inventory,
+work, billing and delivery writes. These mappings remain behind deny-all and
+have not yet passed an authenticated normal-host integration test. Directory
+eligibility for an explicit Super Administrator assignment is implemented as a
+separate, fail-closed eligibility check; it is not authentication and is not
+wired into the directory policy.
 
 ## Current surface and attribution inventory
 
@@ -244,8 +322,8 @@ The real-Keycloak rerun on `MSI\SQLEXPRESS / AutoCare360_KeycloakRequestFinal_In
 passed with 21 migrations, including missing-CSRF rejection, validation/conflict
 responses, selection, request creation, replay, cross-garage denial and revocation.
 The temporary assignment and session were revoked. The test host is isolated;
-the normal application still has no platform operation endpoint or wired platform
-session/assignment store, so these checks do not establish normal-app access.
+the normal application does not have an enabled platform session/assignment
+policy, so these checks do not establish normal-app access.
 
 After that earlier real-provider run, the branch added repair-order actor references
 and test-only platform check-in and conversion stores, bringing the model to 24

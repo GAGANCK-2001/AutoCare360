@@ -11,6 +11,10 @@ using AutoCare360.Application.Billing;
 using AutoCare360.Application.Delivery;
 using AutoCare360.Application.ServiceHistory;
 using AutoCare360.Domain.Service;
+using AutoCare360.Domain.Claims;
+using AutoCare360.Domain.WorkExecution;
+using AutoCare360.Domain.Billing;
+using AutoCare360.Domain.Delivery;
 using AutoCare360.Application.Tenancy;
 using AutoCare360.Application.Users;
 using Microsoft.EntityFrameworkCore;
@@ -78,6 +82,106 @@ internal sealed class PlatformGarageReadBoundary(DbContextOptions<AutoCare360DbC
             (db, scope, _, token) => new ServiceHistoryReader(db, scope).ReadWithinSerializableTransactionAsync(vehicleId, page, size, token), ct,
             vehicleId);
 
+    internal Task<(bool Allowed, CustomerDto? Value)> GetCustomerAsync(Guid sessionId, PlatformIdentityKey identity,
+        PlatformGarageSelection selection, Guid id, Guid correlationId, CancellationToken ct) =>
+        ReadCoreAsync(sessionId, identity, selection, 411, correlationId,
+            (db, scope, _, token) => new CustomerService(new CustomerRepository(db), scope).GetByIdAsync(id, token), ct, id);
+
+    internal Task<(bool Allowed, VehicleDto? Value)> GetVehicleAsync(Guid sessionId, PlatformIdentityKey identity,
+        PlatformGarageSelection selection, Guid id, Guid correlationId, CancellationToken ct) =>
+        ReadCoreAsync(sessionId, identity, selection, 412, correlationId,
+            (db, scope, _, token) => new VehicleService(new VehicleRepository(db), scope).GetByIdAsync(id, token), ct, id);
+
+    internal Task<(bool Allowed, ServiceRequestDto? Value)> GetRequestAsync(Guid sessionId, PlatformIdentityKey identity,
+        PlatformGarageSelection selection, Guid id, Guid correlationId, CancellationToken ct) =>
+        ReadCoreAsync(sessionId, identity, selection, 413, correlationId,
+            async (db, scope, _, token) => await new ServiceRequestRepository(db, scope, clock).GetAsync(id, token) ?? throw new ServiceRequestNotFoundException(), ct, id);
+
+    internal Task<(bool Allowed, RepairOrderDto? Value)> GetOrderAsync(Guid sessionId, PlatformIdentityKey identity,
+        PlatformGarageSelection selection, Guid id, Guid correlationId, CancellationToken ct) =>
+        ReadCoreAsync(sessionId, identity, selection, 414, correlationId,
+            async (db, scope, _, token) => await new RepairOrderRepository(db, scope, clock).GetAsync(id, token) ?? throw new ServiceRequestNotFoundException(), ct, id);
+
+    internal Task<(bool Allowed, EstimateDto? Value)> GetEstimateAsync(Guid sessionId, PlatformIdentityKey identity,
+        PlatformGarageSelection selection, Guid id, Guid correlationId, CancellationToken ct) =>
+        ReadCoreAsync(sessionId, identity, selection, 415, correlationId,
+            async (db, scope, _, token) => await new EstimateRepository(db, scope, clock, policies).GetAsync(id, token) ?? throw new EstimateNotFoundException(), ct, id);
+
+    internal Task<(bool Allowed, ClaimDto? Value)> GetClaimAsync(Guid sessionId, PlatformIdentityKey identity,
+        PlatformGarageSelection selection, Guid id, Guid correlationId, CancellationToken ct) =>
+        ReadCoreAsync(sessionId, identity, selection, 416, correlationId,
+            async (db, scope, _, token) => await new ClaimRepository(db, scope, clock).GetAsync(id, token) ?? throw new ClaimNotFoundException(), ct, id);
+
+    internal Task<(bool Allowed, WorkDetail? Value)> GetWorkAsync(Guid sessionId, PlatformIdentityKey identity,
+        PlatformGarageSelection selection, Guid id, Guid correlationId, CancellationToken ct) =>
+        ReadCoreAsync(sessionId, identity, selection, 417, correlationId,
+            async (db, scope, actor, token) => await new WorkRepository(db, scope, clock).GetAsync(id, actor, true, token) ?? throw new WorkNotFoundException(), ct, id);
+
+    internal Task<(bool Allowed, InvoiceDto? Value)> GetInvoiceAsync(Guid sessionId, PlatformIdentityKey identity,
+        PlatformGarageSelection selection, Guid id, Guid correlationId, CancellationToken ct) =>
+        ReadCoreAsync(sessionId, identity, selection, 418, correlationId,
+            async (db, scope, _, token) => await new BillingRepository(db, scope, clock, policies).GetAsync(id, token) ?? throw new BillingNotFoundException(), ct, id);
+
+    internal Task<(bool Allowed, DeliveryDto? Value)> GetDeliveryAsync(Guid sessionId, PlatformIdentityKey identity,
+        PlatformGarageSelection selection, Guid id, Guid correlationId, CancellationToken ct) =>
+        ReadCoreAsync(sessionId, identity, selection, 419, correlationId,
+            async (db, scope, _, token) => await new DeliveryRepository(db, scope, clock).GetAsync(id, token) ?? throw new DeliveryNotFoundException(), ct, id);
+
+    internal Task<(bool Allowed, StockPage<StockPartDto>? Value)> ListPartsAsync(Guid sessionId, PlatformIdentityKey identity,
+        PlatformGarageSelection selection, int page, int size, string? search, Guid correlationId, CancellationToken ct) =>
+        ReadCoreAsync(sessionId, identity, selection, 420, correlationId,
+            (db, scope, _, token) => { StockService.Page(page, size); return new StockRepository(db, scope, clock).PartsAsync(page, size, search, token); }, ct);
+
+    internal Task<(bool Allowed, StockPage<StockReservationDto>? Value)> ListReservationsAsync(Guid sessionId, PlatformIdentityKey identity,
+        PlatformGarageSelection selection, int page, int size, Guid correlationId, CancellationToken ct) =>
+        ReadCoreAsync(sessionId, identity, selection, 421, correlationId,
+            (db, scope, _, token) => { StockService.Page(page, size); return new StockRepository(db, scope, clock).ReservationsAsync(page, size, token); }, ct);
+
+    internal Task<(bool Allowed, StockPage<StockAdjustmentDto>? Value)> ListAdjustmentsAsync(Guid sessionId, PlatformIdentityKey identity,
+        PlatformGarageSelection selection, int page, int size, Guid correlationId, CancellationToken ct) =>
+        ReadCoreAsync(sessionId, identity, selection, 422, correlationId,
+            (db, scope, _, token) => { StockService.Page(page, size); return new StockRepository(db, scope, clock).AdjustmentsAsync(page, size, token); }, ct);
+
+    internal Task<(bool Allowed, StockPage<StockMovementDto>? Value)> ListStockHistoryAsync(Guid sessionId, PlatformIdentityKey identity,
+        PlatformGarageSelection selection, int page, int size, Guid correlationId, CancellationToken ct) =>
+        ReadCoreAsync(sessionId, identity, selection, 423, correlationId,
+            (db, scope, _, token) => { StockService.Page(page, size); return new StockRepository(db, scope, clock).HistoryAsync(page, size, token); }, ct);
+
+    internal Task<(bool Allowed, TechnicianPage? Value)> ListTechniciansAsync(Guid sessionId, PlatformIdentityKey identity,
+        PlatformGarageSelection selection, int page, int size, string? search, Guid correlationId, CancellationToken ct) =>
+        ReadCoreAsync(sessionId, identity, selection, 424, correlationId,
+            (db, scope, _, token) =>
+            {
+                if (page < 1 || size is < 1 or > 100 || (search?.Trim().Length ?? 0) > 100)
+                    throw new WorkValidationException("query", "Use a positive page, size 1–100 and search up to 100 characters.");
+                return new WorkRepository(db, scope, clock).TechniciansAsync(search?.Trim(), page, size, token);
+            }, ct);
+
+    internal Task<(bool Allowed, StockLocationDto? Value)> StockLocationAsync(Guid sessionId, PlatformIdentityKey identity,
+        PlatformGarageSelection selection, Guid correlationId, CancellationToken ct) =>
+        ReadCoreAsync(sessionId, identity, selection, 425, correlationId,
+            (db, scope, _, token) => new StockRepository(db, scope, clock).LocationAsync(token), ct);
+
+    internal Task<(bool Allowed, StockPage<StockOrderDto>? Value)> StockOrdersAsync(Guid sessionId, PlatformIdentityKey identity,
+        PlatformGarageSelection selection, int page, int size, Guid correlationId, CancellationToken ct) =>
+        ReadCoreAsync(sessionId, identity, selection, 426, correlationId,
+            (db, scope, _, token) => { StockService.Page(page, size); return new StockRepository(db, scope, clock).OrdersAsync(page, size, token); }, ct);
+
+    internal Task<(bool Allowed, IReadOnlyList<EligibleClaimOrder>? Value)> ClaimOrdersAsync(Guid sessionId, PlatformIdentityKey identity,
+        PlatformGarageSelection selection, int page, int size, Guid correlationId, CancellationToken ct) =>
+        ReadCoreAsync(sessionId, identity, selection, 427, correlationId,
+            (db, scope, _, token) => { if (page < 1 || size is < 1 or > 100) throw new ClaimValidationException("pagination", "Use a positive page and size from 1 to 100."); return new ClaimRepository(db, scope, clock).EligibleAsync(page, size, token); }, ct);
+
+    internal Task<(bool Allowed, EligiblePage? Value)> BillingOrdersAsync(Guid sessionId, PlatformIdentityKey identity,
+        PlatformGarageSelection selection, int page, int size, Guid correlationId, CancellationToken ct) =>
+        ReadCoreAsync(sessionId, identity, selection, 428, correlationId,
+            (db, scope, _, token) => { BillingService.Page(page, size); return new BillingRepository(db, scope, clock, policies).EligibleAsync(page, size, token); }, ct);
+
+    internal Task<(bool Allowed, DeliverySourcePage? Value)> DeliverySourcesAsync(Guid sessionId, PlatformIdentityKey identity,
+        PlatformGarageSelection selection, int page, int size, Guid correlationId, CancellationToken ct) =>
+        ReadCoreAsync(sessionId, identity, selection, 429, correlationId,
+            (db, scope, _, token) => { DeliveryService.Page(page, size); return new DeliveryRepository(db, scope, clock).EligibleAsync(page, size, token); }, ct);
+
     // Private callbacks are selected only by the typed methods above; callers
     // cannot inject an arbitrary database operation into a read boundary.
     private async Task<(bool Allowed, T? Value)> ReadCoreAsync<T>(Guid sessionId, PlatformIdentityKey identity,
@@ -85,7 +189,7 @@ internal sealed class PlatformGarageReadBoundary(DbContextOptions<AutoCare360DbC
         Func<AutoCare360DbContext, ICurrentTenant, Guid, CancellationToken, Task<T>> read, CancellationToken ct, Guid? targetId = null)
     {
         if (sessionId == Guid.Empty || identity is null || selection is null || selection.GarageId == Guid.Empty ||
-            selection.ActorId == Guid.Empty || correlationId == Guid.Empty || operation is < 400 or > 410 || targetId == Guid.Empty)
+            selection.ActorId == Guid.Empty || correlationId == Guid.Empty || operation is < 400 or > 429 || targetId == Guid.Empty)
             return (false, default);
         var scope = new Scope(selection.GarageId);
         await using var db = new AutoCare360DbContext(options, scope);

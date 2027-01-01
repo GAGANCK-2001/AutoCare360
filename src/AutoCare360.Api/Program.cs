@@ -33,6 +33,9 @@ var authEnabled = localRequested || testingRequested && (builder.Environment.IsD
 var platformLoginRequested = builder.Configuration.GetValue("PlatformIdentity:LocalSignInEnabled", false);
 if (platformLoginRequested && !localRequested)
     throw new InvalidOperationException("Platform sign-in requires the guarded local development host.");
+var platformWorkspaceRequested = builder.Configuration.GetValue("PlatformIdentity:LocalWorkspaceEnabled", false);
+if (platformWorkspaceRequested && (!platformLoginRequested || builder.Configuration["PlatformIdentity:Provider"] != "Keycloak"))
+    throw new InvalidOperationException("Platform workspace requires guarded local Keycloak sign-in.");
 builder.Services.AddSingleton(new PlatformLocalMode(platformLoginRequested));
 var operationalEnabled = localRequested || authEnabled && builder.Configuration.GetValue("AuthenticationTesting:EnableOperations", false);
 var angularEnabled = localRequested || operationalEnabled && builder.Configuration.GetValue("AuthenticationTesting:ServeAngular", false);
@@ -85,7 +88,12 @@ builder.Services.AddSingleton<IAccountPasswords, FrameworkAccountPasswords>();
 builder.Services.AddSingleton<IChallengeSecrets, ChallengeSecrets>();
 builder.Services.AddSingleton(TimeProvider.System);
 if (authEnabled) builder.AddEmployeeAuthentication();
-if (platformLoginRequested) builder.AddLocalPlatformSignIn();
+if (platformLoginRequested)
+{
+    builder.AddLocalPlatformSignIn();
+    builder.Services.AddLocalPlatformWorkspace();
+    if (platformWorkspaceRequested) builder.Services.EnableLocalPlatformWorkspace();
+}
 
 var app = builder.Build();
 
