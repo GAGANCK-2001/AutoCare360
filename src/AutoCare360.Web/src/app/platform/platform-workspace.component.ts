@@ -10,6 +10,7 @@ import { PlatformStockBalanceActionsComponent } from './platform-stock-balance-a
 import { PlatformStockPendingComponent } from './platform-stock-pending.component';
 import { PlatformEstimateActionsComponent } from './platform-estimate-actions.component';
 import { PlatformEstimateEditorComponent } from './platform-estimate-editor.component';
+import { PlatformClaimWorkflowComponent } from './platform-claim-workflow.component';
 
 type Row = Record<string, unknown>;
 interface Page { items: Row[]; pageNumber: number; pageSize: number; totalCount: number }
@@ -17,7 +18,7 @@ interface Section { path: string; label: string; columns: { key: string; label: 
 
 @Component({
   selector: 'app-platform-workspace',
-  imports: [FormsModule, PlatformRequestCreateComponent, PlatformRequestActionsComponent, PlatformStockEntryComponent, PlatformStockBalanceActionsComponent, PlatformStockPendingComponent, PlatformEstimateActionsComponent, PlatformEstimateEditorComponent],
+  imports: [FormsModule, PlatformRequestCreateComponent, PlatformRequestActionsComponent, PlatformStockEntryComponent, PlatformStockBalanceActionsComponent, PlatformStockPendingComponent, PlatformEstimateActionsComponent, PlatformEstimateEditorComponent, PlatformClaimWorkflowComponent],
   template: `
     <section aria-label="Garage workspace">
       <h2>Garage workspace</h2>
@@ -27,6 +28,9 @@ interface Section { path: string; label: string; columns: { key: string; label: 
         }
       </nav>
       <h3>{{ section().label }}</h3>
+      @if (section().path === 'claims') {
+        <app-platform-claim-workflow [disabled]="saving()" (savingChanged)="setChildSaving($event)" (completed)="load(1)" />
+      }
       @if (section().path === 'service-requests') {
         <app-platform-request-create [disabled]="saving()" (savingChanged)="setChildSaving($event)" (completed)="load(1)" />
       }
@@ -113,6 +117,10 @@ interface Section { path: string; label: string; columns: { key: string; label: 
                   }
                   @if (section().path === 'repair-orders' && row['id']) {
                     <app-platform-estimate-editor [disabled]="saving()" [orderId]="value(row['id'])"
+                      (savingChanged)="setChildSaving($event)" (completed)="load(1)" />
+                  }
+                  @if (section().path === 'claims' && row['id'] && row['status']) {
+                    <app-platform-claim-workflow [disabled]="saving()" [claimId]="value(row['id'])" [status]="value(row['status'])"
                       (savingChanged)="setChildSaving($event)" (completed)="load(1)" />
                   }
                 </td>

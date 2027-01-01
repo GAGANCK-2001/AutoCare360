@@ -13,8 +13,10 @@ estimate creation/draft/revision editing and submission/decision/cancellation.
 The UI changes remain separate from the currently served employee assets.
 
 Remaining forms, each requiring HTTP and browser validation:
-- Claim intake and draft editing; disclosure consent and submission/amendment;
-  review, decision and closure.
+- Claim forms now cover intake/draft, disclosure consent, submission/amendment,
+  review, decision and closure. Angular HTTP-contract tests passed; isolated SQL
+  coverage for the new approved-revision lookup (audit code 430), browser tests
+  and normal-host claim validation remain outstanding.
 - Work initialization, technician assignment, customer authorization/revocation,
   execution transitions, tasks, records/corrections, stock issue/return/release,
   completion request, inspection and closure/cancellation.

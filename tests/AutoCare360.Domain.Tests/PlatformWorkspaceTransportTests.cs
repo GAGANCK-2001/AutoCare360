@@ -99,7 +99,7 @@ public sealed class PlatformWorkspaceTransportTests
         foreach (var response in new[] { await controller.GetCustomer(id, default), await controller.GetVehicle(id, default),
             await controller.GetRequest(id, default), await controller.GetOrder(id, default), await controller.GetEstimate(id, default),
             await controller.GetClaim(id, default), await controller.GetWork(id, default), await controller.GetInvoice(id, default),
-            await controller.GetDelivery(id, default) })
+            await controller.GetDelivery(id, default), await controller.ClaimApprovedRevision(id, default) })
             Assert.Equal(503, Assert.IsType<ObjectResult>(response).StatusCode);
     }
 

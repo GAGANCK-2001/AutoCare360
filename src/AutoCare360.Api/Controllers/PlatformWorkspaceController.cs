@@ -248,6 +248,10 @@ public sealed class PlatformWorkspaceController(IServiceProvider services, IAnti
     public Task<IActionResult> GetClaim(Guid id, CancellationToken ct) =>
         ReadPage<ClaimDto>((reads, bound, chosen, token) => reads.GetClaimAsync(bound.Id, bound.Identity, chosen, id, Guid.NewGuid(), token), ct);
 
+    [HttpGet("claims/{id:guid}/approved-revision")]
+    public Task<IActionResult> ClaimApprovedRevision(Guid id, CancellationToken ct) =>
+        ReadPage<EligibleClaimOrder>((reads, bound, chosen, token) => reads.ClaimApprovedRevisionAsync(bound.Id, bound.Identity, chosen, id, Guid.NewGuid(), token), ct);
+
     [HttpGet("work-executions/{id:guid}")]
     public Task<IActionResult> GetWork(Guid id, CancellationToken ct) =>
         ReadPage<WorkDetail>((reads, bound, chosen, token) => reads.GetWorkAsync(bound.Id, bound.Identity, chosen, id, Guid.NewGuid(), token), ct);

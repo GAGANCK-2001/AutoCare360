@@ -182,6 +182,11 @@ internal sealed class PlatformGarageReadBoundary(DbContextOptions<AutoCare360DbC
         ReadCoreAsync(sessionId, identity, selection, 429, correlationId,
             (db, scope, _, token) => { DeliveryService.Page(page, size); return new DeliveryRepository(db, scope, clock).EligibleAsync(page, size, token); }, ct);
 
+    internal Task<(bool Allowed, EligibleClaimOrder? Value)> ClaimApprovedRevisionAsync(Guid sessionId, PlatformIdentityKey identity,
+        PlatformGarageSelection selection, Guid id, Guid correlationId, CancellationToken ct) =>
+        ReadCoreAsync(sessionId, identity, selection, 430, correlationId,
+            async (db, scope, _, token) => await new ClaimRepository(db, scope, clock).ApprovedRevisionAsync(id, token) ?? throw new ClaimNotFoundException(), ct, id);
+
     // Private callbacks are selected only by the typed methods above; callers
     // cannot inject an arbitrary database operation into a read boundary.
     private async Task<(bool Allowed, T? Value)> ReadCoreAsync<T>(Guid sessionId, PlatformIdentityKey identity,
@@ -189,7 +194,7 @@ internal sealed class PlatformGarageReadBoundary(DbContextOptions<AutoCare360DbC
         Func<AutoCare360DbContext, ICurrentTenant, Guid, CancellationToken, Task<T>> read, CancellationToken ct, Guid? targetId = null)
     {
         if (sessionId == Guid.Empty || identity is null || selection is null || selection.GarageId == Guid.Empty ||
-            selection.ActorId == Guid.Empty || correlationId == Guid.Empty || operation is < 400 or > 429 || targetId == Guid.Empty)
+            selection.ActorId == Guid.Empty || correlationId == Guid.Empty || operation is < 400 or > 430 || targetId == Guid.Empty)
             return (false, default);
         var scope = new Scope(selection.GarageId);
         await using var db = new AutoCare360DbContext(options, scope);
