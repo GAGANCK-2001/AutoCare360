@@ -247,6 +247,7 @@ internal static class TicketBindingChecks
                         case "order": { var x = await reads.GetOrderAsync(bound.Id, bound.Identity, chosen, id, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
                         case "estimate": { var x = await reads.GetEstimateAsync(bound.Id, bound.Identity, chosen, id, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
                         case "claim": { var x = await reads.GetClaimAsync(bound.Id, bound.Identity, chosen, id, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
+                        case "claim-approved": { var x = await reads.ClaimApprovedRevisionAsync(bound.Id, bound.Identity, chosen, id, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
                         case "work": { var x = await reads.GetWorkAsync(bound.Id, bound.Identity, chosen, id, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
                         case "invoice": { var x = await reads.GetInvoiceAsync(bound.Id, bound.Identity, chosen, id, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
                         case "delivery": { var x = await reads.GetDeliveryAsync(bound.Id, bound.Identity, chosen, id, Guid.NewGuid(), ct); result = x.Value; return x.Allowed; }
@@ -817,6 +818,12 @@ internal static class TicketBindingChecks
             Key: "synthetic-platform-claim-key");
         Program.Check((await ClaimRequest(browser, claimCreate, "")).Status == HttpStatusCode.Forbidden, "claim without cookie denied");
         var claim = await ClaimRequest(browser, claimCreate, cookie);
+        var claimRevision = await ReadPage<EligibleClaimOrder>(browser, $"/fixture/detail/claim-approved/{claim.Result!.Id}", cookie);
+        Program.Check(claimRevision.Status == HttpStatusCode.OK && claimRevision.Result?.RevisionId == approved.Result!.CurrentRevision.Id,
+            "claim approved revision bound to selected garage");
+        await using (var claimAudit = new AutoCare360DbContext(dbOptions, new TenantScope(fixtures.North.Id)))
+            Program.Check(await claimAudit.Set<PlatformOperationAuditRecord>().CountAsync(x => x.Operation == 430 && x.TargetId == claim.Result.Id && x.SessionId == first.Id) == 1,
+                "claim approved revision audit bound to claim and session");
         Program.Check(claim.Status == HttpStatusCode.OK && claim.Result is not null &&
             claim.Result.History.Single().ActorId == created.Result!.CreatedById, "platform claim actor");
         var claimReplay = await ClaimRequest(browser, claimCreate, cookie);
@@ -846,9 +853,9 @@ internal static class TicketBindingChecks
         await using (var scoped = new AutoCare360DbContext(dbOptions, new TenantScope(fixtures.North.Id)))
         {
             var claimAudits = await scoped.Set<PlatformOperationAuditRecord>().AsNoTracking().Where(x => x.TargetId == claim.Result.Id).ToArrayAsync();
-            Program.Check(claimAudits.Length == 4 && claimAudits.All(x => x.ActorId == created.Result!.CreatedById && x.SessionId == first.Id) &&
+            Program.Check(claimAudits.Length == 5 && claimAudits.All(x => x.ActorId == created.Result!.CreatedById && x.SessionId == first.Id) &&
                 new[] { PlatformOperationAuditCodes.ClaimCreated, PlatformOperationAuditCodes.ClaimCreateReplayed,
-                    PlatformOperationAuditCodes.ClaimSubmitted, PlatformOperationAuditCodes.ClaimSelfReviewed }.All(code => claimAudits.Count(x => x.Operation == code) == 1),
+                    PlatformOperationAuditCodes.ClaimSubmitted, PlatformOperationAuditCodes.ClaimSelfReviewed, 430 }.All(code => claimAudits.Count(x => x.Operation == code) == 1),
                 "claim submit and exceptional review audited separately");
         }
         var decidedClaim = await ClaimRequest(browser, new ClaimCommand("decide", reviewedClaim.Result!.Id, reviewedClaim.Result.Version,
@@ -1513,6 +1520,8 @@ internal static class TicketBindingChecks
         foreach (var detail in detailTargets)
             Program.Check(await Status(browser, HttpMethod.Get, $"/fixture/detail/{detail.Area}/{detail.Id}", cookie) == HttpStatusCode.NotFound,
                 "cross-garage detail denied " + detail.Area);
+        Program.Check(await Status(browser, HttpMethod.Get, $"/fixture/detail/claim-approved/{claim.Result!.Id}", cookie) == HttpStatusCode.NotFound,
+            "cross garage claim approved revision denied");
         Program.Check((await ReadPage<AutoCare360.Application.ServiceHistory.ServiceHistoryPage>(browser,
             $"/fixture/history/{request.VehicleId}", cookie)).Status == HttpStatusCode.NotFound, "cross-garage service history denied");
         var assignment = (await assignments.FindAsync(syntheticIdentity, PlatformPermission.SuperAdministrator, default)).Single();

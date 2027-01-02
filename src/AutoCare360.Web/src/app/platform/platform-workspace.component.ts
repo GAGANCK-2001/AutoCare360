@@ -11,6 +11,7 @@ import { PlatformStockPendingComponent } from './platform-stock-pending.componen
 import { PlatformEstimateActionsComponent } from './platform-estimate-actions.component';
 import { PlatformEstimateEditorComponent } from './platform-estimate-editor.component';
 import { PlatformClaimWorkflowComponent } from './platform-claim-workflow.component';
+import { PlatformBillingWorkflowComponent } from './platform-billing-workflow.component';
 
 type Row = Record<string, unknown>;
 interface Page { items: Row[]; pageNumber: number; pageSize: number; totalCount: number }
@@ -18,7 +19,7 @@ interface Section { path: string; label: string; columns: { key: string; label: 
 
 @Component({
   selector: 'app-platform-workspace',
-  imports: [FormsModule, PlatformRequestCreateComponent, PlatformRequestActionsComponent, PlatformStockEntryComponent, PlatformStockBalanceActionsComponent, PlatformStockPendingComponent, PlatformEstimateActionsComponent, PlatformEstimateEditorComponent, PlatformClaimWorkflowComponent],
+  imports: [FormsModule, PlatformRequestCreateComponent, PlatformRequestActionsComponent, PlatformStockEntryComponent, PlatformStockBalanceActionsComponent, PlatformStockPendingComponent, PlatformEstimateActionsComponent, PlatformEstimateEditorComponent, PlatformClaimWorkflowComponent, PlatformBillingWorkflowComponent],
   template: `
     <section aria-label="Garage workspace">
       <h2>Garage workspace</h2>
@@ -28,6 +29,9 @@ interface Section { path: string; label: string; columns: { key: string; label: 
         }
       </nav>
       <h3>{{ section().label }}</h3>
+      @if (section().path === 'invoices') {
+        <app-platform-billing-workflow [disabled]="saving()" (savingChanged)="setChildSaving($event)" (completed)="load(1)" />
+      }
       @if (section().path === 'claims') {
         <app-platform-claim-workflow [disabled]="saving()" (savingChanged)="setChildSaving($event)" (completed)="load(1)" />
       }
@@ -121,6 +125,10 @@ interface Section { path: string; label: string; columns: { key: string; label: 
                   }
                   @if (section().path === 'claims' && row['id'] && row['status']) {
                     <app-platform-claim-workflow [disabled]="saving()" [claimId]="value(row['id'])" [status]="value(row['status'])"
+                      (savingChanged)="setChildSaving($event)" (completed)="load(1)" />
+                  }
+                  @if (section().path === 'invoices' && row['id']) {
+                    <app-platform-billing-workflow [disabled]="saving()" [invoiceId]="value(row['id'])" [state]="invoiceState(row)"
                       (savingChanged)="setChildSaving($event)" (completed)="load(1)" />
                   }
                 </td>
@@ -223,6 +231,7 @@ export class PlatformWorkspaceComponent {
     this.error.set(''); this.detail.set(null); this.details.next({ section: this.section(), id: row['id'] });
   }
   value(value: unknown): string { return value == null ? '—' : String(value); }
+  invoiceState(row: Row): number { return typeof row['state'] === 'number' ? row['state'] : -1; }
   revisionId(row: Row): string {
     const revision = row['currentRevision'];
     return revision && typeof revision === 'object' && 'id' in revision && typeof revision.id === 'string' ? revision.id : '';

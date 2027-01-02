@@ -13,14 +13,16 @@ estimate creation/draft/revision editing and submission/decision/cancellation.
 The UI changes remain separate from the currently served employee assets.
 
 Remaining forms, each requiring HTTP and browser validation:
-- Claim forms now cover intake/draft, disclosure consent, submission/amendment,
-  review, decision and closure. Angular HTTP-contract tests passed; isolated SQL
-  coverage for the new approved-revision lookup (audit code 430), browser tests
-  and normal-host claim validation remain outstanding.
+- Claim forms cover intake/draft, disclosure consent, submission/amendment,
+  review, decision and closure. The isolated approved-revision SQL/audit and
+  cross-garage tests and synthetic browser journey passed. Authenticated
+  normal-host claim validation remains outstanding.
 - Work initialization, technician assignment, customer authorization/revocation,
   execution transitions, tasks, records/corrections, stock issue/return/release,
   completion request, inspection and closure/cancellation.
-- Billing readiness selection, invoice draft/issue, payment and reversal.
+- Billing readiness selection, invoice draft/refresh/issue, payment and reversal
+  forms now have Angular contract coverage. The new invoice payment lookup
+  (audit code 431) still needs isolated SQL and browser validation.
 - Delivery readiness selection, preparation/scheduling, handover completion and
   cancellation.
 

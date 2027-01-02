@@ -260,6 +260,10 @@ public sealed class PlatformWorkspaceController(IServiceProvider services, IAnti
     public Task<IActionResult> GetInvoice(Guid id, CancellationToken ct) =>
         ReadPage<InvoiceDto>((reads, bound, chosen, token) => reads.GetInvoiceAsync(bound.Id, bound.Identity, chosen, id, Guid.NewGuid(), token), ct);
 
+    [HttpGet("invoices/{id:guid}/payments")]
+    public Task<IActionResult> InvoicePayments(Guid id, CancellationToken ct) =>
+        ReadPage<IReadOnlyList<PaymentDto>>((reads, bound, chosen, token) => reads.InvoicePaymentsAsync(bound.Id, bound.Identity, chosen, id, Guid.NewGuid(), token), ct);
+
     [HttpGet("deliveries/{id:guid}")]
     public Task<IActionResult> GetDelivery(Guid id, CancellationToken ct) =>
         ReadPage<DeliveryDto>((reads, bound, chosen, token) => reads.GetDeliveryAsync(bound.Id, bound.Identity, chosen, id, Guid.NewGuid(), token), ct);
